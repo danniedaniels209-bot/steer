@@ -1,0 +1,20 @@
+%% title: 12b. Documents, file exports, FLUX images and web saves
+%% sub: Uploading and searching documents, generating PDF/Word/Excel files, creating FLUX illustrations, and saving CC images or tables from the web. Mobile screens planned (no UI yet); /v1/documents, /v1/files, /v1/images and /v1/search built.
+flowchart TD
+E1(["S27 Me / S63 Tools / Chat card"]):::start --> PICK{"Choose area"}:::decision
+PICK -- "Documents -> GET /v1/documents" --> DOC["Documents list (empty: 'No files uploaded')"]:::screen
+DOC -- "Upload -> POST /v1/documents/upload or /documents" --> UCHK{"Parsed OK?"}:::decision
+UCHK -- "Bad PDF / invalid file (400 / 501)" --> UERR["Show parse error; retry with valid file"]:::danger --> DOC
+UCHK -- "Indexed (201)" --> SRCH["Search -> GET /v1/documents/search?q=<br/>Delete -> DELETE /v1/documents/{id}<br/>(file download endpoint queued next)"]:::screen
+PICK -- "Create image -> S73 Create an image" --> IG["Prompt + aspect shape -> POST /v1/images/generate (uses AI)"]:::screen
+IG --> ICHK{"NVIDIA FLUX result?"}:::decision
+ICHK -- "429 limit / 502 / 503 no NVIDIA key" --> IERR["Show key/limit error + S28 My AI keys"]:::danger --> IG
+ICHK -- "Created (201)" --> IOK["Image saved to Documents (licence kept)<br/>Save · Add to worksheet · Try again"]:::screen
+PICK -- "Make a file -> S74 Make a file" --> MF["PDF · Word · Excel<br/>POST /v1/files/document | /spreadsheet | /export"]:::screen
+MF --> FCHK{"Generated OK?"}:::decision
+FCHK -- "400 / 422 / 502" --> FERR["Show generation error"]:::danger --> MF
+FCHK -- "Ready (201)" --> FOK["Download -> GET /v1/files/{id}/download<br/>or Share / Save to phone"]:::screen
+PICK -- "Save from web -> S75 Save from the web" --> WB["Paste URL -> /v1/search/page/images | /files | /tables<br/>or CC search -> GET /v1/search/images"]:::screen
+WB --> ROB{"robots.txt allows?"}:::decision
+ROB -- "Disallowed" --> RERR["Site skipped (permission/robots notice)"]:::danger --> WB
+ROB -- "Allowed" --> DL["POST /v1/search/download or /page/tables/spreadsheet"]:::system --> SAV(["Saved to Documents / Files with source & licence"]):::endn

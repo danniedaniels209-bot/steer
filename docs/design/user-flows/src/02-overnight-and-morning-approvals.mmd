@@ -1,0 +1,50 @@
+%% title: 2. Overnight work and morning approvals
+%% sub: What happens while you sleep, then every button on the morning screens. Screen numbers match the screens brief.
+flowchart TD
+N0(["Scheduled nightshift; server awake"]):::start --> N1[/"Night shift: gathers tasks, bills, emails, calendar,<br/>shop alerts, opportunities; works within tonight's budget"/]:::system
+N1 --> N2{"Each action: autonomy rule for that area"}:::decision
+N2 -- "Off" --> N3[/"Skipped, noted in report"/]:::system
+N2 -- "Suggest / Draft" --> N4[/"Suggestion or draft saved"/]:::system
+N2 -- "Approve / Act, routine" --> N5[/"Done"/]:::system
+N2 -- "Send · pay · publish · order · delete" --> N6[/"Approval card created"/]:::system
+N1 --> N7[/"Needs your answer: question saved, task paused"/]:::system
+N3 & N4 & N5 & N6 & N7 --> N8[/"Briefing written at your briefing time"/]:::system
+N8 --> NT{"Notification"}:::decision
+NT -- "Telegram linked" --> T1["Telegram message"]:::screen
+NT -- "Otherwise" --> T2["S14 Notifications inbox<br/>(phone push planned)"]:::screen
+T1 -- "Tap the link" --> B
+T2 -- "Tap 'Morning briefing'" --> B
+O(["Opens the app"]):::start --> H["S11 Today"]:::screen
+H -- "Tap 'Full briefing'" --> B["S13 Morning briefing"]:::screen
+H -- "Tap the bell" --> T2
+B -- "Tap back" --> H
+B -- "Questions card: type answer, tap 'Answer'" --> Q1[/"Saved to memory; paused task resumes"/]:::system --> B
+B -- "Questions card: tap 'Dismiss'" --> Q2[/"Question closed"/]:::system --> B
+H -- "Approval card: tap 'Approve'" --> AP
+H -- "Approval card: tap 'Edit'" --> ED
+H -- "Approval card: tap '×'" --> RJ
+H -- "Tap 'See all' or the Approvals tab" --> L["S19 Approvals, waiting"]:::screen
+L -- "Tap 'Approve'" --> AP
+L -- "Tap 'Edit'" --> ED
+L -- "Tap x icon" --> RJ
+L -- "Tap 'Recent'" --> RD["S21 Recent decisions (planned)<br/>executed / failed / rejected / executing / unknown<br/>Up to 50 per status; no exact total count"]:::screen
+L -- "Tap 'Rules'" --> AR["S22 Autonomy rules (flow 8)"]:::screen
+L -- "Empty" --> LE(["'Nothing waiting'"]):::endn
+ED["S20 Edit approval sheet"]:::screen
+ED -- "Tap 'Cancel'" --> L
+ED -- "Change fields, tap 'Save and approve'" --> V{"Edits valid?"}:::decision
+V -- "No (422)" --> V1["Message under the field; nothing used up"]:::danger --> ED
+V -- "Yes" --> AP
+AP[/"Runs the action"/]:::system --> APR{"Result"}:::decision
+APR -- "executed" --> A1(["Inspect result: completed or queued<br/>Queued delivery links to its actual status"]):::endn
+APR -- "executing / unknown / timeout" --> UNCERTAIN(["Keep visible in Recent; inspect effects<br/>Interrupted is not failed or safe to repeat"]):::danger
+APR -- "Action failed" --> A2["S62 toast with the reason, e.g. 'draft was deleted'"]:::danger
+APR -- "Already decided (409) or gone (404)" --> A3(["List refreshes"]):::endn
+RJ["Optional: 'Why not?' note"]:::screen -- "Tap 'Reject'" --> RJ1[/"Recorded; STEER learns your preference"/]:::system --> RJ2(["Card removed"]):::endn
+RD -- "Back" --> L
+A1 -- "Done" --> L
+UNCERTAIN -- "Back to Recent" --> RD
+A3 -- "Back" --> L
+RJ2 -- "Done" --> L
+L -- "Back" --> H
+A2 -- "Back; inspect effects before retry" --> L

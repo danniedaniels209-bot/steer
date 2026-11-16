@@ -1,0 +1,30 @@
+%% title: 11b. Import contacts and record interactions
+%% sub: Planned screens; contacts are separate from social connections. Email uses configured SMTP; Telegram is limited to own linked chats. SMS/WhatsApp delivery here is not wired.
+flowchart TD
+A(["S27 Me / S63 All tools: tap 'Contacts'"]):::start --> LIST{"GET contacts"}:::decision
+LIST -- "Contacts / none yet" --> B["S46 Contacts (planned)<br/>Empty: Add contact / Import contacts"]:::screen
+LIST -- "401 / offline / 5xx" --> ERR
+B -- "Type search / tap Clients, Suppliers or<br/>Family" --> LIST
+B -- "Tap 'Import contacts'" --> IMPORT["S46 Import form (planned)<br/>Choose CSV or vCard content"]:::screen
+IMPORT -- "Tap 'Import' (planned)" --> IM{"POST contacts/import"}:::decision
+IM -- "Imported count; may be zero" --> B
+IM -- "400 unsupported format / 422 / offline /<br/>5xx" --> ERR
+IMPORT -- "Tap 'Cancel' / back" --> B
+B -- "Tap 'Add contact' (planned)" --> FORM["S46 Contact editor (planned)<br/>Name, roles, channels, birthday, cadence,<br/>notes"]:::screen
+FORM -- "Tap 'Save' (planned)" --> SAVE{"POST contacts"}:::decision
+SAVE -- "Saved / matched existing contact" --> B
+SAVE -- "400 / 422 / offline / 5xx" --> ERR
+FORM -- "Tap 'Cancel' / back" --> B
+B -- "Tap contact row" --> DETAIL{"GET contact/id"}:::decision
+DETAIL -- "Found" --> C["S46 Contact detail (planned extension)<br/>Interaction history"]:::screen
+DETAIL -- "404 / 401 / offline / 5xx" --> ERR
+B -- "Tap 'Out of touch'" --> STALE{"GET contacts/stale<br/>May create watcher reminders"}:::decision
+STALE -- "Rows / none" --> B
+STALE -- "401 / offline / 5xx" --> ERR
+C -- "Tap 'Log interaction' (planned)" --> LOG{"POST interactions<br/>Summary, channel, date, optional memory"}:::decision
+LOG -- "201 saved" --> C
+LOG -- "404 / 422 / offline / 5xx" --> ERR
+C -- "Message" --> MESSAGE(["11f: S71 compose, confirm and delivery<br/>Return to this contact"]):::endn
+C -- "Tap back" --> B
+ERR["S62 Error (planned)<br/>401 -> S2; 404 -> contacts list; keep<br/>draft;<br/>check actual send status before retrying a<br/>timeout"]:::danger
+ERR -- "Tap 'Back' / 'Refresh'" --> LIST

@@ -1,0 +1,23 @@
+%% title: 22. Connect WhatsApp Business customer care
+%% sub: Planned S58 forms. Built encrypted configuration and signed webhook pipeline. Telegram: 22b; owner escalation and disconnect: 22c. No personal WhatsApp agent.
+flowchart TD
+A(["S58 Customer care setup: tap 'WhatsApp<br/>Business'"]):::start --> B["S58 WhatsApp connection form (planned)<br/>Owner/admin only"]:::screen
+B -- "Tap 'Save and verify' (planned)" --> SAVE{"PUT channels/whatsapp<br/>Phone ID, token, app secret, verify token,<br/>API version<br/>Optional approved owner template/language"}:::decision
+SAVE -- "Saved encrypted; webhook URL returned" --> INSTRUCTIONS["S58 Webhook instructions (planned)<br/>Credentials saved is not channel-live proof"]:::screen
+SAVE -- "422 invalid / 409 linked elsewhere / 502<br/>verification / 503 encryption" --> ERR
+SAVE -- "401 / 403 / 404 / 429 / offline / 5xx" --> ERR
+B -- "Tap 'Cancel' / back" --> END(["S58 Customer care setup (planned)"]):::endn
+INSTRUCTIONS -- "Open Meta settings; register returned<br/>callback and verify token" --> VERIFY{"Meta GET webhook challenge"}:::decision
+VERIFY -- "Token matches; challenge returned" --> SUB["Meta subscription setup (external)<br/>Subscribe number/account message and status<br/>events"]:::screen
+VERIFY -- "403 / 404 / 422 / 429 / unavailable HTTPS host" --> FIX["S58: check credentials, public URL and<br/>callback (planned)"]:::danger
+FIX -- "Tap 'Edit connection' (planned)" --> B
+SUB -- "Send intentional customer test message<br/>externally" --> HOOK{"Raw POST webhook<br/>HMAC signature + phone ID + size + dedupe"}:::decision
+HOOK -- "Valid new event" --> WORK[/"Encrypt and queue inbox; worker uses<br/>business knowledge<br/>No general/personal runtime invocation"/]:::system
+HOOK -- "Duplicate" --> DUP(["Acknowledge; no duplicate reply"]):::endn
+HOOK -- "Invalid / revoked / too large / rate<br/>limited" --> FIX
+WORK --> READY["S55 Ticket / S58 delivery state (planned)<br/>Text within 24h window; closed window -><br/>failure"]:::screen
+READY -- "Tap 'Open conversation' (planned)" --> TICKET(["S56 Support conversation, flow 15"]):::endn
+READY -- "Tap 'Owner escalation' / 'Disconnect'<br/>(planned)" --> OWNER(["S58 Owner/channel management, flow 22c"]):::endn
+INSTRUCTIONS -- "Tap back" --> END
+ERR["S62 Error (planned)<br/>Keep non-secret fields; never echo tokens;<br/>401 -> S2; no access -> workspace list;<br/>correct validation or provider setup before<br/>retry"]:::danger
+ERR -- "Tap 'Back' / 'Edit connection'" --> B

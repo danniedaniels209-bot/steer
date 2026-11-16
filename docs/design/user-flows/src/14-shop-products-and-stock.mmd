@@ -1,0 +1,24 @@
+%% title: 14. Shop products, prices, suppliers and restocking
+%% sub: Managing catalogue, variants and prices, purchase orders, supplier receipt scans, and CSV import/export. Mobile screens are planned (no UI yet); /v1/shop and /v1/ocr are built.
+flowchart TD
+E1(["S23 Shop dashboard"]):::start --> P["S25 Products & stock<br/>All · Low stock · Out of stock · Category"]:::screen
+E2(["S84 More shop tools (planned)"]):::start --> ACT
+P -- "Empty list" --> PE(["'No products yet': tap '+' or import CSV"]):::endn
+P -- "Tap '+'" --> ADD["Add/edit product<br/>name · price · cost · stock · barcode · variants · tiers"]:::screen -- "Save -> POST /v1/shop/products" --> VADD{"Valid?"}:::decision
+VADD -- "400 / 422" --> EADD["Field error under price or name"]:::danger --> ADD
+VADD -- "OK (200)" --> P
+P -- "Tap product -> 'Change price'" --> PRC["New price sheet"]:::screen
+PRC -- "You tap Save -> S72 Confirm<br/>POST /v1/shop/products/{id}/price" --> PR_OK(["Price updated + audit history logged"]):::endn
+PRC -- "STEER proposes (shop_price_change)" --> AP_P["S19 Approval card"]:::approval -- "Approve" --> PR_OK
+P -- "Tap product -> 'Delete'" --> DEL["S72 Confirm (or S19 via STEER)"]:::approval -- "Confirm -> DELETE /v1/shop/entities/product/{id}" --> DEL_OK(["Product deactivated (kept for past sales)"]):::endn
+P -- "Tap 'Suggest reorders'" --> REO["POST /v1/shop/purchase-orders/suggest-reorder<br/>uses sales speed + stock"]:::system
+REO -- "Nothing low" --> RN(["'Nothing low right now'"]):::endn
+REO -- "Draft POs created" --> POD["Edit draft PO<br/>PATCH /v1/shop/purchase-orders/{id}"]:::screen
+POD -- "Submit -> S72 Confirm<br/>POST .../submit" --> POSUB(["PO submitted"]):::endn
+POD -- "STEER drafts overnight<br/>(shop_po_submit)" --> AP_PO["S19 Approval card"]:::approval -- "Approve" --> POSUB
+POSUB -- "Delivery arrives<br/>POST .../receive" --> RCV(["Stock added + optional Finance expense saved"]):::endn
+P -- "More options" --> ACT{"CSV or Supplier receipt"}:::decision
+ACT -- "CSV -> /products/import-csv<br/>or /products/export-csv" --> CSV(["Products imported or CSV exported"]):::endn
+ACT -- "Scan supplier receipt<br/>POST /v1/ocr/scan" --> OCR{"OCR ready?"}:::decision
+OCR -- "503 / 400 unreadable" --> OERR["Show error: retake or enter stock manually"]:::danger --> P
+OCR -- "OK (200)" --> S18["S18 Scanned receipt (checked items)"]:::screen -- "Save -> POST /v1/shop/receipts/stock-in" --> OOK(["Stock increased + shop & finance expense logged"]):::endn

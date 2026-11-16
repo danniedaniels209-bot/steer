@@ -1,0 +1,12 @@
+%% title: 16h. Recover from an agent error
+%% sub: Planned S62 recovery split from 16a. A failed run may have completed earlier actions; inspect activity before another run.
+flowchart TD
+A(["16a: failed run with error_code"]):::start --> KIND{"Actual returned category?"}:::decision
+KIND -- "no_internet / provider_down" --> CONNECT["S62 connection/provider unavailable"]:::danger
+KIND -- "usage_limit / rate_limited" --> QUOTA["S62 quota or wait; respect retry delay"]:::danger
+CONNECT -- "Retry after checking activity" --> CONT(["S16 continuation; 16a<br/>Retain completed-action context"]):::endn
+QUOTA -- "Retry when ready" --> CONT
+KIND -- "keys_rejected / no_keys / model_unavailable" --> KEY["S62 key or model settings"]:::danger
+KEY -- "My AI keys" --> KEYS(["S28; flow 08a<br/>Non-owner uses own supported key"]):::endn
+KIND -- "unknown / tool failure" --> PART["S62 failure + partial actions<br/>No whole-task success claim"]:::danger
+PART -- "View activity" --> ACT(["S30; inspect prior effects before re-run"]):::endn

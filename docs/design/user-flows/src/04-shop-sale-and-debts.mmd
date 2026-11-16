@@ -1,0 +1,37 @@
+%% title: 4. Shop sales, credit and debt reminders
+%% sub: Recording a sale on POS or Ask STEER, stock and credit checks, holding carts, and collecting what customers owe. Mobile screens are planned (no UI yet); server routes under /v1/shop are built.
+flowchart TD
+E1(["Shop tab or barcode icon"]):::start --> D["S23 Shop dashboard<br/>sales · profit · owed · needs attention"]:::screen
+E2(["S16 Ask bar: say what sold"]):::start --> AG[/"Agent runs shop_record_sale<br/>or shop_record_credit"/]:::system --> CHK
+D -- "Tap '+' / New sale (planned)" --> POS["S24 Record a sale (POS)<br/>scan barcode or search product"]:::screen
+D -- "Tap 'Held carts'" --> HC(["S88 Held carts (flow 4b)"]):::endn
+D -- "Tap 'Owed' or 'Remind'" --> DB
+POS -- "Search or scan -> GET /v1/shop/products/lookup" --> LKP{"Found?"}:::decision
+LKP -- "No match (404/empty)" --> NF["'Product not found': add product or try again"]:::danger --> POS
+LKP -- "Match (variant or product)" --> CART["Add items, pick variant/tier, set discount %"]:::screen
+CART -- "Tap 'Hold cart' -> POST /v1/shop/carts/hold" --> HCT{"Valid cart?"}:::decision
+HCT -- "Empty / 400" --> ERR1["Show error under cart"]:::danger --> CART
+HCT -- "OK (200)" --> HCD(["Cart parked in S88 Held carts"]):::endn
+CART -- "Choose payment:<br/>Cash · Transfer · Card · Mobile money · Credit" --> PAY{"Part paid or Credit?"}:::decision
+PAY -- "Paid in full" --> CHK
+PAY -- "Part paid / Credit" --> CUST{"Customer selected?"}:::decision
+CUST -- "No" --> NEWC["Pick or save customer<br/>POST /v1/shop/customers"]:::screen --> CHK
+CUST -- "Yes" --> CHK{"Server check: POST /v1/shop/sales"}:::decision
+CHK -- "Not enough stock (400)" --> E_STK["'Insufficient stock: only N left'"]:::danger --> POS
+CHK -- "Over credit limit (400)" --> E_LIM["'Exceeds customer credit limit'"]:::danger --> POS
+CHK -- "OK (200)" --> REC[/"Sale recorded: deducts stock oldest batch first (FEFO),<br/>updates credit balance and open shift"/]:::system --> RCPT["Receipt shown: totals and balance owed"]:::screen
+REC --> LOW{"Stock <= reorder level?"}:::decision
+LOW -- "Yes" --> ALT[/"Creates low-stock alert in<br/>S23 Needs attention and briefing"/]:::system
+LOW -- "No" --> DONE1(["Done"]):::endn
+DB["S26 Who owes me: GET /v1/shop/debtors<br/>or empty 'No customers owe you'"]:::screen
+DB -- "Tap 'Record payment' -> POST /v1/shop/customers/{id}/pay" --> PCHK{"Valid amount?"}:::decision
+PCHK -- "400 / 404" --> E_PAY["Show field error"]:::danger --> DB
+PCHK -- "OK (200)" --> P_OK(["Credit reduced; overdue alert cleared if 0"]):::endn
+DB -- "Tap 'Remind' -> POST /v1/shop/messages/draft" --> DR["Draft reminder saved (includes overdue age)"]:::screen
+DR -- "Tap 'Send' -> POST /v1/shop/messages/send" --> CNF{"confirm=true?"}:::decision
+CNF -- "No (428)" --> SH["S72 Confirm sheet: 'Send reminder?'"]:::approval
+SH -- "Cancel" --> DB
+SH -- "Confirm (?confirm=true)" --> SND{"Email or Telegram linked?"}:::decision
+SND -- "Yes" --> SENT(["Queued/sent; SMS and WhatsApp send planned"]):::endn
+SND -- "Not configured (tool fails)" --> MAN["Draft kept; copy message to send manually"]:::danger --> DB
+DR -- "Requested via STEER / overnight" --> AP["S19 Approval card (flow 2)"]:::approval

@@ -1,0 +1,21 @@
+%% title: 7b. Open a conversation and send online
+%% sub: Planned S50/S51; REST/WebSocket built. Nearby outbox: 07g; pairing/sharing: 23. Action-specific error exits.
+flowchart TD
+A(["S27 Conversations / notification (planned)"]):::start --> LOAD{"GET conversations"}:::decision
+LOAD -- "Rows or empty" --> LIST["S50 Messages (planned)<br/>Open a row or compose"]:::screen
+LOAD -- "Invalid session / offline / server error" --> LE(["Refresh auth once; keep cache<br/>Nearby saved history: flow 07g"]):::danger
+LIST -- "Compose; choose people; Start chat" --> CREATE{"POST conversations"}:::decision
+CREATE -- "Created or existing" --> CHAT
+CREATE -- "403 / 404 / 422 / 429 / network" --> CE(["Keep recipient selection; show reason<br/>No offline server-conversation creation"]):::danger
+LIST -- "Tap row" --> GET{"GET conversation + messages"}:::decision
+GET -- "Allowed" --> CHAT["S51 Conversation (planned)<br/>Current membership and request state"]:::screen
+GET -- "Access lost / unavailable" --> GE(["Return to Messages<br/>Use only authorized saved data"]):::danger
+CHAT -- "Accept / Decline request" --> REQ{"POST request/accept or decline"}:::decision
+REQ -- "Saved" --> RD(["Refresh conversation or return S50"]):::endn
+REQ -- "403 / 404 / 409 / network" --> RE(["Read request state before retry"]):::danger
+CHAT -- "Send over internet" --> SEND{"POST messages<br/>Text + owned document IDs"}:::decision
+SEND -- "201 saved" --> SENT(["Saved on server<br/>Delivered/read receipts are separate"]):::endn
+SEND -- "403 / 404 / 409 / 422 / 429" --> SE(["Keep draft; refresh access/state<br/>Correct fields before sending again"]):::danger
+SEND -- "Timeout / connection lost" --> UNCERTAIN(["Outcome uncertain; read history first<br/>No automatic repeat or HTTP send key"]):::danger
+CHAT -- "Send nearby / server unreachable" --> NEAR(["Flow 07g: paired-phone local outbox<br/>Local receipt, then server reconciliation"]):::endn
+CHAT -- "Actions / STEER / members / calls" --> MORE(["Flows 07e / 07d / 07f / 21<br/>Back returns to S50"]):::endn

@@ -1,0 +1,16 @@
+%% title: 7g. Queue and receive a nearby message
+%% sub: Durable encrypted journal and signed receipts built; S51 controls planned. Foreground paired phones only; native device tests pending.
+flowchart TD
+A(["S51: choose Nearby mode (planned)"]):::start --> PAIR{"Identity enrolled and peer paired?"}:::decision
+PAIR -- "No" --> SETUP(["Flow 23: online preparation if needed,<br/>QR and matching pairing code"]):::endn
+PAIR -- "Yes; not blocked" --> FORM["S51 Nearby composer (planned)<br/>Known peer; optional conversation context"]:::screen
+FORM -- "Tap Send" --> SAVE[/"Persist signed encrypted message + stable ID<br/>in scoped SQLite before transmission"/]:::system
+SAVE --> LINK{"Paired peer in range?"}:::decision
+LINK -- "No / disconnected" --> QUEUE(["Queued on this phone; no delivery claim<br/>Reconnect in foreground to resume"]):::endn
+LINK -- "Wi-Fi or small BLE frame" --> RECEIVER[/"Verify, decrypt, deduplicate,<br/>and durably store on peer"/]:::system
+RECEIVER -- "Signed recipient receipt" --> LOCAL["S51 Received nearby (planned)<br/>Link write alone is not a receipt"]:::screen
+RECEIVER -- "Unpaired / blocked / invalid / full" --> ERR(["Refused or still queued; show reason<br/>Never pretend it reached the peer"]):::danger
+LOCAL -- "Internet returns; synchronize" --> SYNC{"Reconcile both signatures<br/>Check current devices, blocks, membership"}:::decision
+SYNC -- "Accepted / same ID imported" --> HISTORY(["Merge by stable IDs; server edits and<br/>tombstones take precedence"]):::endn
+SYNC -- "Revoked / blocked / access changed" --> KEPT(["Keep journal; show sync refusal<br/>Never restore left/pending membership"]):::danger
+FORM -- "File / quiz / other item" --> SHARE(["Flow 23b: receiver-owned nearby copies"]):::endn

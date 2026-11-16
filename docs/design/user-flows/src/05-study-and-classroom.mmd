@@ -1,0 +1,23 @@
+%% title: 5. Study: flashcards, quizzes, lectures and exam plans
+%% sub: Building study decks, spaced-repetition card reviews, grounded quizzes with checked AI + fallback, lecture transcripts and exam plans. Mobile screens planned (no UI yet); /v1/study and /v1/education routes built.
+flowchart TD
+E1(["S27 Me -> Study (or S63 Tools)"]):::start --> ST["S34 Study<br/>GET /v1/study/decks + /v1/study/plans"]:::screen
+E2(["S11 Today exam card"]):::start --> ST
+ST -- "Empty" --> EMP(["'No decks yet': tap '+ New deck' or Make a quiz"]):::endn
+ST -- "Tap 'Review cards' -> GET /v1/study/cards?due_only=true" --> FC{"Any due?"}:::decision
+FC -- "0 due" --> NO_DUE(["'All caught up today'"]):::endn
+FC -- "Cards due" --> RV["S35 Flashcard review: tap card to flip"]:::screen
+RV -- "Tap Again · Hard · Good · Easy (0-5)<br/>POST /v1/study/cards/{id}/review" --> SRS{"Rating >= 3?"}:::decision
+SRS -- "Below 3" --> R1[/"Repeats sooner; resets interval"/]:::system --> RV
+SRS -- "3 or higher" --> R2[/"Schedules next review further ahead"/]:::system --> RV
+RV -- "Tap '×' Close" --> ST
+ST -- "Tap 'Make a quiz from notes'" --> SRC{"Source material"}:::decision
+SRC -- "Pasted notes" --> QG
+SRC -- "Document or scan (upload/OCR)" --> DOC["Pick/upload S82 scan or doc<br/>POST /v1/documents/upload or /v1/ocr/scan"]:::screen --> QG
+SRC -- "Lecture audio (S82)" --> TR["POST /v1/voice/transcribe (503 if unavailable)<br/>-> POST /v1/education/lecture-notes"]:::system --> FC
+QG[/"POST /v1/education/quizzes<br/>AI writes grounded questions (checked)"/]:::system --> AIC{"AI available?"}:::decision
+AIC -- "Yes, validated" --> QZ["Quiz ready: S69 / S34"]:::screen
+AIC -- "No or check fails" --> FB[/"Falls back to built-in question builder<br/>so quiz creation still works"/]:::system --> QZ
+QZ -- "Answer -> POST /v1/education/quizzes/{id}/mark" --> MK[/"Scores & tracks weak topics"/]:::system --> EX["Export PDF/Word -> POST /v1/files/export -> S74"]:::screen
+ST -- "Tap 'Exam plan' -> POST /v1/study/plans" --> EP["S36 Exam plan<br/>sessions scheduled around calendar busy times"]:::screen
+EP -- "Back" --> ST

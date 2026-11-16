@@ -1,0 +1,22 @@
+%% title: 8a. Stay in control: AI keys and models
+%% sub: Every button on S28 My AI keys. Screen numbers match the screens brief.
+flowchart LR
+S(["Tab bar: tap 'Me'"]):::start --> M["S27 Me"]:::screen
+M -- "Tap 'My AI keys'" --> K["S28 My AI keys"]:::screen
+O(["S16 Chat AI error card"]):::start -- "Tap 'My AI keys'" --> K
+K -- "Tap '+ Add key'" --> K1["Add key sheet: provider, key, label, model IDs"]:::screen -- "Tap 'Save'" --> K2{"Saved?"}:::decision
+K2 -- "Invalid (422)" --> K3["Message under the field"]:::danger --> K1
+K2 -- "Can't store keys (503)" --> K4["'Can't store keys right now'"]:::danger --> K
+K2 -- "Yes" --> K
+K -- "Tap 'Test' on a key" --> T{"Result"}:::decision
+T -- "Works" --> T1(["'Working' tick"]):::endn
+T -- "Key off or removed" --> T2["'Turn the key on first'"]:::danger
+T -- "Provider refused" --> T3["'Quota, model or network problem'"]:::danger
+K -- "Toggle a key on/off · drag to reorder" --> K5[/"Saved; first working key in your order is used"/]:::system --> K
+K -- "Tap 'Remove'" --> K6["Confirm sheet"]:::approval -- "Tap 'Remove'" --> K7(["Key removed for good"]):::endn
+K -- "Tap a model field (Smart / Fast)" --> MD["Model picker: type an ID or tap 'Browse models'"]:::screen
+MD -- "Tap 'Browse models'" --> MD1[/"Lists that provider's models with your key"/]:::system --> MD
+MD -- "Tap 'Save'" --> MD2{"Looks like provider:model-id?"}:::decision
+MD2 -- "No (422)" --> MD3["'Use provider:model-id, e.g. openrouter:anthropic/claude-sonnet-4'"]:::danger --> MD
+MD2 -- "Yes" --> K
+K -- "Toggle 'Use only my keys'" --> K8(["Shared keys never used, even if settings can't be read"]):::endn

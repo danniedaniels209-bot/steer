@@ -1,0 +1,29 @@
+%% title: 16c. Saved data, server waking and sync conflicts
+%% sub: Planned controls over nonvisual sync. Task/list outbox and nearby journal are separate. Conflicting drafts are archived transactionally.
+flowchart TD
+A(["App starts offline / server unreachable"]):::start --> LEASE{"Installation activated; unexpired lease?<br/>Supported version; no clock rollback"}:::decision
+LEASE -- "Yes" --> CACHE{"Saved data for this server/account?"}:::decision
+LEASE -- "No" --> ACTLOCK["S62 Activate/check in online (planned)<br/>No local data, nearby or sync while locked"]:::danger
+ACTLOCK -- "Retry online" --> REGISTER{"POST devices/register<br/>Same signed-in account + install ID"}:::decision
+REGISTER -- "Valid activation + lease" --> LEASE
+REGISTER -- "Offline / invalid session / update required" --> ACTLOCK
+CACHE -- "Yes" --> B["S62 Saved data (planned)<br/>Last sync; show exact pending operation type"]:::screen
+CACHE -- "No" --> EMPTY(["No saved data; retain session if valid<br/>Do not display another account's cache"]):::endn
+B -- "Save task/list edit" --> QUEUE[/"Commit local row + task/list outbox"/]:::system
+QUEUE --> LOCAL(["Saved on this phone; not uploaded yet"]):::endn
+B -- "Nearby messages/calls/shares" --> NEAR(["Flows 07g / 21 / 23<br/>Prepared paired phones; no server required"]):::endn
+B -- "Sale / approval / agent / online send" --> BLOCK(["Online operation; do not queue as a task<br/>Keep draft; uncertain writes need inspection"]):::danger
+B -- "Retry sync / server reachable" --> WAKE["Waking server if idle (planned)<br/>Shared health probe; never replay writes<br/>merely because a cold start was slow"]:::screen
+WAKE --> AUTH{"Restore/refresh session"}:::decision
+AUTH -- "401/403 invalid refresh" --> LOGIN(["S2 Sign in; local data stays scoped"]):::endn
+AUTH -- "Network / server error" --> KEEP(["Retain session, drafts and queued edits"]):::danger
+AUTH -- "Valid" --> SYNC[/"Push task/list batches; then paginated pull<br/>Commit page + cursor together"/]:::system
+SYNC --> RESULT{"Result"}:::decision
+RESULT -- "Applied" --> DONE(["Show actual server version and sync state"]):::endn
+RESULT -- "Conflict / server deleted" --> CONFLICT["S62 Conflict detail (planned)<br/>Server version wins; archived local draft<br/>and server snapshot remain inspectable"]:::screen
+CONFLICT -- "Review; Restore as copy" --> COPY(["Atomically queue a new row ID<br/>Never resurrect or overwrite the original"]):::endn
+CONFLICT -- "Discard saved draft; confirm" --> DISCARD(["Remove scoped conflict record only<br/>A conflicting local deletion is never replayed"]):::endn
+RESULT -- "Interrupted" --> RETRY(["Outbox/cursor retained where uncommitted<br/>Resume; nearby journal sync is separate"]):::danger
+B -- "Me: Server settings" --> SETTINGS["S4 Server (planned)<br/>Test address before selecting it"]:::screen
+SETTINGS -- "Reachable; choose server" --> SWITCH(["Clear credentials; switch scoped store<br/>S2 Sign in; never mix server data"]):::endn
+SETTINGS -- "Invalid / unavailable" --> ERR(["Keep original server/session and entry"]):::danger

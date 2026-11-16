@@ -1,0 +1,40 @@
+%% title: 7. Claim an ID and connect with someone
+%% sub: Planned screens. Public profile URLs return JSON today, not an app page. Chats: 07b; spaces: 20; calls: 21.
+flowchart TD
+A(["S27 Me: tap 'My STEER ID' (planned)"]):::start --> GET{"GET people/me"}:::decision
+GET -- "Profile / 409 claim handle first" --> B["S48 My @ID and QR (planned)<br/>Empty handle: claim one"]:::screen
+GET -- "401 / offline / 5xx" --> ERR
+B -- "Submit handle editor (planned extension)" --> SAVE{"PUT people/me<br/>3-30 lowercase letters, digits, dot,<br/>underscore"}:::decision
+SAVE -- "Saved" --> CARD["S48 Profile card (planned)<br/>Use configured server link and connect<br/>capability"]:::screen
+SAVE -- "409 taken / 422 invalid or reserved" --> FIELD["S48: handle hint; retain entry"]:::danger
+SAVE -- "401 / offline / 5xx" --> ERR
+FIELD -- "Submit handle after correction" --> SAVE
+CARD -- "Tap 'Who can find me' then 'Save' (planned)" --> PRIV{"PUT discoverability"}:::decision
+PRIV -- "Saved" --> CARD
+PRIV -- "422 / 401 / offline / 5xx" --> ERR
+CARD -- "Tap 'Share link'" --> SHARE(["Native share sheet planned<br/>Private profile link includes rotatable<br/>capability"]):::endn
+CARD -- "Tap 'Scan someone's code'" --> SCAN(["Scanner/deep-link handling planned<br/>Opening a link never sends a request"]):::endn
+L(["Open shared link / enter @ID in Connections"]):::start --> FIND{"GET public profile / people/search"}:::decision
+FIND -- "Found; authenticate for connection" --> C["S49 Connections and requests (planned)<br/>Profile preview + Connect"]:::screen
+FIND -- "404 hidden / invalid link / no results" --> NONE["S49: no visible profile; check handle/link"]:::screen
+FIND -- "401 / 422 / 429 / offline / 5xx" --> ERR
+C -- "Tap 'Connect' (planned)" --> REQ{"POST connections with handle / capability"}:::decision
+REQ -- "201 pending" --> P["S49: request pending (planned)"]:::screen
+REQ -- "409 already changed / 403 / 404 / 422 / 429<br/>/ offline" --> ERR
+P -- "Tap 'Cancel request' (planned)" --> CANCEL{"POST connection/cancel"}:::decision
+CANCEL -- "Cancelled" --> C
+CANCEL -- "404 / 409 / 429 / offline" --> ERR
+R(["Recipient opens S49 Requests / notification"]):::start --> DEC["S49 Requests (planned)<br/>Empty: no pending requests"]:::screen
+DEC -- "Tap 'Accept' / 'Decline'" --> ACT{"POST connection/accept or decline"}:::decision
+ACT -- "Accepted" --> CONNECTED["S49 Connected (planned)"]:::screen
+ACT -- "Declined" --> DEC
+ACT -- "404 / 409 stale / 429 / offline / 5xx" --> ERR
+CONNECTED -- "Tap message icon" --> CHAT(["Flow 07b: create/reopen direct conversation"]):::endn
+CONNECTED -- "Tap call icon" --> CALL(["Flow 21: call only after conversation<br/>exists"]):::endn
+CONNECTED -- "Tap overflow 'Block' / 'Report'" --> MOD(["Flow 07c: moderation controls"]):::endn
+CARD -- "Tap back" --> END(["S27 Me (planned)"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; 409 -> refresh list;<br/>otherwise keep input, show reason, no<br/>automatic write retry"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> DEC
+CONNECTED -- "Remove connection; confirm" --> REMOVE{"POST connection/remove"}:::decision
+REMOVE -- "Saved" --> DEC
+REMOVE -- "404 / 409 / 429 / network" --> ERR

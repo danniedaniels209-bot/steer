@@ -1,0 +1,27 @@
+%% title: 15. Work a customer-care ticket
+%% sub: Planned S55/S56 screens; built role-scoped APIs. A queued provider reply is not a delivery guarantee. Knowledge and insights continue in 15b.
+flowchart TD
+A(["S27 Customer care / S14 ticket notification"]):::start --> LIST{"GET workspace tickets"}:::decision
+LIST -- "Rows / no tickets" --> B["S55 Customer care inbox (planned)<br/>Waiting / AI handling / Waiting for<br/>customer / Solved"]:::screen
+LIST -- "401 / 403 / 404 / invalid cursor / offline<br/>/ 5xx" --> ERR
+B -- "Tap filter / pull to refresh" --> LIST
+B -- "Tap ticket row" --> GET{"GET ticket + messages"}:::decision
+GET -- "Found" --> T["S56 Support conversation (planned)<br/>Staff sees internal notes; viewer is<br/>read-only"]:::screen
+GET -- "401 / 403 / 404 / offline / 5xx" --> ERR
+T -- "Tap send, 'Internal note' off" --> REPLY{"POST ticket/reply internal=false"}:::decision
+REPLY -- "201 saved; web visible / provider queued" --> DELIVERY["S56: saved / queued / accepted / delivered<br/>/ failed<br/>Show real delivery status, retain<br/>conversation"]:::screen
+REPLY -- "422 empty / 403 viewer / 404 / offline /<br/>5xx" --> ERR
+T -- "Turn on 'Internal note'; tap send" --> NOTE{"POST ticket/reply internal=true"}:::decision
+NOTE -- "201: staff only; no customer delivery" --> NS(["S56 Note saved (planned)"]):::endn
+NOTE -- "422 / 403 / 404 / offline / 5xx" --> ERR
+T -- "Assign / Priority / Hand back to AI / Resolve" --> CONTROLS(["15c: role-scoped ticket controls"]):::endn
+T -- "Tap back" --> B
+DELIVERY -- "Tap 'Refresh' (planned)" --> GET
+B -- "Tap 'Knowledge' / 'Insights' (planned)" --> K(["Flow 15b: S57 / S59"]):::endn
+B -- "Tap gear" --> SET(["S58 Settings: flows 06a and 22"]):::endn
+B -- "Tap back" --> END(["S27 Me (planned)"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; 403/404 -> workspace list;<br/>keep drafts; refresh before retrying<br/>uncertain POST<br/>No version-conflict protection in support<br/>ticket PATCH"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> LIST
+B -- "Escalations" --> ESC{"GET workspace escalations"}:::decision
+ESC -- "Rows / empty" --> E(["Owner/staff escalation queue: 06c / 22c"]):::endn
+ESC -- "401 / 403 / 404 / network" --> ERR

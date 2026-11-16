@@ -1,0 +1,22 @@
+%% title: 21c. Connect media and end a call
+%% sub: S53 planned. Nearby local WebRTC has no STUN/TURN; Internet signaling is separate. Physical media quality unverified.
+flowchart TD
+A(["Accepted call: flow 21 or 21b"]):::start --> MODE{"Connection mode?"}:::decision
+MODE -- "Internet" --> SIGNAL[/"GET calls/ice; WS offer/answer/ICE<br/>Active participants; native media wiring deferred"/]:::system
+SIGNAL --> NATIVE{"Future Internet media connects?"}:::decision
+NATIVE -- "No / no TURN route / permissions" --> FAIL(["S62: could not connect media<br/>Accepted does not mean a working call"]):::danger
+NATIVE -- "Yes after integration" --> CALL["S53 In a call (planned)<br/>Show connected media and actual mode"]:::screen
+MODE -- "Nearby Wi-Fi" --> LOCAL[/"Signed/encrypted local signaling<br/>Host-only ICE; LAN or hotspot; one peer"/]:::system
+LOCAL -- "Connection succeeds" --> CALL
+LOCAL -- "Isolated LAN / denied / link lost" --> LF(["Close tracks; show connection failure<br/>No silent fallback to paid/public relay"]):::danger
+CALL -- "Tap End call" --> END{"Connection mode?"}:::decision
+END -- "Internet" --> NE{"POST call/end"}:::decision
+NE -- "Saved" --> NH(["Ends entire server call; refresh history"]):::endn
+NE -- "404 / 409 / 429 / network" --> EE(["Close own media; remote end unconfirmed"]):::danger
+END -- "Nearby" --> LE(["Local hangup + dispose peer/tracks<br/>No server call-history upload"]):::endn
+CALL -- "Block / leave / sign out / link lost" --> CLOSE(["Close affected media immediately<br/>Nearby also stops when backgrounded"]):::endn
+CALL -- "Mute / camera / speaker" --> CONTROL(["Planned native control wiring<br/>Not a server feature"]):::endn
+CALL -- "Ask STEER / notes" --> BOT(["AI call-media bridge/automatic notes deferred<br/>Voice chat with STEER is flow 16e"]):::endn
+SIGNAL -- "429 / 503 TURN not configured / network" --> FAIL
+CONTROL -- "Return" --> CALL
+BOT -- "Return" --> CALL

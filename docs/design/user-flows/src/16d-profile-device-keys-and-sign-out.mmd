@@ -1,0 +1,20 @@
+%% title: 16d. Profile, API keys and sign out
+%% sub: S27 planned. API keys are credentials; installed phones are S77/flow 16f. Web search is S76/flow 16g.
+flowchart TD
+A(["Tap Me"]):::start --> ME["S27 Me (planned)"]:::screen
+ME -- "Edit profile; Save" --> PROFILE{"PATCH auth/me<br/>Name, locale, timezone"}:::decision
+PROFILE -- "Saved" --> PEND(["Return S27; @ID is flow 07"]):::endn
+PROFILE -- "401 / 404 / 422 / network" --> PE(["Retain form; sign in only if session invalid"]):::danger
+ME -- "Device keys" --> LOAD{"GET auth/api-keys"}:::decision
+LOAD -- "Rows or empty" --> KEYS["S27 API/device keys (planned)<br/>Existing secrets never retrieved"]:::screen
+LOAD -- "Read failure" --> KE(["Keep account; retry read deliberately"]):::danger
+KEYS -- "Add; enter name/expiry; Create" --> CREATE{"POST auth/api-keys"}:::decision
+CREATE -- "201" --> SECRET(["Show secret once; save securely<br/>Done returns to key list"]):::endn
+CREATE -- "Invalid / unavailable" --> CE(["Keep metadata entry; never log secret"]):::danger
+KEYS -- "Revoke; confirm S72" --> DEL{"DELETE auth/api-keys/id"}:::decision
+DEL -- "204" --> REMOVED(["Key revoked; refresh list"]):::endn
+DEL -- "404 / auth / network" --> DE(["Read state; no false revoke success"]):::danger
+ME -- "My phones / Web search" --> SETTINGS(["S77 flow 16f / S76 flow 16g"]):::endn
+ME -- "Sign out" --> OUT[/"Clear local credentials; stop scoped activity<br/>Best-effort auth/logout with refresh token"/]:::system
+OUT --> END(["S2 Sign in; offline remote revocation unconfirmed<br/>Nearby session must stop locally"]):::endn
+ME -- "Email verification" --> VERIFY(["Flow 01d: request, verify, status"]):::endn

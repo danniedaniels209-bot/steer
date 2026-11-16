@@ -1,0 +1,21 @@
+%% title: 11d. Forward personal email to STEER
+%% sub: Planned private forwarding controls; inbound APIs built. Distinct from inbox access, SMTP sending and business support email.
+flowchart TD
+A(["S27 Email: forward email to STEER"]):::start --> CONFIG{"GET inbound/address<br/>Configured inbound integration?"}:::decision
+CONFIG -- "Unavailable" --> NO(["Explain unavailable; no invented address"]):::danger
+CONFIG -- "Available" --> STATUS["Private forwarding address controls (planned)<br/>Show only to signed-in owner"]:::screen
+STATUS -- "Create / rotate address" --> ALIAS["POST inbound/address or address/rotate<br/>Copy to external mail forwarding settings"]:::screen
+ALIAS -- "Forward an email" --> RECEIVE[/"Authenticated relay accepts bounded MIME<br/>Queue encrypted payload; deduplicate event"/]:::system
+RECEIVE --> INSPECT["GET inbound/messages (planned view)<br/>Content is untrusted data, not instructions"]:::screen
+INSPECT -- "Allowed processing succeeds" --> DONE(["Open resulting document/run/activity<br/>Use actual processing status"]):::endn
+INSPECT -- "Failed / disabled / too large" --> ERR(["Show reason; no invented agent result<br/>Review before an explicit retry"]):::danger
+STATUS -- "Disable; confirm" --> OFF(["PATCH inbound/address enabled=false<br/>Future forwards refused; IMAP/SMTP separate"]):::endn
+ALIAS -- "429 / auth / storage / network failure" --> AE(["No address-created claim; retain safe settings"]):::danger
+AE -- "Refresh before retry" --> CONFIG
+STATUS -- "Edit instruction; Save" --> EDIT{"PATCH inbound/address instruction"}:::decision
+EDIT -- "Saved" --> STATUS
+EDIT -- "404 / 422 / network" --> EE(["Keep draft; refresh address or correct instruction"]):::danger
+EE -- "Back" --> STATUS
+INSPECT -- "Delete message; confirm" --> DELETE{"DELETE inbound/messages/id"}:::decision
+DELETE -- "204" --> DELETED(["Refresh list; no recalled external effects"]):::endn
+DELETE -- "404 / 409 / network" --> DE(["Read actual state; deletion unconfirmed"]):::danger

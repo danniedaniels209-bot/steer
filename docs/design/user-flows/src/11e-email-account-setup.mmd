@@ -1,0 +1,14 @@
+%% title: 11e. Add or disconnect an inbox account
+%% sub: Planned S43/S27 account controls. IMAP reads inbox; SMTP sending is configured separately in 11c.
+flowchart TD
+A(["S43 / S27 Email accounts"]):::start --> LIST{"GET email/accounts"}:::decision
+LIST -- "Rows / empty" --> FORM["IMAP form / account list (planned)<br/>Host, credentials; metadata-only default"]:::screen
+LIST -- "401 / offline / 5xx" --> ERR
+FORM -- "Save account" --> SAVE{"POST email/accounts"}:::decision
+SAVE -- "Saved" --> INBOX(["11: inbox; connectivity not yet proven<br/>Sync must succeed independently"]):::endn
+SAVE -- "422 / credential storage / network failure" --> ERR
+FORM -- "Disconnect account; confirm" --> DELETE{"DELETE email/accounts/account_id"}:::decision
+DELETE -- "204" --> LIST
+DELETE -- "404 / auth / network" --> ERR["Retain safe input; no false saved/deleted claim<br/>401: S2; refresh account state before retry"]:::danger
+ERR -- "Refresh" --> LIST
+FORM -- "Cancel / Back" --> BACK(["S43 inbox or S27 Me"]):::endn

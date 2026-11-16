@@ -1,0 +1,23 @@
+%% title: 18. Study helpers, teacher tools and gradebook
+%% sub: Dedicated non-agent buttons under /v1/education/* for students and teachers, plus gradebook attendance and guarded grade release. Mobile screens planned (no UI yet); server endpoints built.
+flowchart TD
+E1(["S27 Me -> Study/Teacher, or S63 All tools"]):::start --> CH{"Student or Teacher?"}:::decision
+CH -- "Student -> S68 Study helpers" --> STU["Choose helper:<br/>Essay coach · Homework · STEM solver · Textbook tutor<br/>Language · Lecture notes · Past paper · Roadmap ·<br/>Course track · Timetable · Group study · Assignments · Citations"]:::screen
+STU -- "Fill fields, tap action -> POST /v1/education/{helper}" --> VAL{"Inputs valid?"}:::decision
+VAL -- "Bad / missing input (422)" --> VERR["Inline field error; nothing run"]:::danger --> STU
+VAL -- "OK" --> RUN["direct tool checks AI or deterministic builder"]:::system --> RES{"ok == true?"}:::decision
+RES -- "ok == false (no_internet · usage_limit ·<br/>rate_limited · keys_rejected)" --> AERR["S62 AI error card: retry or S28 My AI keys"]:::danger --> STU
+RES -- "AI succeeds or helper uses fallback (200)" --> OUT["Result on screen (logged in Activity)"]:::screen
+OUT -- "Save PDF/Word/Excel -> POST /v1/files/export" --> S74(["S74 Make a file (flow 12b)"]):::endn
+CH -- "Teacher -> S69 Teaching" --> TCH{"Teacher action"}:::decision
+TCH -- "Lesson plan · Worksheet · Marking draft · Parent msg<br/>POST /v1/education/{tool}" --> VAL
+TCH -- "Export worksheet -> /v1/education/quizzes/{id}/worksheet<br/>or /v1/files/export" --> S74
+TCH -- "Gradebook -> S83 Gradebook" --> GB["Record grade or attendance<br/>POST /v1/education/gradebook"]:::screen
+GB -- "Student average/attendance drops" --> WCH[/"Creates 'Falling behind' watcher alert"/]:::system
+GB -- "Tap 'Export to Excel' -> POST /v1/files/export (kind=gradebook)" --> S74
+GB -- "Tap 'Release grades' -> POST /v1/education/release-grades" --> CNF{"confirm=true?"}:::decision
+CNF -- "No (428)" --> SH["S72 Confirm sheet: 'Release grades?'<br/>(user tap, no Approvals queue)"]:::approval
+SH -- "Cancel" --> GB
+SH -- "Confirm (?confirm=true)" --> REL{"Draft exists?"}:::decision
+REL -- "Missing / invalid (400/404)" --> VERR
+REL -- "OK (200)" --> RELD(["Grades posted to gradebook"]):::endn

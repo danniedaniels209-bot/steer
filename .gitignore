@@ -1,0 +1,14 @@
+.env
+providers.json
+*.db
+*.db-journal
+__pycache__/
+.pytest_cache/
+.venv/
+engine/uploads/
+node_modules/
+.local/
+docs/design/user-flows/tools/_chrome/
+docs/design/user-flows/tools/_*.html
+engine/data/
+data/

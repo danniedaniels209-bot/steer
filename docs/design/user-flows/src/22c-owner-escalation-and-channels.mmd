@@ -1,0 +1,22 @@
+%% title: 22c. Set owner escalation and inspect channel delivery
+%% sub: Planned S58 controls. Built scoped owner relay and channel revocation. WhatsApp owner sends need a recent window or approved template; app fallback remains available.
+flowchart TD
+A(["S58 Customer care setup: tap escalation row"]):::start --> B["S58 Escalation settings (planned)<br/>WhatsApp target / linked personal Telegram<br/>/ app<br/>Exact or rephrase; forward replies; suggest<br/>FAQ"]:::screen
+B -- "Tap 'Save' (planned)" --> SAVE{"PATCH workspace escalation"}:::decision
+SAVE -- "Saved" --> SETTINGS["S58 Saved settings (planned)<br/>No test message automatically sent"]:::screen
+SAVE -- "422 / 403 / 404 / 401 / offline / 5xx" --> ERR
+B -- "Tap 'Cancel' / back" --> SETTINGS
+SETTINGS -- "Tap 'Delivery status' (planned)" --> LOAD{"GET channels/delivery/status"}:::decision
+LOAD -- "Rows / no sends yet" --> STATUS["S58 Delivery states (planned)<br/>Queued / accepted / sent / delivered / read<br/>Failed / unknown / cancelled"]:::screen
+LOAD -- "401 / 403 / 404 / offline / 5xx" --> ERR
+STATUS -- "Pull to refresh" --> LOAD
+STATUS -- "Tap back" --> SETTINGS
+SETTINGS -- "Tap channel then 'Disconnect' (planned)" --> CONF["S72 Confirm sheet (planned)<br/>Disconnect business channel?"]:::screen
+CONF -- "Tap 'Cancel'" --> SETTINGS
+CONF -- "Tap 'Disconnect' (planned)" --> DEL{"DELETE channels/channel"}:::decision
+DEL -- "204; erase credentials and cancel pending<br/>jobs" --> END["S58 Channel disconnected (planned)<br/>In-flight send cannot be recalled"]:::screen
+DEL -- "403 / 404 / 401 / offline / 5xx" --> ERR
+SETTINGS -- "Tap back" --> BACK(["S55 Inbox, flow 15"]):::endn
+END -- "Tap back" --> BACK
+ERR["S62 Error (planned)<br/>401 -> S2; no access -> workspace list;<br/>422 -> keep form; outage -> retain input;<br/>unknown send is never automatically<br/>replayed"]:::danger
+ERR -- "Tap 'Back' / retry read" --> SETTINGS

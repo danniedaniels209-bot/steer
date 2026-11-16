@@ -1,0 +1,30 @@
+%% title: 15b. Review business knowledge and support insights
+%% sub: Planned screens; built knowledge/search/analytics APIs. Suggested FAQs stay disabled until approved; ignore means disabling, not deleting.
+flowchart TD
+A(["S55 Customer care: tap 'Knowledge'<br/>(planned)"]):::start --> LOAD{"GET knowledge"}:::decision
+LOAD -- "Rows / empty" --> B["S57 Knowledge base (planned)<br/>FAQ / Policies / Products / Documents"]:::screen
+LOAD -- "401 / 403 / 404 / offline / 5xx" --> ERR
+B -- "Tap 'Add knowledge' / row" --> EDIT["S57 Knowledge editor (planned)<br/>Title, content, kind, enabled"]:::screen
+EDIT -- "Tap 'Save' (planned)" --> SAVE{"POST new / PATCH existing knowledge"}:::decision
+SAVE -- "Saved; used by next relevant search" --> LOAD
+SAVE -- "422 invalid / 403 role / 404 removed /<br/>offline / 5xx" --> ERR
+EDIT -- "Tap 'Cancel' / back" --> B
+B -- "Tap suggested FAQ 'Add'" --> ENABLE{"PATCH knowledge active=true<br/>Review content first"}:::decision
+B -- "Tap suggested FAQ 'Ignore'" --> DISABLE{"PATCH knowledge active=false<br/>Retains disabled record"}:::decision
+ENABLE -- "Saved" --> LOAD
+DISABLE -- "Saved" --> LOAD
+ENABLE -- "403 / 404 / 422 / offline / 5xx" --> ERR
+DISABLE -- "403 / 404 / 422 / offline / 5xx" --> ERR
+B -- "Tap 'Test a question'" --> SEARCH{"GET knowledge/search?q=..."}:::decision
+SEARCH -- "Matches / no matches" --> PRE["S57 Search preview (planned)<br/>No customer message is sent"]:::screen
+SEARCH -- "401 / 403 / 404 / offline / 5xx" --> ERR
+PRE -- "Tap back" --> B
+B -- "Tap back" --> INBOX["S55 Customer care inbox (planned)"]:::screen
+INBOX -- "Tap 'Insights' (planned)" --> STATS{"GET analytics?days=7/30/90"}:::decision
+STATS -- "Data / zero tickets" --> INS["S59 Customer care insights (planned)<br/>Show returned aggregate metrics; no<br/>invented counts"]:::screen
+STATS -- "401 / 403 / 404 / offline / 5xx" --> ERR
+INS -- "Tap '7 days' / '30 days' / '90 days'" --> STATS
+INS -- "Tap 'Add knowledge' (planned)" --> EDIT
+INS -- "Tap back" --> INBOX
+ERR["S62 Error (planned)<br/>401 -> S2; forbidden/missing -> workspace<br/>list;<br/>keep editor for validation errors; no<br/>automatic write retry"]:::danger
+ERR -- "Tap 'Retry' read / 'Back'" --> LOAD

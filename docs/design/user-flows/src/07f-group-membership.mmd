@@ -1,0 +1,18 @@
+%% title: 7f. Create, accept or revoke a group invitation
+%% sub: Planned S51/S50 controls. Member roles, ownership, mute and leave: 07i. Space-managed groups: 20.
+flowchart TD
+A(["S51 group settings: Invite members"]):::start --> INV{"POST conversation/invites<br/>Target handle or expiring link"}:::decision
+INV -- "201" --> LINK["Show/copy invitation (planned)"]:::screen
+INV -- "403 / 404 / 409 / 422 / 429 / offline" --> ERR
+LINK -- "Revoke; confirm" --> REVOKE{"DELETE conversations/id/invites/id"}:::decision
+REVOKE -- "204" --> SETTINGS(["Return group settings; invitation revoked"]):::endn
+REVOKE -- "403 / 404 / network" --> ERR["Read invitation state; no success claim<br/>Back to settings / S50; no automatic POST retry"]:::danger
+LINK -- "Back / manage members" --> MEMBERS(["07i: group controls"]):::endn
+JOIN(["Open invitation / S50 Invitations"]):::start --> PREVIEW["Invitation preview (planned)<br/>Link open never joins automatically"]:::screen
+PREVIEW -- "Join link" --> ACCEPT{"POST invites/accept"}:::decision
+PREVIEW -- "Accept targeted invitation" --> TARGET{"POST invites/id/accept"}:::decision
+ACCEPT -- "Accepted" --> CHAT(["S51 conversation: 07b"]):::endn
+TARGET -- "Accepted" --> CHAT
+ACCEPT -- "403 / 404 / 409 / 410 expired or revoked / 422 / 429 / offline" --> ERR
+TARGET -- "403 / 404 / 409 / 410 / 422 / 429 / offline" --> ERR
+PREVIEW -- "Cancel / Back" --> BACK(["S50; no membership change"]):::endn

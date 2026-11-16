@@ -1,0 +1,15 @@
+%% title: 15c. Assign, resolve or return a ticket to AI
+%% sub: Planned S56 controls split from 15. Viewer is read-only. PATCH has no version-conflict protection.
+flowchart TD
+A(["S56 Support conversation"]):::start --> FORM["Ticket controls (planned)"]:::screen
+FORM -- "Assign / Priority; Save" --> PATCH{"PATCH ticket<br/>Assignee or low/normal/high priority"}:::decision
+PATCH -- "Saved" --> SAVED(["Return S56; assignment alone sends no notification"]):::endn
+PATCH -- "422 invalid assignee / 403 / 404 / offline / 5xx" --> ERR
+FORM -- "Hand back to AI" --> AI{"PATCH ticket ai_active=true"}:::decision
+AI -- "Saved" --> ACTIVE(["S56 AI active; next customer message invokes AI"]):::endn
+AI -- "422 / 403 / 404 / offline / 5xx" --> ERR
+FORM -- "Resolve" --> RES{"PATCH ticket status=resolved"}:::decision
+RES -- "Saved" --> INBOX(["S55 inbox; refresh ticket state"]):::endn
+RES -- "422 / 403 / 404 / offline / 5xx" --> ERR["Keep input; refresh actual ticket state<br/>No claimed success on refusal; 401 goes S2"]:::danger
+ERR -- "Back" --> BACK(["S56 / workspace list if access lost"]):::endn
+FORM -- "Cancel / Back" --> BACK

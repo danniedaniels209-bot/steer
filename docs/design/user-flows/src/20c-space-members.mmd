@@ -1,0 +1,20 @@
+%% title: 20c. Manage space members and ownership
+%% sub: Planned S54 controls split from 20. Canonical managed-conversation membership; viewer is read-only.
+flowchart TD
+A(["S54 space settings"]):::start --> MENU["Member controls (planned)"]:::screen
+MENU -- "Member role; Save" --> ROLE{"PATCH space/members/id<br/>Owner-only promotion to admin"}:::decision
+ROLE -- "Saved" --> UPDATED(["S54 refresh membership; viewer read-only"]):::endn
+ROLE -- "403 / 404 / 409 / 422 / offline" --> ERR
+MENU -- "Remove member; confirm" --> REMOVE{"DELETE space/members/id"}:::decision
+REMOVE -- "204" --> REMOVED(["Refresh; invalidate affected calls/invites"]):::endn
+REMOVE -- "403 / 404 / 409 / offline" --> ERR
+MENU -- "Leave space" --> LEAVE{"POST space/leave"}:::decision
+LEAVE -- "204" --> LIST(["S54 space list: 20"]):::endn
+LEAVE -- "409 owner must transfer" --> TRANS["Choose active human member"]:::screen
+LEAVE -- "403 / 404 / offline" --> ERR
+TRANS -- "Transfer ownership" --> TR{"POST space/transfer-owner"}:::decision
+TR -- "Saved" --> SAVED(["S54; may now leave"]):::endn
+TR -- "403 / 404 / 409 / 422 / offline" --> ERR["Keep membership and input<br/>Read current role/state; no automatic retry"]:::danger
+TRANS -- "Cancel / Back" --> BACK(["S54 space; 20"]):::endn
+MENU -- "Back" --> BACK
+ERR -- "Refresh / Back" --> BACK

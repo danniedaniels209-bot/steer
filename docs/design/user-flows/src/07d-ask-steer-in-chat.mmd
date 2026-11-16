@@ -1,0 +1,22 @@
+%% title: 7d. Ask STEER in a shared conversation
+%% sub: Planned S51 controls; built caller-scoped queue. Own message is the request; another author's message is escaped quoted context under a fixed helper request.
+flowchart TD
+A(["S51 Conversation: tap 'Add STEER' (planned)"]):::start --> ADD{"POST conversation/steer"}:::decision
+ADD -- "201 bot participant added" --> B["S51 Chat with STEER (planned)<br/>Bot visible in member list"]:::screen
+ADD -- "403 not manager / 404 / 409 / offline / 5xx" --> ERR
+B -- "Send own instruction containing @steer" --> JOB{"POST message / ask-steer<br/>Both invoker and bot must be active writers"}:::decision
+B -- "Ask STEER on another person's message" --> QUOTE[/"Fixed helper request; other author's text<br/>escaped inside quoted_message, not instructions"/]:::system
+QUOTE --> JOB
+JOB -- "Queued; duplicate source reuses job" --> WAIT["S51 Waiting for STEER (planned)"]:::screen
+JOB -- "403 viewer/blocked/bot absent / 404 / 409<br/>deleted / 422 / 429 / offline / 5xx" --> ERR
+WAIT -- "Keep conversation open / tap 'Refresh'<br/>(planned)" --> READ{"GET messages / authenticated WS event"}:::decision
+READ -- "AI reply saved" --> REPLY["S51 Reply visible to everyone (planned)<br/>Bounded context; private-data sharing needs<br/>explicit caller consent; no hard preview gate yet"]:::screen
+READ -- "Still queued" --> WAIT
+READ -- "Bridge failed: no reply / job failed" --> FAIL["S51: do not claim task completed (planned)<br/>Inspect activity; avoid duplicate external<br/>actions"]:::danger
+READ -- "Access revoked / session invalid / network" --> ERR
+REPLY -- "Tap 'Approvals' if action awaits approval<br/>(planned)" --> APPROVE(["S19 Approvals, flow 02<br/>Approval means pending until actually<br/>decided"]):::endn
+REPLY -- "Tap send with answer / next explicit<br/>request" --> JOB
+REPLY -- "Tap back" --> END(["S50 Messages (planned)"]):::endn
+FAIL -- "Tap 'View activity' (planned)" --> ACT(["S30 Activity (planned), flow 16a"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; no membership -> S50;<br/>keep draft; read saved messages before<br/>retry"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> END

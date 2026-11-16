@@ -1,0 +1,31 @@
+%% title: 20. Create a shared space and invite people
+%% sub: Planned S54 extensions. Canonical group membership; owner/admin/member/viewer. Shared item editing continues in 20b.
+flowchart TD
+A(["S27 Me / S50 Messages: tap 'Team spaces'<br/>(planned)"]):::start --> LIST{"GET spaces"}:::decision
+LIST -- "Spaces / none yet" --> B["S54 Space list (planned extension)<br/>Empty: Create space"]:::screen
+LIST -- "401 / offline / 5xx" --> ERR
+B -- "Tap 'Create space' (planned)" --> FORM["S54 Create space (planned)<br/>Name; optionally include STEER"]:::screen
+FORM -- "Tap 'Create' (planned)" --> CREATE{"POST spaces"}:::decision
+CREATE -- "201; creator becomes owner" --> SPACE["S54 Team space (planned)<br/>Chat / Tasks / Lists / Bills"]:::screen
+CREATE -- "422 / 429 / offline / 5xx" --> ERR
+FORM -- "Tap 'Cancel' / back" --> B
+B -- "Tap space row" --> GET{"GET space"}:::decision
+GET -- "Found" --> SPACE
+GET -- "403 / 404 removed / offline / 5xx" --> ERR
+SPACE -- "Tap settings; 'Invite' (planned)" --> INV["S54 Invite form (planned)<br/>Optional @handle, role, expiry, max uses"]:::screen
+INV -- "Tap 'Create invitation' (planned)" --> IC{"POST space/invites"}:::decision
+IC -- "201; share returned join URL" --> LINK["S54 Invitation link (planned)"]:::screen
+IC -- "403 manager / 404 / 409 / 422 / 429 /<br/>offline" --> ERR
+LINK -- "Tap 'Copy link' / back (planned)" --> SPACE
+INV -- "Tap 'Cancel' / back" --> SPACE
+JOIN(["Recipient opens space invitation link"]):::start --> PRE["S54 Join space preview (planned)<br/>Authentication needed; no auto-join"]:::screen
+PRE -- "Tap 'Join' (planned)" --> ACCEPT{"POST spaces/invites/accept"}:::decision
+ACCEPT -- "Accepted; role from invitation" --> SPACE
+ACCEPT -- "Expired / revoked / used / wrong target /<br/>blocked / full / offline" --> ERR
+PRE -- "Tap 'Cancel' / back" --> B
+SPACE -- "Members / Ownership / Leave" --> MEMBERS(["20c: member roles and ownership controls"]):::endn
+SPACE -- "Tap Tasks / Lists / Bills" --> ITEMS(["Flow 20b: shared items"]):::endn
+SPACE -- "Tap Chat" --> CHAT(["S51 managed conversation, flow 07b"]):::endn
+SPACE -- "Tap back" --> B
+ERR["S62 Error (planned)<br/>401 -> S2; lost access -> list; stale -><br/>reload;<br/>keep forms on validation errors; no<br/>automatic write retry"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> LIST

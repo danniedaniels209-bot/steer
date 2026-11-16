@@ -1,0 +1,39 @@
+{
+  "interactive_reserve": 0.2,
+  "providers": [
+    {
+      "name": "nim",
+      "rpm": 40,
+      "keys": [
+        {"id": "nim-main", "env": "NIM_KEY_1"},
+        {"id": "nim-second-account", "env": "NIM_KEY_2", "rpm": 40}
+      ]
+    },
+    {
+      "name": "openrouter",
+      "rpm": 20,
+      "keys": [
+        {"id": "openrouter-main", "env": "OPENROUTER_KEY_1"}
+      ]
+    },
+    {
+      "name": "local",
+      "base_url": "http://localhost:11434/v1",
+      "rpm": 600,
+      "keys": [{"id": "local", "key": "ollama"}]
+    }
+  ],
+  "routes": {
+    "smart": [
+      {"provider": "nim", "model": "meta/llama-3.3-70b-instruct"},
+      {"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct:free"}
+    ],
+    "fast": [
+      {"provider": "nim", "model": "meta/llama-3.1-8b-instruct"},
+      {"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct:free"}
+    ],
+    "embed": [
+      {"provider": "nim", "model": "nvidia/nv-embedqa-e5-v5"}
+    ]
+  }
+}

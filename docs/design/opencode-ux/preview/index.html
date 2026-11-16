@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEER — Silver on Ink (planning preview)</title>
+<style>
+  /* Planning artifact. Not app code. Monochrome: black field, one silver light source. */
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --ink:#000;
+    --s1:rgba(255,255,255,.03);
+    --s2:rgba(255,255,255,.05);
+    --s3:rgba(255,255,255,.08);
+    --l1:rgba(255,255,255,.10);
+    --l2:rgba(255,255,255,.16);
+    --hi:#F5F6F7;
+    --mid:rgba(245,246,247,.68);
+    --low:rgba(245,246,247,.55);
+    --silver:linear-gradient(135deg,#FFFFFF 0%,#E8EAED 28%,#B4B9C0 55%,#7E838B 74%,#DDE0E4 100%);
+    --display:'Bebas Neue','Oswald','Arial Narrow',Impact,sans-serif;
+    --ui:'Inter',-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#08080a;color:var(--hi);font-family:var(--ui);-webkit-font-smoothing:antialiased}
+  .board{display:flex;gap:28px;padding:48px 40px 64px;justify-content:center;flex-wrap:wrap}
+  .frame{width:330px}
+  .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--low);margin-bottom:10px}
+  .phone{
+    position:relative;width:330px;height:690px;border-radius:44px;background:var(--ink);
+    border:1px solid rgba(255,255,255,.10);overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .screen{position:absolute;inset:0;padding:18px 20px 0;display:flex;flex-direction:column}
+  .status{display:flex;justify-content:space-between;font-size:11px;color:var(--low);letter-spacing:.02em;margin-bottom:20px}
+  .bloom{position:absolute;pointer-events:none;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(255,255,255,.16),transparent 72%);filter:blur(2px)}
+
+  /* header */
+  .greet{font-size:12px;color:var(--low);letter-spacing:.02em}
+  .icons{display:flex;gap:8px}
+  .ico{width:34px;height:34px;border-radius:50%;border:1px solid var(--l1);display:flex;align-items:center;justify-content:center;color:var(--mid);font-size:13px}
+
+  /* display type */
+  .question{font-family:var(--display);font-weight:400;font-size:44px;line-height:.98;letter-spacing:.01em;margin:22px 0 22px}
+
+  /* cards */
+  .row{display:flex;gap:10px;margin-right:-20px;overflow:hidden}
+  .card{min-width:186px;height:132px;border-radius:20px;background:var(--s1);border:1px solid var(--l1);padding:14px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .card .lab{font-size:11px;letter-spacing:.10em;text-transform:uppercase;color:var(--low)}
+  .card .t{font-size:15px;line-height:1.25;font-weight:500;margin-top:6px}
+  .card .act{font-size:12px;color:var(--mid);border-top:1px solid var(--l1);padding-top:9px;display:flex;justify-content:space-between}
+  .card.sel{background:var(--s2);border-color:var(--l2)}
+  .card.ghost{min-width:120px;justify-content:center;align-items:flex-start;color:var(--mid)}
+
+  /* sections */
+  .sec{margin-top:22px}
+  .sec-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .sec-h b{font-size:16px;font-weight:600}
+  .sec-h span{font-size:11px;color:var(--low)}
+  .li{display:flex;align-items:center;gap:12px;height:56px;border-bottom:1px solid var(--l1);font-size:14px}
+  .li .time{width:42px;color:var(--low);font-size:12px;font-variant-numeric:tabular-nums}
+  .li .sub{margin-left:auto;color:var(--low);font-size:11px}
+  .li .box{width:16px;height:16px;border:1.5px solid rgba(255,255,255,.38);border-radius:5px}
+  .more{font-size:12px;color:var(--mid);margin-top:10px}
+
+  /* composer */
+  .comp{margin-top:auto;margin-bottom:14px;background:var(--s2);border:1px solid var(--l2);border-radius:24px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.22)}
+  .comp .route{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--low);margin-bottom:8px;display:flex;justify-content:space-between}
+  .comp .in{display:flex;align-items:center;gap:10px}
+  .comp .ph{flex:1;font-size:14px;color:rgba(245,246,247,.42)}
+  .mic{width:32px;height:32px;border-radius:50%;border:1px solid var(--l2);display:grid;place-items:center;color:var(--mid)}
+  .send{width:32px;height:32px;border-radius:50%;background:var(--silver);color:#0b0b0c;display:grid;place-items:center;font-weight:600;font-size:14px}
+
+  /* tabs */
+  .tabs{display:flex;justify-content:space-between;padding:10px 4px 16px;border-top:1px solid var(--l1)}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:rgba(245,246,247,.40);width:20%}
+  .tab .g{width:18px;height:18px;border:1.5px solid currentColor;border-radius:6px}
+  .tab.on{color:var(--hi)}
+  .tab.on .g{border-radius:50%}
+
+  /* chat */
+  .bubble{align-self:flex-end;max-width:78%;background:var(--s3);border-radius:20px 20px 4px 20px;padding:10px 14px;font-size:14px;line-height:1.45;margin:6px 0 6px 0}
+  .agent{font-size:15px;line-height:1.5;color:var(--hi);margin:8px 0;max-width:96%}
+  .agent .who{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--low);margin-bottom:6px}
+  .strip{display:flex;align-items:center;gap:8px;border-top:1px solid var(--l1);border-bottom:1px solid var(--l1);padding:10px 0;font-size:12px;color:var(--mid);margin:10px 0}
+  .strip b{font-weight:500;color:var(--hi)}
+  .strip span{margin-left:auto;color:var(--low)}
+  .appr{border:1px solid var(--l2);background:var(--s1);border-radius:18px;padding:14px;margin:10px 0}
+  .appr .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--low);margin-bottom:6px}
+  .appr .h{font-size:15px;font-weight:600;margin-bottom:10px}
+  .quote{background:var(--s2);border-left:2px solid rgba(255,255,255,.5);border-radius:0 10px 10px 0;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--hi)}
+  .why{font-size:11.5px;color:var(--low);margin:10px 0 12px;line-height:1.45}
+  .btns{display:flex;gap:8px}
+  .btn{flex:1;height:38px;border-radius:19px;display:grid;place-items:center;font-size:13px;font-weight:500}
+  .btn.ghost{border:1px solid var(--l2);color:var(--hi)}
+  .btn.fill{background:var(--silver);color:#0b0b0c}
+
+  /* voice */
+  .voice{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px}
+  .orb{width:210px;height:210px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 34% 30%,#fff 0%,#EDEFF2 18%,#C3C8CF 42%,#7C8189 66%,#2A2C30 88%,#101113 100%);
+    box-shadow:inset 0 1px 2px rgba(255,255,255,.9), 0 0 90px rgba(255,255,255,.14);}
+  .orb:after{content:"";position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 62% 74%,rgba(0,0,0,.55),transparent 62%);mix-blend-mode:multiply}
+  .vstate{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--mid);margin-top:38px}
+  .transcript{font-size:13px;line-height:1.5;color:var(--low);text-align:center;margin-top:16px;max-width:250px;min-height:60px}
+  .vclose{position:absolute;top:16px;right:18px;width:30px;height:30px;border-radius:50%;border:1px solid var(--l1);display:grid;place-items:center;color:var(--mid);font-size:12px}
+  .vbar{position:absolute;bottom:34px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 34px;color:var(--mid)}
+  .vbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--l1);display:grid;place-items:center;font-size:12px}
+  .vmain{width:64px;height:64px;border-radius:50%;background:var(--silver);display:grid;place-items:center;color:#0b0b0c;font-size:18px;
+    box-shadow:0 0 0 8px rgba(255,255,255,.05),0 0 40px rgba(255,255,255,.18)}
+
+  /* approval screen */
+  .ah{font-family:var(--display);font-size:34px;line-height:1;margin:6px 0 4px}
+  .acount{font-size:12px;color:var(--low);margin-bottom:18px}
+  .abadge{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mid);border:1px solid var(--l2);border-radius:999px;padding:5px 10px;margin-bottom:16px}
+  .dot{width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%}
+  .bigmoney{font-family:var(--display);font-size:52px;line-height:.95;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+  .meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--low);border-top:1px solid var(--l1);padding:10px 0}
+  .note{font-size:11px;color:rgba(245,246,247,.42);line-height:1.5;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="board">
+
+  <!-- 1. TODAY -->
+  <div class="frame">
+    <div class="cap">Today · S11</div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔ ▰</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="greet">Good evening</div>
+          <div class="icons"><div class="ico">⌕</div><div class="ico">◔<span style="font-size:10px;margin-left:1px">2</span></div></div>
+        </div>
+        <div class="bloom" style="width:300px;height:300px;left:-10px;top:40px"></div>
+        <div class="question">WHAT NEEDS<br>YOU TODAY?</div>
+
+        <div class="row">
+          <div class="card sel">
+            <div><div class="lab">Approval</div><div class="t">Post this to<br>Instagram story</div></div>
+            <div class="act"><span>Review</span><span>→</span></div>
+          </div>
+          <div class="card">
+            <div><div class="lab">Check-in</div><div class="t">2 days<br>left</div></div>
+            <div class="act"><span>Reconnect</span><span>→</span></div>
+          </div>
+          <div class="card ghost">
+            <div class="lab">More</div>
+            <div class="t" style="margin-top:8px">All tools</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-h"><b>Today</b><span>3 events</span></div>
+          <div class="li"><span class="time">09:00</span><span>Standup</span><span class="sub">4 people</span></div>
+          <div class="li"><span class="time">13:30</span><span>Invoice review</span><span class="sub">due</span></div>
+          <div class="li"><span class="time">18:00</span><span>Call Aisha</span><span class="sub">30 min</span></div>
+          <div class="more">See all →</div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-h"><b>Tasks</b><span>3 open</span></div>
+          <div class="li"><span class="box"></span><span>Send the quote to Daniel</span></div>
+          <div class="li"><span class="box"></span><span>Confirm Saturday delivery</span></div>
+        </div>
+
+        <div class="comp">
+          <div class="route"><span>Fast · OpenRouter</span><span>▾</span></div>
+          <div class="in"><span class="ph">Ask STEER anything…</span><div class="mic">◉</div><div class="send">↑</div></div>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><div class="g"></div>Today</div>
+          <div class="tab"><div class="g"></div>Chat</div>
+          <div class="tab"><div class="g"></div>Approvals</div>
+          <div class="tab"><div class="g"></div>Shop</div>
+          <div class="tab"><div class="g"></div>Me</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. CHAT -->
+  <div class="frame">
+    <div class="cap">Chat · S16</div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔ ▰</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div style="font-size:16px;font-weight:600">STEER</div>
+          <div class="icons"><div class="ico">≡</div><div class="ico">＋</div></div>
+        </div>
+        <div class="bloom" style="width:240px;height:240px;right:-90px;top:20px;opacity:.7"></div>
+
+        <div class="agent">
+          <div class="who"><span class="dot"></span>STEER</div>
+          Your 3pm with the bank is still unconfirmed, and the quote for Daniel is due today.
+        </div>
+
+        <div class="bubble">Book the bank for 3pm and send Daniel the quote</div>
+
+        <div class="strip"><span>◆</span><b>Calendar</b>&nbsp;· created “Bank · 3pm”<span>Open</span></div>
+
+        <div class="appr">
+          <div class="k">Waiting for you</div>
+          <div class="h">Send this message to Daniel</div>
+          <div class="quote">“Hi Daniel — quote attached. Valid 14 days, delivery Saturday if you confirm today.”</div>
+          <div class="why">Sending messages always needs your approval. Nothing has been sent.</div>
+          <div class="btns"><div class="btn ghost">Reject</div><div class="btn fill">Approve</div></div>
+        </div>
+
+        <div class="comp">
+          <div class="route"><span>Fast · OpenRouter</span><span>▾</span></div>
+          <div class="in"><span class="ph">Message…</span><div class="mic">◉</div><div class="send">↑</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. VOICE -->
+  <div class="frame">
+    <div class="cap">Voice · S99</div>
+    <div class="phone">
+      <div class="screen" style="padding:0">
+        <div class="voice">
+          <div class="vclose">✕</div>
+          <div class="orb"></div>
+          <div class="vstate">Listening</div>
+          <div class="transcript">“remind me to call the bank<br>before four”</div>
+          <div class="vbar">
+            <div class="vbtn">⌨</div>
+            <div class="vmain">◉</div>
+            <div class="vbtn" style="visibility:hidden">·</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. APPROVAL -->
+  <div class="frame">
+    <div class="cap">Approval · S20</div>
+    <div class="phone">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔ ▰</span></div>
+        <div style="display:flex;align-items:center;gap:10px;color:var(--mid);font-size:13px;margin-bottom:18px">
+          <span style="font-size:16px">‹</span><span>Approvals</span>
+        </div>
+        <div class="abadge"><span class="dot"></span>Waiting for you</div>
+        <div class="ah">PAY A SUPPLIER</div>
+        <div class="acount">Nkem Supplies · invoice 2291</div>
+
+        <div class="bigmoney">₦ 148,500</div>
+        <div style="font-size:12px;color:var(--low);margin-bottom:18px">Due today · no late fee if paid now</div>
+
+        <div class="quote">“Transfer 148,500.00 NGN to Nkem Supplies for invoice 2291 (cement, 30 bags).”</div>
+
+        <div class="why">Money always needs your approval. Your rule for payments is “always ask”.</div>
+
+        <div class="meta"><span>Requested by</span><span>Shop · Run 8841 · 2 min ago</span></div>
+        <div class="meta"><span>After approval</span><span>Receipt appears here</span></div>
+
+        <div class="btns" style="margin-top:18px"><div class="btn ghost">Reject</div><div class="btn fill">Approve</div></div>
+        <div class="note">If this is interrupted, the status becomes “may have happened” and STEER asks you to check before retrying.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

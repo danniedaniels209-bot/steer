@@ -1,0 +1,19 @@
+%% title: 22b. Connect a dedicated business Telegram bot
+%% sub: Planned S58 forms; built private-chat business bot adapter. Keep this bot separate from personal STEER Telegram. No automatic external webhook registration.
+flowchart TD
+A(["S58 Customer care setup: tap 'Telegram bot'"]):::start --> B["S58 Telegram form (planned)<br/>Business bot token + webhook secret;<br/>owner/admin"]:::screen
+B -- "Tap 'Save and verify' (planned)" --> SAVE{"PUT channels/telegram<br/>Check getMe; encrypt token and secret"}:::decision
+SAVE -- "Saved; webhook URL returned" --> SETUP["S58 Webhook instructions (planned)"]:::screen
+SAVE -- "422 invalid / 409 linked / 502 bot check /<br/>503 encryption" --> ERR
+SAVE -- "401 / 403 / 404 / 429 / offline / 5xx" --> ERR
+B -- "Tap 'Cancel' / back" --> END(["S58 Customer care setup (planned)"]):::endn
+SETUP -- "Configure Telegram setWebhook externally<br/>with URL and secret_token" --> CHECK{"Provider sends update to webhook"}:::decision
+CHECK -- "Secret valid; private sender equals chat;<br/>new update ID" --> JOB[/"Encrypt and dedupe inbox; restricted<br/>business support<br/>Plain text reply; no personal agent<br/>invocation"/]:::system
+CHECK -- "Duplicate / group / unrelated update" --> IGNORE(["Ignored or acknowledged; no duplicate<br/>customer reply"]):::endn
+CHECK -- "Invalid secret / revoked / too large / rate<br/>limit" --> ERR
+JOB --> READY["S55 Ticket / S58 delivery state (planned)<br/>Provider accepted is not customer read<br/>proof"]:::screen
+READY -- "Tap 'Open conversation' (planned)" --> TICKET(["S56 Ticket, flow 15"]):::endn
+READY -- "Tap 'Delivery status' / 'Disconnect'<br/>(planned)" --> MANAGE(["Flow 22c: channel management"]):::endn
+SETUP -- "Tap back" --> END
+ERR["S62 Error (planned)<br/>Keep non-secret fields; never echo bot<br/>token;<br/>401 -> S2; no access -> workspace list;<br/>fix external webhook setup before retry"]:::danger
+ERR -- "Tap 'Back' / 'Edit connection'" --> B

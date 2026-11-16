@@ -1,0 +1,12 @@
+%% title: 23c. Run a small local classroom session
+%% sub: Planned Classroom controls over built nearby question/answer module. Local Wi-Fi, up to eight paired students; no exam gradebook or leaderboard claim.
+flowchart TD
+A(["Teacher and students prepared/paired: flow 23"]):::start --> MODE{"Classroom connection mode?"}:::decision
+MODE -- "Online code/link session" --> ONLINE(["Existing server-share flow 05b<br/>Internet admission/exam/state rules apply"]):::endn
+MODE -- "Local Wi-Fi; no Internet" --> HOST["Teacher local session (planned)<br/>Choose questions; up to eight students"]:::screen
+HOST -- "Send current question" --> QUESTION["Student receives local question (planned)<br/>No HTTPS class code needed for transport"]:::screen
+QUESTION -- "Answer once" --> ANSWER[/"Send authenticated response to teacher<br/>One response per student/question"/]:::system
+ANSWER --> NEXT["Teacher sees received responses (planned)<br/>Advance next question; show local session state"]:::screen
+QUESTION -- "Out of range / app backgrounded" --> ERR(["Local session unavailable; reconnect<br/>No automatic graded-exam guarantee"]):::danger
+NEXT -- "Share material for later" --> SHARE(["Flow 23b: copy quiz/deck/notes<br/>Each student owns the received copy"]):::endn
+NEXT -- "End session" --> END(["Close foreground local session<br/>No fabricated server scores or attendance"]):::endn

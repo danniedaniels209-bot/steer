@@ -1,0 +1,31 @@
+%% title: 20b. Edit a shared task, chore, grocery item or bill
+%% sub: Planned S54 item sheets; built item API with expected_version. Bills record obligations only. Chore recurrence is metadata, not automatic regeneration.
+flowchart TD
+A(["S54 Team space: tap Tasks / Lists / Bills"]):::start --> LIST{"GET items with kind filter"}:::decision
+LIST -- "Items / empty" --> B["S54 Items (planned)<br/>Viewer: read only; writers: add/edit<br/>controls"]:::screen
+LIST -- "403 / 404 / 422 cursor / offline / 5xx" --> ERR
+B -- "Tap 'Add item' (planned)" --> FORM["S54 Item editor (planned)<br/>Kind, title, assignee, due / quantity /<br/>amount + currency"]:::screen
+FORM -- "Tap 'Save' new item (planned)" --> CREATE{"POST space/items"}:::decision
+CREATE -- "201 saved" --> LIST
+CREATE -- "403 viewer / 404 / 422 / 429 / offline" --> ERR
+B -- "Tap item / completion control (planned)" --> EDIT["S54 Edit item (planned)<br/>Retain current version; active unblocked<br/>writer assignee"]:::screen
+EDIT -- "Tap 'Save' (planned)" --> PUT{"PUT item + expected_version"}:::decision
+PUT -- "Saved; incremented version" --> LIST
+PUT -- "409 changed elsewhere" --> CON["S54 Conflict (planned)<br/>Your draft kept; server version changed"]:::screen
+PUT -- "403 viewer / 404 deleted / 422 / 429 / offline" --> ERR
+CON -- "Tap 'Reload latest' (planned)" --> LIST
+CON -- "Tap 'Review my changes' (planned)" --> MERGE["S54 Compare draft and latest (planned)<br/>Read latest item via refreshed list; merge<br/>deliberately"]:::screen
+MERGE -- "Tap 'Save reviewed changes' (planned)" --> PUT
+MERGE -- "Tap 'Cancel' / back" --> LIST
+EDIT -- "Tap 'Delete' (planned)" --> CONF["S72 Confirm sheet (planned)<br/>Delete shared item?"]:::screen
+CONF -- "Tap 'Cancel'" --> EDIT
+CONF -- "Tap 'Delete' (planned)" --> DEL{"DELETE item?expected_version=...<br/>Creator or manager only"}:::decision
+DEL -- "Saved tombstone" --> LIST
+DEL -- "409 changed" --> CON
+DEL -- "403 / 404 / 422 / offline" --> ERR
+FORM -- "Tap 'Cancel' / back" --> B
+EDIT -- "Tap 'Cancel' / back" --> B
+B -- "Tap 'Load more' (planned)" --> LIST
+B -- "Tap back" --> SPACE(["S54 Space overview (planned), flow 20"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; no access -> spaces list;<br/>retain draft; validate decimals and member<br/>role;<br/>No offline shared-item outbox yet"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> LIST

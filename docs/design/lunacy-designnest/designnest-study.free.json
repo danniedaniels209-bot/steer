@@ -1,0 +1,4211 @@
+{
+  "_t": "FRAME",
+  "id": "D0mwiyw6bw00000000208A",
+  "name": "DesignNest — Reference Study",
+  "pos": [
+    3000,
+    0
+  ],
+  "size": [
+    1440,
+    1125
+  ],
+  "fill": "EEEDEB",
+  "cornerRadius": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "clipContent": true,
+  "layers": [
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000191A",
+      "name": "Board eyebrow",
+      "pos": [
+        74,
+        40
+      ],
+      "size": [
+        800,
+        22
+      ],
+      "text": "D E S I G N N E S T   /   I N T E R I O R S",
+      "font": "Inter-Medium",
+      "fontSize": 10,
+      "fill": "8B8274",
+      "behavior": 2
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000192A",
+      "name": "Board title",
+      "pos": [
+        74,
+        74
+      ],
+      "size": [
+        1000,
+        49
+      ],
+      "text": "A home, thoughtfully designed.",
+      "font": "Inter-Regular",
+      "fontSize": 32,
+      "fill": "29251F",
+      "behavior": 2
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000193A",
+      "name": "Board meta",
+      "pos": [
+        1010,
+        53
+      ],
+      "size": [
+        356,
+        42
+      ],
+      "text": "REFERENCE STUDY  /  EDITABLE LUNACY LAYERS",
+      "font": "Inter-Regular",
+      "fontSize": 10,
+      "fill": "8D8476",
+      "behavior": 2,
+      "align": 1
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000194A",
+      "name": "Welcome screen label",
+      "pos": [
+        74,
+        143
+      ],
+      "size": [
+        414,
+        22
+      ],
+      "text": "01   /   WELCOME",
+      "font": "Inter-Medium",
+      "fontSize": 10,
+      "fill": "8B8274",
+      "behavior": 2
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000195A",
+      "name": "Home screen label",
+      "pos": [
+        514,
+        143
+      ],
+      "size": [
+        414,
+        22
+      ],
+      "text": "02   /   YOUR SPACES",
+      "font": "Inter-Medium",
+      "fontSize": 10,
+      "fill": "8B8274",
+      "behavior": 2
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000196A",
+      "name": "Room screen label",
+      "pos": [
+        954,
+        143
+      ],
+      "size": [
+        414,
+        22
+      ],
+      "text": "03   /   ROOM CONTROL",
+      "font": "Inter-Medium",
+      "fontSize": 10,
+      "fill": "8B8274",
+      "behavior": 2
+    },
+    {
+      "_t": "FRAME",
+      "id": "D0mwiyw6bw00000000199A",
+      "name": "Welcome Device",
+      "pos": [
+        74,
+        179
+      ],
+      "size": [
+        414,
+        868
+      ],
+      "fill": "171715",
+      "cornerRadius": [
+        52,
+        52,
+        52,
+        52
+      ],
+      "clipContent": true,
+      "layers": [
+        {
+          "_t": "RECT",
+          "id": "D0mwiyw6bw00000000197A",
+          "name": "Welcome bezel inner edge",
+          "pos": [
+            5,
+            5
+          ],
+          "size": [
+            404,
+            858
+          ],
+          "fill": "0A0A09",
+          "cornerRadius": [
+            48,
+            48,
+            48,
+            48
+          ],
+          "border": "4F4D47",
+          "thickness": 1
+        },
+        {
+          "_t": "FRAME",
+          "id": "D0mwiyw6bw00000000198A",
+          "name": "Welcome Screen",
+          "pos": [
+            12,
+            12
+          ],
+          "size": [
+            390,
+            844
+          ],
+          "fill": "211D16",
+          "cornerRadius": [
+            42,
+            42,
+            42,
+            42
+          ],
+          "clipContent": true,
+          "layers": [
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000001A",
+              "name": "Welcome room photograph",
+              "pos": [
+                0,
+                0
+              ],
+              "size": [
+                390,
+                844
+              ],
+              "fill": "00000000",
+              "fills": [
+                {
+                  "type": 4,
+                  "opacity": 1,
+                  "pattern": {
+                    "type": 1,
+                    "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                  }
+                }
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000002A",
+              "name": "Welcome cinematic shade",
+              "pos": [
+                0,
+                0
+              ],
+              "size": [
+                390,
+                844
+              ],
+              "fill": "00000000",
+              "fills": [
+                {
+                  "type": 1,
+                  "opacity": 1,
+                  "gradient": {
+                    "type": 0,
+                    "from": [
+                      0.5,
+                      0
+                    ],
+                    "to": [
+                      0.5,
+                      1
+                    ],
+                    "stops": [
+                      {
+                        "pos": 0,
+                        "color": "240D0B08"
+                      },
+                      {
+                        "pos": 0.42,
+                        "color": "08000000"
+                      },
+                      {
+                        "pos": 0.65,
+                        "color": "7D1D1913"
+                      },
+                      {
+                        "pos": 1,
+                        "color": "FF211D16"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "_t": "PATH",
+              "id": "D0mwiyw6bw00000000003A",
+              "name": "DesignNest logo",
+              "pos": [
+                28,
+                69
+              ],
+              "size": [
+                26,
+                26
+              ],
+              "pathData": "M3 11L12 3L21 11 M6 10V21H18V10 M10 21V14H14V21",
+              "fill": "00000000",
+              "border": "F3EEE2",
+              "thickness": 1.4,
+              "lineCap": 1,
+              "lineJoin": 1
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000004A",
+              "name": "Brand",
+              "pos": [
+                62,
+                69
+              ],
+              "size": [
+                135,
+                21
+              ],
+              "text": "DesignNest",
+              "font": "Inter-Medium",
+              "fontSize": 17,
+              "fill": "FFFFFF",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000005A",
+              "name": "Brand descriptor",
+              "pos": [
+                62,
+                91
+              ],
+              "size": [
+                135,
+                12
+              ],
+              "text": "I N T E R I O R S",
+              "font": "Inter-Regular",
+              "fontSize": 7.6,
+              "fill": "E8E0D3",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000006A",
+              "name": "Welcome headline",
+              "pos": [
+                28,
+                551
+              ],
+              "size": [
+                342,
+                82
+              ],
+              "text": "Beautiful Spaces,\nThoughtfully Designed",
+              "font": "Inter-Regular",
+              "fontSize": 29,
+              "fill": "FFFFFF",
+              "behavior": 2,
+              "lineHeight": 37
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000007A",
+              "name": "Welcome supporting text",
+              "pos": [
+                28,
+                643
+              ],
+              "size": [
+                332,
+                47
+              ],
+              "text": "Transform your house into a home\nwith personalized interior design.",
+              "font": "Inter-Regular",
+              "fontSize": 12.5,
+              "fill": "DDD5C7",
+              "behavior": 2,
+              "lineHeight": 18
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000011A",
+              "name": "Get Started button",
+              "pos": [
+                26,
+                724
+              ],
+              "size": [
+                338,
+                55
+              ],
+              "fill": "C4B08A",
+              "cornerRadius": [
+                28,
+                28,
+                28,
+                28
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000008A",
+                  "name": "Get Started label",
+                  "pos": [
+                    22,
+                    19
+                  ],
+                  "size": [
+                    220,
+                    22
+                  ],
+                  "text": "Get Started",
+                  "font": "Inter-Medium",
+                  "fontSize": 13.5,
+                  "fill": "231F17",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000009A",
+                  "name": "Get Started arrow background",
+                  "pos": [
+                    290,
+                    8
+                  ],
+                  "size": [
+                    39,
+                    39
+                  ],
+                  "fill": "28251D"
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000010A",
+                  "name": "Get Started arrow",
+                  "pos": [
+                    299,
+                    17
+                  ],
+                  "size": [
+                    21,
+                    21
+                  ],
+                  "pathData": "M4 12H20 M14 6L20 12L14 18",
+                  "fill": "00000000",
+                  "border": "EEE4D0",
+                  "thickness": 1.6,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000012A",
+              "name": "Welcome active page",
+              "pos": [
+                177,
+                799
+              ],
+              "size": [
+                16,
+                4
+              ],
+              "fill": "EEE4D0",
+              "cornerRadius": [
+                2,
+                2,
+                2,
+                2
+              ]
+            },
+            {
+              "_t": "OVAL",
+              "id": "D0mwiyw6bw00000000013A",
+              "name": "Welcome next page",
+              "pos": [
+                199,
+                799
+              ],
+              "size": [
+                4,
+                4
+              ],
+              "fill": "776E5E"
+            },
+            {
+              "_t": "OVAL",
+              "id": "D0mwiyw6bw00000000014A",
+              "name": "Welcome last page",
+              "pos": [
+                209,
+                799
+              ],
+              "size": [
+                4,
+                4
+              ],
+              "fill": "776E5E"
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000015A",
+              "name": "Welcome time",
+              "pos": [
+                29,
+                15
+              ],
+              "size": [
+                50,
+                24
+              ],
+              "text": "9:41",
+              "font": "Inter-SemiBold",
+              "fontSize": 14,
+              "fill": "FFFFFF",
+              "behavior": 2
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000016A",
+              "name": "Welcome island",
+              "pos": [
+                137,
+                10
+              ],
+              "size": [
+                116,
+                30
+              ],
+              "fill": "080808",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000017A",
+              "name": "Welcome signal0",
+              "pos": [
+                299,
+                24
+              ],
+              "size": [
+                2.8,
+                4
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000018A",
+              "name": "Welcome signal1",
+              "pos": [
+                303,
+                22
+              ],
+              "size": [
+                2.8,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000019A",
+              "name": "Welcome signal2",
+              "pos": [
+                307,
+                19
+              ],
+              "size": [
+                2.8,
+                9
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000020A",
+              "name": "Welcome signal3",
+              "pos": [
+                311,
+                16
+              ],
+              "size": [
+                2.8,
+                12
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "PATH",
+              "id": "D0mwiyw6bw00000000021A",
+              "name": "Welcome wifi",
+              "pos": [
+                323,
+                18
+              ],
+              "size": [
+                15,
+                11
+              ],
+              "pathData": "M0 3C4 -1 10 -1 14 3 M3 6C5 4 9 4 11 6 M6 9H8",
+              "fill": "00000000",
+              "border": "FFFFFF",
+              "thickness": 1.6,
+              "lineCap": 1,
+              "lineJoin": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000022A",
+              "name": "Welcome battery frame",
+              "pos": [
+                347,
+                18
+              ],
+              "size": [
+                20,
+                10
+              ],
+              "fill": "00000000",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ],
+              "border": "BFFFFFFF",
+              "thickness": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000023A",
+              "name": "Welcome battery fill",
+              "pos": [
+                349,
+                20
+              ],
+              "size": [
+                15,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000024A",
+              "name": "Welcome battery tip",
+              "pos": [
+                368,
+                21
+              ],
+              "size": [
+                2,
+                4
+              ],
+              "fill": "BFFFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000025A",
+              "name": "Welcome home indicator",
+              "pos": [
+                130,
+                826
+              ],
+              "size": [
+                130,
+                4
+              ],
+              "fill": "D9FFFFFF",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      ],
+      "border": "8C8981",
+      "thickness": 1.8,
+      "linePos": 1,
+      "shadows": [
+        {
+          "color": "33000000",
+          "radius": 20,
+          "spread": 0,
+          "offset": [
+            0,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "_t": "FRAME",
+      "id": "D0mwiyw6bw00000000202A",
+      "name": "Home Device",
+      "pos": [
+        514,
+        179
+      ],
+      "size": [
+        414,
+        868
+      ],
+      "fill": "171715",
+      "cornerRadius": [
+        52,
+        52,
+        52,
+        52
+      ],
+      "clipContent": true,
+      "layers": [
+        {
+          "_t": "RECT",
+          "id": "D0mwiyw6bw00000000200A",
+          "name": "Home bezel inner edge",
+          "pos": [
+            5,
+            5
+          ],
+          "size": [
+            404,
+            858
+          ],
+          "fill": "0A0A09",
+          "cornerRadius": [
+            48,
+            48,
+            48,
+            48
+          ],
+          "border": "4F4D47",
+          "thickness": 1
+        },
+        {
+          "_t": "FRAME",
+          "id": "D0mwiyw6bw00000000201A",
+          "name": "Home Screen",
+          "pos": [
+            12,
+            12
+          ],
+          "size": [
+            390,
+            844
+          ],
+          "fill": "161615",
+          "cornerRadius": [
+            42,
+            42,
+            42,
+            42
+          ],
+          "clipContent": true,
+          "layers": [
+            {
+              "_t": "OVAL",
+              "id": "D0mwiyw6bw00000000026A",
+              "name": "Emma avatar",
+              "pos": [
+                24,
+                65
+              ],
+              "size": [
+                39,
+                39
+              ],
+              "fill": "B8A78C"
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000027A",
+              "name": "Emma initials",
+              "pos": [
+                36,
+                74
+              ],
+              "size": [
+                20,
+                24
+              ],
+              "text": "E",
+              "font": "Inter-Medium",
+              "fontSize": 19,
+              "fill": "3D3428",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000028A",
+              "name": "Home greeting",
+              "pos": [
+                74,
+                66
+              ],
+              "size": [
+                185,
+                18
+              ],
+              "text": "Welcome back,",
+              "font": "Inter-Regular",
+              "fontSize": 11,
+              "fill": "AAA397",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000029A",
+              "name": "User name",
+              "pos": [
+                74,
+                85
+              ],
+              "size": [
+                230,
+                25
+              ],
+              "text": "Emma Johnson",
+              "font": "Inter-Medium",
+              "fontSize": 17,
+              "fill": "FAF6EE",
+              "behavior": 2
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000031A",
+              "name": "Notifications",
+              "pos": [
+                330,
+                66
+              ],
+              "size": [
+                36,
+                36
+              ],
+              "fill": "24221F",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000030A",
+                  "name": "Notifications icon",
+                  "pos": [
+                    8,
+                    8
+                  ],
+                  "size": [
+                    20,
+                    20
+                  ],
+                  "pathData": "M5 17H19L17 14V9C17 2 7 2 7 9V14Z M10 20C10 23 14 23 14 20",
+                  "fill": "00000000",
+                  "border": "DCD5C8",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000046A",
+              "name": "My Project card",
+              "pos": [
+                24,
+                128
+              ],
+              "size": [
+                240,
+                146
+              ],
+              "fill": "6A604D",
+              "cornerRadius": [
+                20,
+                20,
+                20,
+                20
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000032A",
+                  "name": "My Project eyebrow",
+                  "pos": [
+                    16,
+                    15
+                  ],
+                  "size": [
+                    170,
+                    17
+                  ],
+                  "text": "My Project",
+                  "font": "Inter-Regular",
+                  "fontSize": 10.5,
+                  "fill": "E0D4BF",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000033A",
+                  "name": "Project menu dot1",
+                  "pos": [
+                    210,
+                    21
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "D9CCB7"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000034A",
+                  "name": "Project menu dot2",
+                  "pos": [
+                    215,
+                    21
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "D9CCB7"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000035A",
+                  "name": "Project menu dot3",
+                  "pos": [
+                    220,
+                    21
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "D9CCB7"
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000036A",
+                  "name": "My Project title",
+                  "pos": [
+                    16,
+                    39
+                  ],
+                  "size": [
+                    204,
+                    66
+                  ],
+                  "text": "Modern Living\nRoom",
+                  "font": "Inter-Regular",
+                  "fontSize": 23,
+                  "fill": "FFFFFF",
+                  "behavior": 2,
+                  "lineHeight": 27
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000037A",
+                  "name": "Member 0",
+                  "pos": [
+                    16,
+                    113
+                  ],
+                  "size": [
+                    22,
+                    22
+                  ],
+                  "fill": "BAA78B",
+                  "border": "6A604D",
+                  "thickness": 1.5
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000038A",
+                  "name": "Member initial 0",
+                  "pos": [
+                    19,
+                    119
+                  ],
+                  "size": [
+                    17,
+                    12
+                  ],
+                  "text": "JR",
+                  "font": "Inter-SemiBold",
+                  "fontSize": 6.5,
+                  "fill": "352C21",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000039A",
+                  "name": "Member 1",
+                  "pos": [
+                    33,
+                    113
+                  ],
+                  "size": [
+                    22,
+                    22
+                  ],
+                  "fill": "D9C6AD",
+                  "border": "6A604D",
+                  "thickness": 1.5
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000040A",
+                  "name": "Member initial 1",
+                  "pos": [
+                    36,
+                    119
+                  ],
+                  "size": [
+                    17,
+                    12
+                  ],
+                  "text": "AK",
+                  "font": "Inter-SemiBold",
+                  "fontSize": 6.5,
+                  "fill": "352C21",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000041A",
+                  "name": "Member 2",
+                  "pos": [
+                    50,
+                    113
+                  ],
+                  "size": [
+                    22,
+                    22
+                  ],
+                  "fill": "8C785D",
+                  "border": "6A604D",
+                  "thickness": 1.5
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000042A",
+                  "name": "Member initial 2",
+                  "pos": [
+                    53,
+                    119
+                  ],
+                  "size": [
+                    17,
+                    12
+                  ],
+                  "text": "ET",
+                  "font": "Inter-SemiBold",
+                  "fontSize": 6.5,
+                  "fill": "352C21",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000043A",
+                  "name": "Member count",
+                  "pos": [
+                    79,
+                    119
+                  ],
+                  "size": [
+                    90,
+                    15
+                  ],
+                  "text": "3 Members",
+                  "font": "Inter-Regular",
+                  "fontSize": 9,
+                  "fill": "F0E8DC",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000044A",
+                  "name": "Open project round",
+                  "pos": [
+                    197,
+                    107
+                  ],
+                  "size": [
+                    29,
+                    29
+                  ],
+                  "fill": "CCB997"
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000045A",
+                  "name": "Open project arrow",
+                  "pos": [
+                    203,
+                    113
+                  ],
+                  "size": [
+                    17,
+                    17
+                  ],
+                  "pathData": "M4 12H20 M14 6L20 12L14 18",
+                  "fill": "00000000",
+                  "border": "3D3426",
+                  "thickness": 1.3,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000057A",
+              "name": "Mood card",
+              "pos": [
+                278,
+                128
+              ],
+              "size": [
+                88,
+                146
+              ],
+              "fill": "292622",
+              "cornerRadius": [
+                20,
+                20,
+                20,
+                20
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000051A",
+                  "name": "Mood pendant",
+                  "pos": [
+                    24,
+                    15
+                  ],
+                  "size": [
+                    43,
+                    45
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "RECT",
+                      "id": "D0mwiyw6bw00000000047A",
+                      "name": "Mood pendant cord",
+                      "pos": [
+                        20.9,
+                        0
+                      ],
+                      "size": [
+                        1.2,
+                        11.25
+                      ],
+                      "fill": "D4BE97"
+                    },
+                    {
+                      "_t": "PATH",
+                      "id": "D0mwiyw6bw00000000048A",
+                      "name": "Mood pendant shade",
+                      "pos": [
+                        2.15,
+                        9
+                      ],
+                      "size": [
+                        38.7,
+                        20.25
+                      ],
+                      "pathData": "M0 22C0 -7 42 -7 42 22Z",
+                      "fill": "D4BE97",
+                      "border": "00000000",
+                      "thickness": 0,
+                      "lineCap": 1,
+                      "lineJoin": 1
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000049A",
+                      "name": "Mood pendant rim",
+                      "pos": [
+                        2.15,
+                        27.45
+                      ],
+                      "size": [
+                        38.7,
+                        5.8500000000000005
+                      ],
+                      "fill": "AA8E66"
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000050A",
+                      "name": "Mood pendant light",
+                      "pos": [
+                        6.0200000000000005,
+                        28.35
+                      ],
+                      "size": [
+                        30.959999999999997,
+                        2.9250000000000003
+                      ],
+                      "fill": "FFE2AE",
+                      "shadows": [
+                        {
+                          "color": "80EAC58A",
+                          "radius": 15,
+                          "spread": 4,
+                          "offset": [
+                            0,
+                            6
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000052A",
+                  "name": "Mood title",
+                  "pos": [
+                    9,
+                    80
+                  ],
+                  "size": [
+                    76,
+                    30
+                  ],
+                  "text": "Warm Neutral",
+                  "font": "Inter-Regular",
+                  "fontSize": 10.5,
+                  "fill": "EEE4D3",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000053A",
+                  "name": "Mood caption",
+                  "pos": [
+                    9,
+                    110
+                  ],
+                  "size": [
+                    70,
+                    18
+                  ],
+                  "text": "Mood",
+                  "font": "Inter-Regular",
+                  "fontSize": 9,
+                  "fill": "A79D8E",
+                  "behavior": 2
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000054A",
+                  "name": "Mood swatch 0",
+                  "pos": [
+                    12,
+                    129
+                  ],
+                  "size": [
+                    8,
+                    8
+                  ],
+                  "fill": "CBB994"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000055A",
+                  "name": "Mood swatch 1",
+                  "pos": [
+                    25,
+                    129
+                  ],
+                  "size": [
+                    8,
+                    8
+                  ],
+                  "fill": "A28D6A"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000056A",
+                  "name": "Mood swatch 2",
+                  "pos": [
+                    38,
+                    129
+                  ],
+                  "size": [
+                    8,
+                    8
+                  ],
+                  "fill": "6E604A"
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000058A",
+              "name": "My Spaces heading",
+              "pos": [
+                24,
+                298
+              ],
+              "size": [
+                245,
+                27
+              ],
+              "text": "My Spaces",
+              "font": "Inter-Medium",
+              "fontSize": 18,
+              "fill": "F5F0E7",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000059A",
+              "name": "Spaces See All",
+              "pos": [
+                314,
+                304
+              ],
+              "size": [
+                52,
+                17
+              ],
+              "text": "See All",
+              "font": "Inter-Regular",
+              "fontSize": 10,
+              "fill": "A59D8D",
+              "behavior": 2,
+              "align": 1
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000062A",
+              "name": "Living Room tile",
+              "pos": [
+                24,
+                337
+              ],
+              "size": [
+                78,
+                90
+              ],
+              "fill": "25231F",
+              "cornerRadius": [
+                16,
+                16,
+                16,
+                16
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000060A",
+                  "name": "Living Room icon",
+                  "pos": [
+                    27,
+                    17
+                  ],
+                  "size": [
+                    24,
+                    24
+                  ],
+                  "pathData": "M5 10V4H19V10 M4 10C0 10 0 17 4 17H20C24 17 24 10 20 10V14H4Z M5 17V21 M19 17V21",
+                  "fill": "00000000",
+                  "border": "CABB9E",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000061A",
+                  "name": "Living Room tile label",
+                  "pos": [
+                    3,
+                    61
+                  ],
+                  "size": [
+                    72,
+                    19
+                  ],
+                  "text": "Living Room",
+                  "font": "Inter-Regular",
+                  "fontSize": 9.4,
+                  "fill": "C6BEAF",
+                  "behavior": 2,
+                  "align": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000065A",
+              "name": "Bedroom tile",
+              "pos": [
+                112,
+                337
+              ],
+              "size": [
+                78,
+                90
+              ],
+              "fill": "25231F",
+              "cornerRadius": [
+                16,
+                16,
+                16,
+                16
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000063A",
+                  "name": "Bedroom icon",
+                  "pos": [
+                    27,
+                    17
+                  ],
+                  "size": [
+                    24,
+                    24
+                  ],
+                  "pathData": "M3 22V4 M21 22V10H3 M3 19H21 M6 10V6H12V10 M15 10V6H20V10",
+                  "fill": "00000000",
+                  "border": "CABB9E",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000064A",
+                  "name": "Bedroom tile label",
+                  "pos": [
+                    3,
+                    61
+                  ],
+                  "size": [
+                    72,
+                    19
+                  ],
+                  "text": "Bedroom",
+                  "font": "Inter-Regular",
+                  "fontSize": 9.4,
+                  "fill": "C6BEAF",
+                  "behavior": 2,
+                  "align": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000068A",
+              "name": "Kitchen tile",
+              "pos": [
+                200,
+                337
+              ],
+              "size": [
+                78,
+                90
+              ],
+              "fill": "25231F",
+              "cornerRadius": [
+                16,
+                16,
+                16,
+                16
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000066A",
+                  "name": "Kitchen icon",
+                  "pos": [
+                    27,
+                    17
+                  ],
+                  "size": [
+                    24,
+                    24
+                  ],
+                  "pathData": "M3 4H21V22H3Z M3 10H21 M12 10V22 M7 14V17 M16 14V17 M6 7H9 M15 7H18",
+                  "fill": "00000000",
+                  "border": "CABB9E",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000067A",
+                  "name": "Kitchen tile label",
+                  "pos": [
+                    3,
+                    61
+                  ],
+                  "size": [
+                    72,
+                    19
+                  ],
+                  "text": "Kitchen",
+                  "font": "Inter-Regular",
+                  "fontSize": 9.4,
+                  "fill": "C6BEAF",
+                  "behavior": 2,
+                  "align": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000071A",
+              "name": "Add Space tile",
+              "pos": [
+                288,
+                337
+              ],
+              "size": [
+                78,
+                90
+              ],
+              "fill": "25231F",
+              "cornerRadius": [
+                16,
+                16,
+                16,
+                16
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000069A",
+                  "name": "Add Space icon",
+                  "pos": [
+                    27,
+                    17
+                  ],
+                  "size": [
+                    24,
+                    24
+                  ],
+                  "pathData": "M12 3V21 M3 12H21",
+                  "fill": "00000000",
+                  "border": "A7A092",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000070A",
+                  "name": "Add Space tile label",
+                  "pos": [
+                    3,
+                    61
+                  ],
+                  "size": [
+                    72,
+                    19
+                  ],
+                  "text": "Add Space",
+                  "font": "Inter-Regular",
+                  "fontSize": 9.4,
+                  "fill": "C6BEAF",
+                  "behavior": 2,
+                  "align": 2
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000072A",
+              "name": "Quick Tools heading",
+              "pos": [
+                24,
+                449
+              ],
+              "size": [
+                300,
+                27
+              ],
+              "text": "Quick Tools",
+              "font": "Inter-Medium",
+              "fontSize": 18,
+              "fill": "F5F0E7",
+              "behavior": 2
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000078A",
+              "name": "Design Ideas card",
+              "pos": [
+                24,
+                488
+              ],
+              "size": [
+                165,
+                129
+              ],
+              "fill": "302B23",
+              "cornerRadius": [
+                19,
+                19,
+                19,
+                19
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000073A",
+                  "name": "Design Ideas title",
+                  "pos": [
+                    14,
+                    16
+                  ],
+                  "size": [
+                    139,
+                    22
+                  ],
+                  "text": "Design Ideas",
+                  "font": "Inter-Medium",
+                  "fontSize": 14,
+                  "fill": "FAF4E9",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000074A",
+                  "name": "Design Ideas description",
+                  "pos": [
+                    14,
+                    43
+                  ],
+                  "size": [
+                    132,
+                    36
+                  ],
+                  "text": "Inspiration for\nyour dream space",
+                  "font": "Inter-Regular",
+                  "fontSize": 10,
+                  "fill": "ACA292",
+                  "behavior": 2,
+                  "lineHeight": 14
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000075A",
+                  "name": "Design Ideas preview",
+                  "pos": [
+                    93,
+                    72
+                  ],
+                  "size": [
+                    60,
+                    45
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "fills": [
+                    {
+                      "type": 4,
+                      "opacity": 1,
+                      "pattern": {
+                        "type": 1,
+                        "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000076A",
+                  "name": "Design Ideas arrow circle",
+                  "pos": [
+                    14,
+                    91
+                  ],
+                  "size": [
+                    22,
+                    22
+                  ],
+                  "fill": "BBA57D"
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000077A",
+                  "name": "Design Ideas arrow",
+                  "pos": [
+                    19,
+                    96
+                  ],
+                  "size": [
+                    12,
+                    12
+                  ],
+                  "pathData": "M4 12H20 M14 6L20 12L14 18",
+                  "fill": "00000000",
+                  "border": "342B1F",
+                  "thickness": 1.2,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000084A",
+              "name": "3D Visualizer card",
+              "pos": [
+                201,
+                488
+              ],
+              "size": [
+                165,
+                129
+              ],
+              "fill": "2C2923",
+              "cornerRadius": [
+                19,
+                19,
+                19,
+                19
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000079A",
+                  "name": "Visualizer title",
+                  "pos": [
+                    14,
+                    16
+                  ],
+                  "size": [
+                    139,
+                    22
+                  ],
+                  "text": "3D Visualizer",
+                  "font": "Inter-Medium",
+                  "fontSize": 14,
+                  "fill": "FAF4E9",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000080A",
+                  "name": "Visualizer description",
+                  "pos": [
+                    14,
+                    43
+                  ],
+                  "size": [
+                    130,
+                    36
+                  ],
+                  "text": "See your space\ncome to life.",
+                  "font": "Inter-Regular",
+                  "fontSize": 10,
+                  "fill": "ACA292",
+                  "behavior": 2,
+                  "lineHeight": 14
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000081A",
+                  "name": "Visualizer cube",
+                  "pos": [
+                    104,
+                    83
+                  ],
+                  "size": [
+                    40,
+                    40
+                  ],
+                  "pathData": "M12 0L24 6V18L12 24L0 18V6Z M0 6L12 12L24 6 M12 12V24",
+                  "fill": "00000000",
+                  "border": "D4C4A8",
+                  "thickness": 1.4,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000082A",
+                  "name": "Visualizer arrow circle",
+                  "pos": [
+                    14,
+                    91
+                  ],
+                  "size": [
+                    22,
+                    22
+                  ],
+                  "fill": "BBA57D"
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000083A",
+                  "name": "Visualizer arrow",
+                  "pos": [
+                    19,
+                    96
+                  ],
+                  "size": [
+                    12,
+                    12
+                  ],
+                  "pathData": "M4 12H20 M14 6L20 12L14 18",
+                  "fill": "00000000",
+                  "border": "342B1F",
+                  "thickness": 1.2,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000085A",
+              "name": "Recent Projects heading",
+              "pos": [
+                24,
+                642
+              ],
+              "size": [
+                250,
+                27
+              ],
+              "text": "Recent Projects",
+              "font": "Inter-Medium",
+              "fontSize": 18,
+              "fill": "F5F0E7",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000086A",
+              "name": "Projects See All",
+              "pos": [
+                314,
+                648
+              ],
+              "size": [
+                52,
+                17
+              ],
+              "text": "See All",
+              "font": "Inter-Regular",
+              "fontSize": 10,
+              "fill": "A59D8D",
+              "behavior": 2,
+              "align": 1
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000091A",
+              "name": "Recent project 0",
+              "pos": [
+                24,
+                681
+              ],
+              "size": [
+                108,
+                85
+              ],
+              "fill": "27231D",
+              "cornerRadius": [
+                12,
+                12,
+                12,
+                12
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000087A",
+                  "name": "Project thumbnail 0",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    108,
+                    85
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    12,
+                    12,
+                    12,
+                    12
+                  ],
+                  "fills": [
+                    {
+                      "type": 4,
+                      "opacity": 1,
+                      "pattern": {
+                        "type": 1,
+                        "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000088A",
+                  "name": "Project thumbnail shade 0",
+                  "pos": [
+                    0,
+                    38
+                  ],
+                  "size": [
+                    108,
+                    47
+                  ],
+                  "fill": "00000000",
+                  "fills": [
+                    {
+                      "type": 1,
+                      "opacity": 1,
+                      "gradient": {
+                        "type": 0,
+                        "from": [
+                          0.5,
+                          0
+                        ],
+                        "to": [
+                          0.5,
+                          1
+                        ],
+                        "stops": [
+                          {
+                            "pos": 0,
+                            "color": "00000000"
+                          },
+                          {
+                            "pos": 1,
+                            "color": "E51B1710"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000089A",
+                  "name": "Recent project name 0",
+                  "pos": [
+                    8,
+                    58
+                  ],
+                  "size": [
+                    96,
+                    15
+                  ],
+                  "text": "Modern Living",
+                  "font": "Inter-Medium",
+                  "fontSize": 9,
+                  "fill": "FFFFFF",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000090A",
+                  "name": "Recent project kind 0",
+                  "pos": [
+                    8,
+                    73
+                  ],
+                  "size": [
+                    96,
+                    10
+                  ],
+                  "text": "Interior project",
+                  "font": "Inter-Regular",
+                  "fontSize": 6.5,
+                  "fill": "CFC5B3",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000097A",
+              "name": "Recent project 1",
+              "pos": [
+                141,
+                681
+              ],
+              "size": [
+                108,
+                85
+              ],
+              "fill": "27231D",
+              "cornerRadius": [
+                12,
+                12,
+                12,
+                12
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000092A",
+                  "name": "Project thumbnail 1",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    108,
+                    85
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    12,
+                    12,
+                    12,
+                    12
+                  ],
+                  "fills": [
+                    {
+                      "type": 4,
+                      "opacity": 1,
+                      "pattern": {
+                        "type": 1,
+                        "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000093A",
+                  "name": "Project thumbnail tint 1",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    108,
+                    85
+                  ],
+                  "fill": "30261E0F",
+                  "cornerRadius": [
+                    12,
+                    12,
+                    12,
+                    12
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000094A",
+                  "name": "Project thumbnail shade 1",
+                  "pos": [
+                    0,
+                    38
+                  ],
+                  "size": [
+                    108,
+                    47
+                  ],
+                  "fill": "00000000",
+                  "fills": [
+                    {
+                      "type": 1,
+                      "opacity": 1,
+                      "gradient": {
+                        "type": 0,
+                        "from": [
+                          0.5,
+                          0
+                        ],
+                        "to": [
+                          0.5,
+                          1
+                        ],
+                        "stops": [
+                          {
+                            "pos": 0,
+                            "color": "00000000"
+                          },
+                          {
+                            "pos": 1,
+                            "color": "E51B1710"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000095A",
+                  "name": "Recent project name 1",
+                  "pos": [
+                    8,
+                    58
+                  ],
+                  "size": [
+                    96,
+                    15
+                  ],
+                  "text": "Warm Retreat",
+                  "font": "Inter-Medium",
+                  "fontSize": 9,
+                  "fill": "FFFFFF",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000096A",
+                  "name": "Recent project kind 1",
+                  "pos": [
+                    8,
+                    73
+                  ],
+                  "size": [
+                    96,
+                    10
+                  ],
+                  "text": "Interior project",
+                  "font": "Inter-Regular",
+                  "fontSize": 6.5,
+                  "fill": "CFC5B3",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000103A",
+              "name": "Recent project 2",
+              "pos": [
+                258,
+                681
+              ],
+              "size": [
+                108,
+                85
+              ],
+              "fill": "27231D",
+              "cornerRadius": [
+                12,
+                12,
+                12,
+                12
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000098A",
+                  "name": "Project thumbnail 2",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    108,
+                    85
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    12,
+                    12,
+                    12,
+                    12
+                  ],
+                  "fills": [
+                    {
+                      "type": 4,
+                      "opacity": 1,
+                      "pattern": {
+                        "type": 1,
+                        "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000099A",
+                  "name": "Project thumbnail tint 2",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    108,
+                    85
+                  ],
+                  "fill": "500A0805",
+                  "cornerRadius": [
+                    12,
+                    12,
+                    12,
+                    12
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000100A",
+                  "name": "Project thumbnail shade 2",
+                  "pos": [
+                    0,
+                    38
+                  ],
+                  "size": [
+                    108,
+                    47
+                  ],
+                  "fill": "00000000",
+                  "fills": [
+                    {
+                      "type": 1,
+                      "opacity": 1,
+                      "gradient": {
+                        "type": 0,
+                        "from": [
+                          0.5,
+                          0
+                        ],
+                        "to": [
+                          0.5,
+                          1
+                        ],
+                        "stops": [
+                          {
+                            "pos": 0,
+                            "color": "00000000"
+                          },
+                          {
+                            "pos": 1,
+                            "color": "E51B1710"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000101A",
+                  "name": "Recent project name 2",
+                  "pos": [
+                    8,
+                    58
+                  ],
+                  "size": [
+                    96,
+                    15
+                  ],
+                  "text": "Evening Room",
+                  "font": "Inter-Medium",
+                  "fontSize": 9,
+                  "fill": "FFFFFF",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000102A",
+                  "name": "Recent project kind 2",
+                  "pos": [
+                    8,
+                    73
+                  ],
+                  "size": [
+                    96,
+                    10
+                  ],
+                  "text": "Interior project",
+                  "font": "Inter-Regular",
+                  "fontSize": 6.5,
+                  "fill": "CFC5B3",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000110A",
+              "name": "Home bottom navigation",
+              "pos": [
+                24,
+                784
+              ],
+              "size": [
+                342,
+                40
+              ],
+              "fill": "25231F",
+              "cornerRadius": [
+                22,
+                22,
+                22,
+                22
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000106A",
+                  "name": "Home active tab",
+                  "pos": [
+                    4,
+                    4
+                  ],
+                  "size": [
+                    91,
+                    32
+                  ],
+                  "fill": "3B352A",
+                  "cornerRadius": [
+                    18,
+                    18,
+                    18,
+                    18
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "PATH",
+                      "id": "D0mwiyw6bw00000000104A",
+                      "name": "Home active icon",
+                      "pos": [
+                        12,
+                        7
+                      ],
+                      "size": [
+                        18,
+                        18
+                      ],
+                      "pathData": "M3 11L12 3L21 11 M6 10V21H18V10 M10 21V14H14V21",
+                      "fill": "00000000",
+                      "border": "E5D7BE",
+                      "thickness": 1.4,
+                      "lineCap": 1,
+                      "lineJoin": 1
+                    },
+                    {
+                      "_t": "TEXT",
+                      "id": "D0mwiyw6bw00000000105A",
+                      "name": "Home active label",
+                      "pos": [
+                        37,
+                        11
+                      ],
+                      "size": [
+                        49,
+                        17
+                      ],
+                      "text": "Home",
+                      "font": "Inter-Regular",
+                      "fontSize": 10,
+                      "fill": "EEE4D1",
+                      "behavior": 2
+                    }
+                  ]
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000107A",
+                  "name": "Projects tab",
+                  "pos": [
+                    125,
+                    11
+                  ],
+                  "size": [
+                    18,
+                    18
+                  ],
+                  "pathData": "M5 2H15L20 7V22H5Z M15 2V8H20 M8 12H17 M8 16H15",
+                  "fill": "00000000",
+                  "border": "B3AA9B",
+                  "thickness": 1.3,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000108A",
+                  "name": "Favorites tab",
+                  "pos": [
+                    208,
+                    11
+                  ],
+                  "size": [
+                    18,
+                    18
+                  ],
+                  "pathData": "M12 21L3.5 12.5C-2 7 6 0 12 6C18 0 26 7 20.5 12.5Z",
+                  "fill": "00000000",
+                  "border": "B3AA9B",
+                  "thickness": 1.3,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000109A",
+                  "name": "Profile tab",
+                  "pos": [
+                    292,
+                    11
+                  ],
+                  "size": [
+                    18,
+                    18
+                  ],
+                  "pathData": "M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7 M3 23C3 12 21 12 21 23",
+                  "fill": "00000000",
+                  "border": "B3AA9B",
+                  "thickness": 1.3,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000111A",
+              "name": "Home time",
+              "pos": [
+                29,
+                15
+              ],
+              "size": [
+                50,
+                24
+              ],
+              "text": "9:41",
+              "font": "Inter-SemiBold",
+              "fontSize": 14,
+              "fill": "FFFFFF",
+              "behavior": 2
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000112A",
+              "name": "Home island",
+              "pos": [
+                137,
+                10
+              ],
+              "size": [
+                116,
+                30
+              ],
+              "fill": "080808",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000113A",
+              "name": "Home signal0",
+              "pos": [
+                299,
+                24
+              ],
+              "size": [
+                2.8,
+                4
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000114A",
+              "name": "Home signal1",
+              "pos": [
+                303,
+                22
+              ],
+              "size": [
+                2.8,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000115A",
+              "name": "Home signal2",
+              "pos": [
+                307,
+                19
+              ],
+              "size": [
+                2.8,
+                9
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000116A",
+              "name": "Home signal3",
+              "pos": [
+                311,
+                16
+              ],
+              "size": [
+                2.8,
+                12
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "PATH",
+              "id": "D0mwiyw6bw00000000117A",
+              "name": "Home wifi",
+              "pos": [
+                323,
+                18
+              ],
+              "size": [
+                15,
+                11
+              ],
+              "pathData": "M0 3C4 -1 10 -1 14 3 M3 6C5 4 9 4 11 6 M6 9H8",
+              "fill": "00000000",
+              "border": "FFFFFF",
+              "thickness": 1.6,
+              "lineCap": 1,
+              "lineJoin": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000118A",
+              "name": "Home battery frame",
+              "pos": [
+                347,
+                18
+              ],
+              "size": [
+                20,
+                10
+              ],
+              "fill": "00000000",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ],
+              "border": "BFFFFFFF",
+              "thickness": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000119A",
+              "name": "Home battery fill",
+              "pos": [
+                349,
+                20
+              ],
+              "size": [
+                15,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000120A",
+              "name": "Home battery tip",
+              "pos": [
+                368,
+                21
+              ],
+              "size": [
+                2,
+                4
+              ],
+              "fill": "BFFFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000121A",
+              "name": "Home home indicator",
+              "pos": [
+                130,
+                826
+              ],
+              "size": [
+                130,
+                4
+              ],
+              "fill": "D9FFFFFF",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      ],
+      "border": "8C8981",
+      "thickness": 1.8,
+      "linePos": 1,
+      "shadows": [
+        {
+          "color": "33000000",
+          "radius": 20,
+          "spread": 0,
+          "offset": [
+            0,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "_t": "FRAME",
+      "id": "D0mwiyw6bw00000000205A",
+      "name": "Room Device",
+      "pos": [
+        954,
+        179
+      ],
+      "size": [
+        414,
+        868
+      ],
+      "fill": "171715",
+      "cornerRadius": [
+        52,
+        52,
+        52,
+        52
+      ],
+      "clipContent": true,
+      "layers": [
+        {
+          "_t": "RECT",
+          "id": "D0mwiyw6bw00000000203A",
+          "name": "Room bezel inner edge",
+          "pos": [
+            5,
+            5
+          ],
+          "size": [
+            404,
+            858
+          ],
+          "fill": "0A0A09",
+          "cornerRadius": [
+            48,
+            48,
+            48,
+            48
+          ],
+          "border": "4F4D47",
+          "thickness": 1
+        },
+        {
+          "_t": "FRAME",
+          "id": "D0mwiyw6bw00000000204A",
+          "name": "Room Screen",
+          "pos": [
+            12,
+            12
+          ],
+          "size": [
+            390,
+            844
+          ],
+          "fill": "171615",
+          "cornerRadius": [
+            42,
+            42,
+            42,
+            42
+          ],
+          "clipContent": true,
+          "layers": [
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000122A",
+              "name": "Room hero image",
+              "pos": [
+                0,
+                0
+              ],
+              "size": [
+                390,
+                457
+              ],
+              "fill": "00000000",
+              "fills": [
+                {
+                  "type": 4,
+                  "opacity": 1,
+                  "pattern": {
+                    "type": 1,
+                    "image": "1771296769b2fcd9c18b5eb94ff4705a0725028a.png"
+                  }
+                }
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000123A",
+              "name": "Room hero shade",
+              "pos": [
+                0,
+                0
+              ],
+              "size": [
+                390,
+                457
+              ],
+              "fill": "00000000",
+              "fills": [
+                {
+                  "type": 1,
+                  "opacity": 1,
+                  "gradient": {
+                    "type": 0,
+                    "from": [
+                      0.5,
+                      0
+                    ],
+                    "to": [
+                      0.5,
+                      1
+                    ],
+                    "stops": [
+                      {
+                        "pos": 0,
+                        "color": "30090704"
+                      },
+                      {
+                        "pos": 0.42,
+                        "color": "00000000"
+                      },
+                      {
+                        "pos": 0.7,
+                        "color": "8A16120C"
+                      },
+                      {
+                        "pos": 1,
+                        "color": "D91A1610"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000125A",
+              "name": "Room back",
+              "pos": [
+                24,
+                65
+              ],
+              "size": [
+                36,
+                36
+              ],
+              "fill": "665B4C",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000124A",
+                  "name": "Room back icon",
+                  "pos": [
+                    8,
+                    8
+                  ],
+                  "size": [
+                    20,
+                    20
+                  ],
+                  "pathData": "M15 5L8 12L15 19",
+                  "fill": "00000000",
+                  "border": "FFFFFF",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000127A",
+              "name": "Room favorite",
+              "pos": [
+                286,
+                65
+              ],
+              "size": [
+                36,
+                36
+              ],
+              "fill": "665B4C",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000126A",
+                  "name": "Room favorite icon",
+                  "pos": [
+                    8,
+                    8
+                  ],
+                  "size": [
+                    20,
+                    20
+                  ],
+                  "pathData": "M12 21L3.5 12.5C-2 7 6 0 12 6C18 0 26 7 20.5 12.5Z",
+                  "fill": "00000000",
+                  "border": "FFFFFF",
+                  "thickness": 1.5,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000131A",
+              "name": "Room options",
+              "pos": [
+                330,
+                65
+              ],
+              "size": [
+                36,
+                36
+              ],
+              "fill": "665B4C",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000128A",
+                  "name": "Room option dots dot1",
+                  "pos": [
+                    12,
+                    17
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "F4EEE3"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000129A",
+                  "name": "Room option dots dot2",
+                  "pos": [
+                    17,
+                    17
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "F4EEE3"
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000130A",
+                  "name": "Room option dots dot3",
+                  "pos": [
+                    22,
+                    17
+                  ],
+                  "size": [
+                    3,
+                    3
+                  ],
+                  "fill": "F4EEE3"
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000132A",
+              "name": "Room title",
+              "pos": [
+                24,
+                274
+              ],
+              "size": [
+                342,
+                43
+              ],
+              "text": "Living Room",
+              "font": "Inter-Regular",
+              "fontSize": 28,
+              "fill": "FFFFFF",
+              "behavior": 2
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000133A",
+              "name": "Room subtitle",
+              "pos": [
+                24,
+                319
+              ],
+              "size": [
+                340,
+                42
+              ],
+              "text": "Design the perfect ambiance\nfor your space.",
+              "font": "Inter-Regular",
+              "fontSize": 12,
+              "fill": "E1D8C8",
+              "behavior": 2,
+              "lineHeight": 17
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000135A",
+              "name": "Room power",
+              "pos": [
+                24,
+                375
+              ],
+              "size": [
+                42,
+                42
+              ],
+              "fill": "F1ECE2",
+              "cornerRadius": [
+                12,
+                12,
+                12,
+                12
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000134A",
+                  "name": "Power icon",
+                  "pos": [
+                    12,
+                    10
+                  ],
+                  "size": [
+                    18,
+                    18
+                  ],
+                  "pathData": "M12 1V12 M6 4C-3 11 2 24 12 24C22 24 27 11 18 4",
+                  "fill": "00000000",
+                  "border": "4B4234",
+                  "thickness": 1.6,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000136A",
+              "name": "Room controls background",
+              "pos": [
+                0,
+                434
+              ],
+              "size": [
+                390,
+                410
+              ],
+              "fill": "171615"
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000142A",
+              "name": "Brightness control",
+              "pos": [
+                24,
+                450
+              ],
+              "size": [
+                342,
+                59
+              ],
+              "fill": "292622",
+              "cornerRadius": [
+                17,
+                17,
+                17,
+                17
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000137A",
+                  "name": "Brightness low",
+                  "pos": [
+                    16,
+                    19
+                  ],
+                  "size": [
+                    21,
+                    21
+                  ],
+                  "pathData": "M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7 M12 0V3 M12 21V24 M0 12H3 M21 12H24 M3 3L5 5 M19 19L21 21 M3 21L5 19 M19 5L21 3",
+                  "fill": "00000000",
+                  "border": "B9AF9C",
+                  "thickness": 1.25,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000138A",
+                  "name": "Brightness track",
+                  "pos": [
+                    58,
+                    28
+                  ],
+                  "size": [
+                    218,
+                    4
+                  ],
+                  "fill": "655D50",
+                  "cornerRadius": [
+                    3,
+                    3,
+                    3,
+                    3
+                  ]
+                },
+                {
+                  "_t": "RECT",
+                  "id": "D0mwiyw6bw00000000139A",
+                  "name": "Brightness value",
+                  "pos": [
+                    58,
+                    28
+                  ],
+                  "size": [
+                    165,
+                    4
+                  ],
+                  "fill": "D7C7AA",
+                  "cornerRadius": [
+                    3,
+                    3,
+                    3,
+                    3
+                  ]
+                },
+                {
+                  "_t": "OVAL",
+                  "id": "D0mwiyw6bw00000000140A",
+                  "name": "Brightness handle",
+                  "pos": [
+                    217,
+                    23
+                  ],
+                  "size": [
+                    14,
+                    14
+                  ],
+                  "fill": "F1E8D8"
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000141A",
+                  "name": "Brightness high",
+                  "pos": [
+                    302,
+                    18
+                  ],
+                  "size": [
+                    23,
+                    23
+                  ],
+                  "pathData": "M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7 M12 0V3 M12 21V24 M0 12H3 M21 12H24 M3 3L5 5 M19 19L21 21 M3 21L5 19 M19 5L21 3",
+                  "fill": "00000000",
+                  "border": "B9AF9C",
+                  "thickness": 1.25,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000148A",
+              "name": "Room controls tabs",
+              "pos": [
+                24,
+                531
+              ],
+              "size": [
+                342,
+                35
+              ],
+              "fill": "00000000",
+              "cornerRadius": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000144A",
+                  "name": "Lighting selected",
+                  "pos": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    87,
+                    35
+                  ],
+                  "fill": "4B4336",
+                  "cornerRadius": [
+                    17,
+                    17,
+                    17,
+                    17
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "TEXT",
+                      "id": "D0mwiyw6bw00000000143A",
+                      "name": "Lighting tab label",
+                      "pos": [
+                        0,
+                        11
+                      ],
+                      "size": [
+                        87,
+                        21
+                      ],
+                      "text": "Lighting",
+                      "font": "Inter-Medium",
+                      "fontSize": 10.5,
+                      "fill": "F6EBD7",
+                      "behavior": 2,
+                      "align": 2
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000145A",
+                  "name": "Colors tab",
+                  "pos": [
+                    90,
+                    11
+                  ],
+                  "size": [
+                    75,
+                    21
+                  ],
+                  "text": "Colors",
+                  "font": "Inter-Regular",
+                  "fontSize": 10.5,
+                  "fill": "AFA594",
+                  "behavior": 2,
+                  "align": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000146A",
+                  "name": "Furniture tab",
+                  "pos": [
+                    171,
+                    11
+                  ],
+                  "size": [
+                    94,
+                    21
+                  ],
+                  "text": "Furniture",
+                  "font": "Inter-Regular",
+                  "fontSize": 10.5,
+                  "fill": "AFA594",
+                  "behavior": 2,
+                  "align": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000147A",
+                  "name": "Decor tab",
+                  "pos": [
+                    271,
+                    11
+                  ],
+                  "size": [
+                    71,
+                    21
+                  ],
+                  "text": "Decor",
+                  "font": "Inter-Regular",
+                  "fontSize": 10.5,
+                  "fill": "AFA594",
+                  "behavior": 2,
+                  "align": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000156A",
+              "name": "Lighting preset Warm",
+              "pos": [
+                24,
+                586
+              ],
+              "size": [
+                106,
+                121
+              ],
+              "fill": "665B47",
+              "cornerRadius": [
+                15,
+                15,
+                15,
+                15
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000153A",
+                  "name": "Preset lamp 0",
+                  "pos": [
+                    31,
+                    10
+                  ],
+                  "size": [
+                    46,
+                    46
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "RECT",
+                      "id": "D0mwiyw6bw00000000149A",
+                      "name": "Preset lamp 0 cord",
+                      "pos": [
+                        22.4,
+                        0
+                      ],
+                      "size": [
+                        1.2,
+                        11.5
+                      ],
+                      "fill": "D2BD95"
+                    },
+                    {
+                      "_t": "PATH",
+                      "id": "D0mwiyw6bw00000000150A",
+                      "name": "Preset lamp 0 shade",
+                      "pos": [
+                        2.3000000000000003,
+                        9.200000000000001
+                      ],
+                      "size": [
+                        41.4,
+                        20.7
+                      ],
+                      "pathData": "M0 22C0 -7 42 -7 42 22Z",
+                      "fill": "D2BD95",
+                      "border": "00000000",
+                      "thickness": 0,
+                      "lineCap": 1,
+                      "lineJoin": 1
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000151A",
+                      "name": "Preset lamp 0 rim",
+                      "pos": [
+                        2.3000000000000003,
+                        28.06
+                      ],
+                      "size": [
+                        41.4,
+                        5.98
+                      ],
+                      "fill": "AA8E66"
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000152A",
+                      "name": "Preset lamp 0 light",
+                      "pos": [
+                        6.44,
+                        28.98
+                      ],
+                      "size": [
+                        33.12,
+                        2.99
+                      ],
+                      "fill": "FFE2AE",
+                      "shadows": [
+                        {
+                          "color": "80EAC58A",
+                          "radius": 15,
+                          "spread": 4,
+                          "offset": [
+                            0,
+                            6
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000154A",
+                  "name": "Preset name 0",
+                  "pos": [
+                    12,
+                    77
+                  ],
+                  "size": [
+                    92,
+                    20
+                  ],
+                  "text": "Warm",
+                  "font": "Inter-Regular",
+                  "fontSize": 12,
+                  "fill": "F5EBDD",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000155A",
+                  "name": "Preset subtitle 0",
+                  "pos": [
+                    12,
+                    97
+                  ],
+                  "size": [
+                    92,
+                    14
+                  ],
+                  "text": "Cozy & Relaxing",
+                  "font": "Inter-Regular",
+                  "fontSize": 8.1,
+                  "fill": "C8BCA7",
+                  "behavior": 2
+                }
+              ],
+              "border": "C9B68F",
+              "thickness": 1.2,
+              "linePos": 1
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000164A",
+              "name": "Lighting preset Natural",
+              "pos": [
+                142,
+                586
+              ],
+              "size": [
+                106,
+                121
+              ],
+              "fill": "2D2922",
+              "cornerRadius": [
+                15,
+                15,
+                15,
+                15
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000161A",
+                  "name": "Preset lamp 1",
+                  "pos": [
+                    31,
+                    10
+                  ],
+                  "size": [
+                    46,
+                    46
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "RECT",
+                      "id": "D0mwiyw6bw00000000157A",
+                      "name": "Preset lamp 1 cord",
+                      "pos": [
+                        22.4,
+                        0
+                      ],
+                      "size": [
+                        1.2,
+                        11.5
+                      ],
+                      "fill": "ECE1C9"
+                    },
+                    {
+                      "_t": "PATH",
+                      "id": "D0mwiyw6bw00000000158A",
+                      "name": "Preset lamp 1 shade",
+                      "pos": [
+                        2.3000000000000003,
+                        9.200000000000001
+                      ],
+                      "size": [
+                        41.4,
+                        20.7
+                      ],
+                      "pathData": "M0 22C0 -7 42 -7 42 22Z",
+                      "fill": "ECE1C9",
+                      "border": "00000000",
+                      "thickness": 0,
+                      "lineCap": 1,
+                      "lineJoin": 1
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000159A",
+                      "name": "Preset lamp 1 rim",
+                      "pos": [
+                        2.3000000000000003,
+                        28.06
+                      ],
+                      "size": [
+                        41.4,
+                        5.98
+                      ],
+                      "fill": "AA8E66"
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000160A",
+                      "name": "Preset lamp 1 light",
+                      "pos": [
+                        6.44,
+                        28.98
+                      ],
+                      "size": [
+                        33.12,
+                        2.99
+                      ],
+                      "fill": "FFE2AE",
+                      "shadows": [
+                        {
+                          "color": "80EAC58A",
+                          "radius": 15,
+                          "spread": 4,
+                          "offset": [
+                            0,
+                            6
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000162A",
+                  "name": "Preset name 1",
+                  "pos": [
+                    12,
+                    77
+                  ],
+                  "size": [
+                    92,
+                    20
+                  ],
+                  "text": "Natural",
+                  "font": "Inter-Regular",
+                  "fontSize": 12,
+                  "fill": "F5EBDD",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000163A",
+                  "name": "Preset subtitle 1",
+                  "pos": [
+                    12,
+                    97
+                  ],
+                  "size": [
+                    92,
+                    14
+                  ],
+                  "text": "Balanced",
+                  "font": "Inter-Regular",
+                  "fontSize": 8.1,
+                  "fill": "C8BCA7",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000172A",
+              "name": "Lighting preset Bright White",
+              "pos": [
+                260,
+                586
+              ],
+              "size": [
+                106,
+                121
+              ],
+              "fill": "2D2922",
+              "cornerRadius": [
+                15,
+                15,
+                15,
+                15
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "FRAME",
+                  "id": "D0mwiyw6bw00000000169A",
+                  "name": "Preset lamp 2",
+                  "pos": [
+                    31,
+                    10
+                  ],
+                  "size": [
+                    46,
+                    46
+                  ],
+                  "fill": "00000000",
+                  "cornerRadius": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "clipContent": true,
+                  "layers": [
+                    {
+                      "_t": "RECT",
+                      "id": "D0mwiyw6bw00000000165A",
+                      "name": "Preset lamp 2 cord",
+                      "pos": [
+                        22.4,
+                        0
+                      ],
+                      "size": [
+                        1.2,
+                        11.5
+                      ],
+                      "fill": "F5F5ED"
+                    },
+                    {
+                      "_t": "PATH",
+                      "id": "D0mwiyw6bw00000000166A",
+                      "name": "Preset lamp 2 shade",
+                      "pos": [
+                        2.3000000000000003,
+                        9.200000000000001
+                      ],
+                      "size": [
+                        41.4,
+                        20.7
+                      ],
+                      "pathData": "M0 22C0 -7 42 -7 42 22Z",
+                      "fill": "F5F5ED",
+                      "border": "00000000",
+                      "thickness": 0,
+                      "lineCap": 1,
+                      "lineJoin": 1
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000167A",
+                      "name": "Preset lamp 2 rim",
+                      "pos": [
+                        2.3000000000000003,
+                        28.06
+                      ],
+                      "size": [
+                        41.4,
+                        5.98
+                      ],
+                      "fill": "AA8E66"
+                    },
+                    {
+                      "_t": "OVAL",
+                      "id": "D0mwiyw6bw00000000168A",
+                      "name": "Preset lamp 2 light",
+                      "pos": [
+                        6.44,
+                        28.98
+                      ],
+                      "size": [
+                        33.12,
+                        2.99
+                      ],
+                      "fill": "FFE2AE",
+                      "shadows": [
+                        {
+                          "color": "80EAC58A",
+                          "radius": 15,
+                          "spread": 4,
+                          "offset": [
+                            0,
+                            6
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000170A",
+                  "name": "Preset name 2",
+                  "pos": [
+                    12,
+                    77
+                  ],
+                  "size": [
+                    92,
+                    20
+                  ],
+                  "text": "Bright White",
+                  "font": "Inter-Regular",
+                  "fontSize": 12,
+                  "fill": "F5EBDD",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000171A",
+                  "name": "Preset subtitle 2",
+                  "pos": [
+                    12,
+                    97
+                  ],
+                  "size": [
+                    92,
+                    14
+                  ],
+                  "text": "Focused",
+                  "font": "Inter-Regular",
+                  "fontSize": 8.1,
+                  "fill": "C8BCA7",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "FRAME",
+              "id": "D0mwiyw6bw00000000179A",
+              "name": "Schedule card",
+              "pos": [
+                24,
+                731
+              ],
+              "size": [
+                342,
+                74
+              ],
+              "fill": "24211D",
+              "cornerRadius": [
+                17,
+                17,
+                17,
+                17
+              ],
+              "clipContent": true,
+              "layers": [
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000173A",
+                  "name": "Schedule title",
+                  "pos": [
+                    16,
+                    12
+                  ],
+                  "size": [
+                    220,
+                    21
+                  ],
+                  "text": "Schedule",
+                  "font": "Inter-Medium",
+                  "fontSize": 13,
+                  "fill": "F2E8D7",
+                  "behavior": 2
+                },
+                {
+                  "_t": "PATH",
+                  "id": "D0mwiyw6bw00000000174A",
+                  "name": "Schedule edit",
+                  "pos": [
+                    309,
+                    14
+                  ],
+                  "size": [
+                    16,
+                    16
+                  ],
+                  "pathData": "M3 17L17 3L22 8L8 22L2 23Z M14 6L19 11",
+                  "fill": "00000000",
+                  "border": "CCC0AA",
+                  "thickness": 1.2,
+                  "lineCap": 1,
+                  "lineJoin": 1
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000175A",
+                  "name": "Schedule from",
+                  "pos": [
+                    16,
+                    40
+                  ],
+                  "size": [
+                    120,
+                    13
+                  ],
+                  "text": "From",
+                  "font": "Inter-Regular",
+                  "fontSize": 8.5,
+                  "fill": "A79B87",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000176A",
+                  "name": "Schedule start",
+                  "pos": [
+                    16,
+                    54
+                  ],
+                  "size": [
+                    130,
+                    18
+                  ],
+                  "text": "06:00 PM",
+                  "font": "Inter-Regular",
+                  "fontSize": 12,
+                  "fill": "F0E4CF",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000177A",
+                  "name": "Schedule until",
+                  "pos": [
+                    194,
+                    40
+                  ],
+                  "size": [
+                    120,
+                    13
+                  ],
+                  "text": "Until",
+                  "font": "Inter-Regular",
+                  "fontSize": 8.5,
+                  "fill": "A79B87",
+                  "behavior": 2
+                },
+                {
+                  "_t": "TEXT",
+                  "id": "D0mwiyw6bw00000000178A",
+                  "name": "Schedule end",
+                  "pos": [
+                    194,
+                    54
+                  ],
+                  "size": [
+                    130,
+                    18
+                  ],
+                  "text": "11:00 PM",
+                  "font": "Inter-Regular",
+                  "fontSize": 12,
+                  "fill": "F0E4CF",
+                  "behavior": 2
+                }
+              ]
+            },
+            {
+              "_t": "TEXT",
+              "id": "D0mwiyw6bw00000000180A",
+              "name": "Room time",
+              "pos": [
+                29,
+                15
+              ],
+              "size": [
+                50,
+                24
+              ],
+              "text": "9:41",
+              "font": "Inter-SemiBold",
+              "fontSize": 14,
+              "fill": "FFFFFF",
+              "behavior": 2
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000181A",
+              "name": "Room island",
+              "pos": [
+                137,
+                10
+              ],
+              "size": [
+                116,
+                30
+              ],
+              "fill": "080808",
+              "cornerRadius": [
+                18,
+                18,
+                18,
+                18
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000182A",
+              "name": "Room signal0",
+              "pos": [
+                299,
+                24
+              ],
+              "size": [
+                2.8,
+                4
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000183A",
+              "name": "Room signal1",
+              "pos": [
+                303,
+                22
+              ],
+              "size": [
+                2.8,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000184A",
+              "name": "Room signal2",
+              "pos": [
+                307,
+                19
+              ],
+              "size": [
+                2.8,
+                9
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000185A",
+              "name": "Room signal3",
+              "pos": [
+                311,
+                16
+              ],
+              "size": [
+                2.8,
+                12
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "PATH",
+              "id": "D0mwiyw6bw00000000186A",
+              "name": "Room wifi",
+              "pos": [
+                323,
+                18
+              ],
+              "size": [
+                15,
+                11
+              ],
+              "pathData": "M0 3C4 -1 10 -1 14 3 M3 6C5 4 9 4 11 6 M6 9H8",
+              "fill": "00000000",
+              "border": "FFFFFF",
+              "thickness": 1.6,
+              "lineCap": 1,
+              "lineJoin": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000187A",
+              "name": "Room battery frame",
+              "pos": [
+                347,
+                18
+              ],
+              "size": [
+                20,
+                10
+              ],
+              "fill": "00000000",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ],
+              "border": "BFFFFFFF",
+              "thickness": 1
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000188A",
+              "name": "Room battery fill",
+              "pos": [
+                349,
+                20
+              ],
+              "size": [
+                15,
+                6
+              ],
+              "fill": "FFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000189A",
+              "name": "Room battery tip",
+              "pos": [
+                368,
+                21
+              ],
+              "size": [
+                2,
+                4
+              ],
+              "fill": "BFFFFFFF",
+              "cornerRadius": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "_t": "RECT",
+              "id": "D0mwiyw6bw00000000190A",
+              "name": "Room home indicator",
+              "pos": [
+                130,
+                826
+              ],
+              "size": [
+                130,
+                4
+              ],
+              "fill": "D9FFFFFF",
+              "cornerRadius": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      ],
+      "border": "8C8981",
+      "thickness": 1.8,
+      "linePos": 1,
+      "shadows": [
+        {
+          "color": "33000000",
+          "radius": 20,
+          "spread": 0,
+          "offset": [
+            0,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000206A",
+      "name": "Board footer left",
+      "pos": [
+        74,
+        1083
+      ],
+      "size": [
+        900,
+        24
+      ],
+      "text": "Warm neutrals. Quiet details. Spaces that feel like you.",
+      "font": "Inter-Regular",
+      "fontSize": 11,
+      "fill": "948A7B",
+      "behavior": 2
+    },
+    {
+      "_t": "TEXT",
+      "id": "D0mwiyw6bw00000000207A",
+      "name": "Board footer right",
+      "pos": [
+        1050,
+        1084
+      ],
+      "size": [
+        316,
+        22
+      ],
+      "text": "THREE-SCREEN DESIGN STUDY",
+      "font": "Inter-Medium",
+      "fontSize": 9,
+      "fill": "948A7B",
+      "behavior": 2,
+      "align": 1
+    }
+  ]
+}

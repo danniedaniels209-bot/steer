@@ -1,0 +1,21 @@
+%% title: 23. Prepare and pair two nearby phones
+%% sub: S97 planned; native modules/crypto built, two-phone tests pending. Requires a development build, not Expo Go; foreground discovery only.
+flowchart TD
+A(["S27 Nearby / S51 Nearby / Share (planned)"]):::start --> LEASE{"Activated installation; valid offline lease?<br/>Supported version and no clock rollback"}:::decision
+LEASE -- "No" --> ACTLOCK(["Connect online to activate/check in; flow 01<br/>No discovery, pairing or local data while locked"]):::danger
+LEASE -- "Yes" --> READY{"Phone already enrolled for this account/server?"}:::decision
+READY -- "No; server unavailable" --> BLOCK(["Connect online first to sign in, claim @ID<br/>and enroll this phone; cannot bootstrap offline"]):::danger
+READY -- "No; online" --> ENROLL[/"Generate scoped SecureStore keys<br/>Enroll proof + registered installation ID<br/>Cache trusted authority/certificate"/]:::system
+ENROLL --> SCREEN
+READY -- "Yes; cached authority/certificate valid" --> SCREEN["S97 Pair a phone (planned)<br/>Show my QR or Scan a code"]:::screen
+SCREEN -- "Scan device QR" --> VERIFY{"Verify server-attested identity<br/>Correct realm, expiry and unchanged keys?"}:::decision
+VERIFY -- "No / revoked when online / blocked" --> REFUSE(["Refuse pairing; explain reason<br/>New identity requires explicit re-enrollment"]):::danger
+VERIFY -- "Yes" --> SAS["Both phones inspect @ID/device<br/>Compare the same 12-hex-character code"]:::approval
+SAS -- "Mismatch / Cancel" --> NO(["No pair; do not accept application data"]):::danger
+SAS -- "Confirm matching code" --> PAIR[/"Store explicit paired identity<br/>Start/restart discovery for new pair"/]:::system
+PAIR --> RADIO{"Radio/network usable?"}:::decision
+RADIO -- "Wi-Fi" --> WIFI(["Same LAN/hotspot; prefer Wi-Fi<br/>No automatic hotspot/Wi-Fi Direct creation"]):::endn
+RADIO -- "BLE" --> BLE(["Permissions + hardware required<br/>Small data only; no voice/video media"]):::endn
+RADIO -- "Denied / unavailable / isolated LAN" --> ERROR(["Permission/network help; keep paired state<br/>No reachability or delivery claim"]):::danger
+WIFI --> NEXT(["Messages 07g; calls 21; sharing 23b<br/>Local quiz 23c"]):::endn
+BLE --> NEXT

@@ -1,0 +1,25 @@
+%% title: 17. Do it yourself, no AI
+%% sub: Every feature has its own screen and buttons. The Ask bar is a shortcut, never the only way in. Screens are planned (no UI yet); every backend step shown is built.
+flowchart TD
+A(["Wants to do something"]):::start --> B{"How?"}:::decision
+B -- "Ask STEER" --> AI(["Ask bar or chat (flow 3)"]):::endn
+B -- "Do it myself" --> C{"Where from?"}:::decision
+C -- "Tap a tab" --> T1["S11 Today · S19 Approvals · S23 Shop · S27 Me"]:::screen
+C -- "S27 Me: tap a tool, or 'See all tools'" --> T2["S63 All tools (search or browse by category)"]:::screen
+T1 --> F
+T2 --> F["Feature screen, e.g. S64 Look-ups · S66 Loan ·<br/>S67 Time · S68 Study · S69 Teaching · S70 Content · S71 Message"]:::screen
+F --> V{"Inputs valid?"}:::decision
+V -- "No" --> V1["Message under the field, e.g. 'Months is required'"]:::danger --> F
+V -- "Yes" --> K{"Which kind of feature?"}:::decision
+K -- "Calculator or look-up<br/>(loan, savings, split bill, quotation, shift pay,<br/>time zones, countdown, weather, currency, holidays)" --> K1[/"Works it out on the server; no AI used"/]:::system --> R
+K -- "Records and lists<br/>(sale, expense, task, habit, card review,<br/>contact, event, product, stock)" --> K2[/"Saves it straight away"/]:::system --> R
+K -- "Writing helper<br/>(essay coach, lesson plan, worksheet,<br/>repurpose a post, draft a reply)" --> K3[/"One AI call with a fixed job; no agent, no tools"/]:::system --> K4{"AI available?"}:::decision
+K4 -- "Yes" --> R
+K4 -- "No" --> K5["S62 Plain error: no internet · usage limit · rate limit · key rejected"]:::danger --> F
+K -- "Send · publish · release grades · delete · order" --> S["S72 Confirm sheet: 'Send this message?'"]:::approval --> S1{"Tap"}:::decision
+S1 -- "Cancel" --> F
+S1 -- "Confirm" --> S2[/"Done now: your own tap is the approval<br/>(it does not go to the Approvals queue)"/]:::system --> R
+R["Result on the same screen"]:::screen --> R1{"Next"}:::decision
+R1 -- "Save, share or copy" --> R2(["Saved or shared"]):::endn
+R1 -- "Edit a field, tap the button again" --> F
+R --> L[/"Written to 'While you slept / Activity' as done by you"/]:::system

@@ -1,0 +1,24 @@
+%% title: 9. Money: expenses, receipts, budgets and bills
+%% sub: Recording spending manually, by receipt scan or bank CSV, managing budgets and recurring bills, and exporting monthly reports. Mobile screens planned (no UI yet); /v1/finance, /v1/ocr and /v1/files built.
+flowchart TD
+E1(["S27 Me -> Money, or S63 All tools"]):::start --> OV["S32 Money overview<br/>GET /v1/finance/report?year=&month= + /expenses + /budgets + /bills"]:::screen
+OV -- "Empty month" --> EMP(["'No spending recorded this month'"]):::endn
+OV -- "Tap 'Add expense'" --> ADD["S33 Add expense: amount · category · date · note"]:::screen
+ADD -- "Tap 'Save expense' -> POST /v1/finance/expenses" --> EV{"Valid input?"}:::decision
+EV -- "400 / 422" --> EERR["Show message under field"]:::danger --> ADD
+EV -- "Saved (201)" --> REP{"Repeat monthly on?"}:::decision
+REP -- "Yes" --> BILL_ADD[/"Creates recurring bill: POST /v1/finance/bills"/]:::system --> DONE(["Saved & reflected in S32 overview"]):::endn
+REP -- "No" --> DONE
+OV -- "Tap expense -> Edit / Delete<br/>PATCH | DELETE /v1/finance/expenses/{id}" --> DONE
+OV -- "Tap 'Scan receipt'<br/>POST /v1/ocr/scan" --> OCR{"OCR result?"}:::decision
+OCR -- "503 unavailable / 400 unreadable" --> OERR["'Couldn't read it: retake or type it'"]:::danger --> ADD
+OCR -- "Parsed (200)" --> S18["S18 Scanned receipt: review merchant & items"]:::screen
+S18 -- "Save (+ optional 'Also add to stock')" --> STK{"Shop supplies?"}:::decision
+STK -- "Yes" --> S_IN[/"Saves expense + POST /v1/shop/receipts/stock-in"/]:::system --> DONE
+STK -- "No" --> DONE
+OV -- "Tap 'Import CSV'<br/>POST /v1/finance/import-csv" --> CSV{"Valid CSV?"}:::decision
+CSV -- "400 invalid file" --> CERR["Show CSV parse error"]:::danger --> OV
+CSV -- "Imported (200)" --> DONE
+OV -- "Set budget -> PUT /v1/finance/budgets" --> BGT[/"Updates category limit; threshold alert in S13 briefing"/]:::system --> DONE
+OV -- "Bills -> POST /v1/finance/bills" --> DUE[/"Due-soon reminder; paying bill needs S19 Approval"/]:::approval
+OV -- "Tap 'Export to Excel' -> POST /v1/files/export (kind=expenses)" --> S74(["S74 Make a file (flow 12b)"]):::endn

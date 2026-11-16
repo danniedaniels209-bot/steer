@@ -1,0 +1,22 @@
+%% title: 7c. Block or report a person
+%% sub: Planned S49 controls; server and local nearby block paths differ. A deliberately public profile remains anonymously visible.
+flowchart TD
+A(["S49 Connections: tap person overflow"]):::start --> B["S49 Person options (planned)"]:::screen
+B -- "Block nearby peer while offline" --> LOCAL(["Persist local block intent; close nearby links<br/>and calls; upload block on reconnect"]):::endn
+B -- "Tap 'Block' (planned)" --> CONF["S72 Confirm sheet (planned)<br/>Block this person?"]:::screen
+CONF -- "Tap 'Cancel'" --> B
+CONF -- "Tap 'Block' (planned)" --> BLOCK{"POST people/blocks"}:::decision
+BLOCK -- "204 saved; connections removed, calls ended" --> STATE["S49 Blocked state (planned)<br/>Clients close peer media on revocation"]:::screen
+BLOCK -- "401 / 404 / 409 / 422 / 429 / offline / 5xx" --> ERR
+STATE -- "Tap 'Unblock' (planned)" --> UN{"DELETE people/blocks/user_id"}:::decision
+UN -- "204; connection not restored" --> B
+UN -- "401 / offline / 5xx" --> ERR
+B -- "Tap 'Report' (planned)" --> FORM["S49 Report form (planned)<br/>Reason and optional message reference"]:::screen
+FORM -- "Tap 'Submit report' (planned)" --> REPORT{"POST people/reports"}:::decision
+REPORT -- "201 recorded" --> DONE["S49 Report recorded (planned)<br/>No moderation dashboard built yet"]:::screen
+REPORT -- "401 / 404 / 422 / 429 / offline / 5xx" --> ERR
+FORM -- "Tap 'Cancel' / back" --> B
+DONE -- "Tap back" --> END(["S49 Connections (planned)"]):::endn
+B -- "Tap back" --> END
+ERR["S62 Error (planned)<br/>401 -> S2; missing -> Connections;<br/>422 -> form; outage retains input"]:::danger
+ERR -- "Tap 'Back' / 'Refresh'" --> END

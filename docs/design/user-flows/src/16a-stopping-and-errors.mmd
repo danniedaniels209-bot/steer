@@ -1,0 +1,29 @@
+%% title: 16a. Continue, stop or recover an agent task
+%% sub: Planned S16/S62. Stop needs a correlated run ID; current synchronous API has no early acknowledgement. Voice: 16e.
+flowchart TD
+A(["Ask bar / S16: tap send"]):::start --> RUN{"POST agent/run; retain run ID when<br/>available"}:::decision
+RUN -- "Executing" --> CHAT["S16 Chat with STEER (planned)<br/>Working; show available run status"]:::screen
+CHAT -- "No run ID received yet" --> NOID(["Stop cannot safely target this pending request<br/>Do not guess latest run across devices<br/>Early run acknowledgement remains a gap"]):::danger
+A -- "Use voice instead" --> VOICE(["S99 voice chat: flow 16e<br/>Local cancel is not server cancellation"]):::endn
+CHAT -- "Tap 'Stop' (planned), run ID known" --> CANCEL{"POST agent/runs/id/cancel"}:::decision
+CANCEL -- "Cancellation requested" --> PENDING["S16: stopping (planned)<br/>Active tool may finish before cancellation"]:::screen
+CANCEL -- "200 already finished" --> STATUS
+CANCEL -- "404 / invalid session / offline / 5xx" --> CE["S62: could not confirm stop<br/>Do not claim stopped"]:::danger
+CE -- "Tap 'Check status' (planned)" --> STATUS{"GET agent/runs; match known ID<br/>or terminal POST response"}:::decision
+PENDING -- "Tap 'Check status' (planned)" --> STATUS
+CHAT -- "Wait for terminal response" --> STATUS
+RUN -- "422 / auth / transport or server failure" --> NET["S62: input, session or connection error<br/>Request may have run; check activity before<br/>retry"]:::danger
+STATUS -- "completed; needs_input=false" --> DONE["S16: show result and actions actually<br/>completed"]:::screen
+STATUS -- "Terminal reply; needs_input=true" --> ASK["S16: show question; agent stopped"]:::screen
+STATUS -- "cancelled" --> STOP["S16: stopped; earlier effects remain"]:::screen
+STATUS -- "stopped_loop / max_steps" --> LIMIT["S16: repetition or safety limit<br/>Show work already completed"]:::screen
+STATUS -- "failed / error_code" --> TYPE{"Returned error category"}:::decision
+STATUS -- "Still running" --> CHAT
+STATUS -- "404 / 401 / offline / 5xx" --> NET
+TYPE --> ERRORFLOW(["16h: error-specific recovery<br/>Keep partial actions and known run ID"]):::endn
+ASK -- "Type answer; tap send" --> CONT["S16 Continuation (planned)<br/>Carry relevant conversation and<br/>completed-action context"]:::screen
+LIMIT -- "Tap 'Continue' (planned)" --> CONT
+STOP -- "Tap 'Continue' (planned)" --> CONT
+CONT -- "Tap send" --> RUN
+NET -- "View activity / sign in if invalid" --> ACT(["S30 Activity; check earlier effects"]):::endn
+DONE -- "Tap back" --> END(["Previous screen; no automatic duplicate run"]):::endn

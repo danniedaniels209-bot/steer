@@ -1,0 +1,33 @@
+%% title: 3. Ask STEER to do something
+%% sub: From the Ask bar or Chat, by typing or voice, to every way a request can end. Screen numbers match the screens brief.
+flowchart TD
+E1(["S11 Today"]):::start -- "Tap the Ask bar" --> C
+E2(["Tab bar"]):::start -- "Tap 'Chat'" --> C
+E3(["S23 Shop"]):::start -- "Tap the Ask bar" --> C
+C["S16 Chat with STEER"]:::screen
+C -- "Type, tap Send" --> OF{"Online?"}:::decision
+C -- "Hold the mic" --> P{"Microphone allowed?"}:::decision
+P -- "No" --> P1["'Allow the microphone in Settings'"]:::danger --> C
+P -- "Yes" --> V["S17 Voice listening"]:::screen
+V -- "Release" --> V1[/"Turns speech into text"/]:::system --> V2{"Worked?"}:::decision
+V2 -- "Yes" --> V3["Text appears in the Ask bar to check"]:::screen -- "Tap Send" --> OF
+V2 -- "No" --> V4["'Voice isn't available: please type'"]:::danger --> C
+V -- "Slide away to cancel" --> C
+OF -- "No" --> OF1["S62 'You're offline': not sent, text kept"]:::danger --> C
+OF -- "Yes" --> R[/"STEER works on it: plans, uses tools,<br/>may hand parts to helper agents"/]:::system
+R --> W["S16 'Working…' with a Stop button"]:::screen
+W -- "Tap Stop" --> X1[/"Stops before the next step"/]:::system --> X2["'Stopped. What I did so far is saved'"]:::screen --> C
+R --> END{"How did it end?"}:::decision
+END -- "Done" --> D1["Reply bubble with results"]:::screen
+END -- "Needs your input" --> D2["One clear question"]:::screen -- "Type the answer, tap Send" --> OF
+END -- "Needs approval" --> D3["Card 'Waiting for your approval'"]:::approval -- "Tap 'Review'" --> D4["S19 Approvals"]:::screen
+END -- "Repeating itself" --> D5["'I stopped: I was repeating the same step'"]:::screen
+END -- "Safety limit (40 steps)" --> D6["'Ask me to continue'"]:::screen -- "Tap 'Continue'" --> OF
+END -- "AI error" --> D7["S62 card: no internet · usage limit ·<br/>rate limit · key rejected · model unavailable"]:::danger
+D7 -- "Tap 'Try again'" --> OF
+D7 -- "Tap 'My AI keys'" --> D8["S28 My AI keys"]:::screen
+D1 --> F{"Next"}:::decision
+D5 --> F
+F -- "Ask something else" --> C
+F -- "Tap a result card, e.g. a draft" --> F1(["Opens that item's screen"]):::endn
+F -- "Leave Chat" --> F2(["Conversation kept"]):::endn

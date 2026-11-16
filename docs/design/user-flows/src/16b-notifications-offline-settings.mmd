@@ -1,0 +1,28 @@
+%% title: 16b. Read notifications and set quiet hours
+%% sub: Planned screens. Built notification inbox and digest preferences; default log/optional Telegram delivery. No native phone-push adapter or per-category toggles yet.
+flowchart TD
+A(["S11 Today: tap bell / delivery adapter link"]):::start --> LOAD{"GET notifications"}:::decision
+LOAD -- "Rows / none" --> B["S14 Notifications inbox (planned)<br/>Empty: no notifications"]:::screen
+LOAD -- "401 / offline / 5xx" --> ERR
+B -- "Tap 'All' / 'Unread' / pull to refresh" --> LOAD
+B -- "Tap notification row" --> READ{"POST notification/id/read"}:::decision
+READ -- "Saved" --> TARGET{"Valid supported action target?"}:::decision
+READ -- "404 / 401 / offline / 5xx" --> ERR
+TARGET -- "Yes; target still accessible" --> DETAIL(["Planned destination: S13 briefing / S19<br/>approvals / S56 ticket<br/>Destination API still checks current access"]):::endn
+TARGET -- "No target / missing / unsupported" --> B
+B -- "Tap 'Mark all read'" --> ALL{"POST notifications/read-all"}:::decision
+ALL -- "Saved; records retained" --> LOAD
+ALL -- "401 / offline / 5xx" --> ERR
+B -- "Tap back" --> ME["S27 Me / settings (planned)"]:::screen
+ME -- "Tap 'Quiet hours and notifications'" --> GET{"GET notifications/prefs"}:::decision
+GET -- "Preferences / server defaults" --> P["S31 Quiet hours and notifications (planned)<br/>Quiet enabled, whole start/end hours, time<br/>zone, digest"]:::screen
+GET -- "401 / offline / 5xx" --> ERR
+P -- "Tap 'Save' (planned)" --> SAVE{"PUT notifications/prefs"}:::decision
+SAVE -- "Saved" --> P
+SAVE -- "400 / 422 invalid hour or time zone / offline / 5xx" --> FIELD["S31: field or connection error; retain form"]:::danger
+FIELD -- "Tap 'Save' after correction" --> SAVE
+P -- "Tap back" --> ME
+ME -- "Recent decisions" --> REC(["02: S21 Recent; approvals and interrupted outcomes"]):::endn
+ME -- "Account / server settings" --> ACCOUNT(["16c: offline/server; 16d: account controls"]):::endn
+ERR["S62 Error (planned)<br/>Invalid session -> S2; outage retains<br/>session;<br/>show saved data only when available"]:::danger
+ERR -- "Tap 'Retry' read" --> LOAD

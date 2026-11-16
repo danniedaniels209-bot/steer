@@ -1,0 +1,18 @@
+%% title: 11f. Review and send a contact message
+%% sub: Planned S71/S72 controls split from 11/11b. SMTP email or verified own Telegram chats; SMS/WhatsApp are not wired.
+flowchart TD
+A(["Contact / email reply draft"]):::start --> MSG["S71 composer (planned)<br/>Review recipient, channel, subject, body"]:::screen
+MSG -- "Save draft" --> DRAFT{"POST messages/draft<br/>Stores typed text; does not generate AI text"}:::decision
+DRAFT -- "Saved; retain draft_id" --> MSG
+DRAFT -- "422 / auth / network" --> ERR
+MSG -- "Help me write it" --> HELP(["AI rewrite control planned<br/>Return to preserved typed draft"]):::endn
+MSG -- "Missing email sender" --> SMTP(["11c: configure/test SMTP; preserve draft"]):::endn
+MSG -- "Send" --> CONF["S72 Confirm before sending (planned)"]:::approval
+CONF -- "Cancel" --> MSG
+CONF -- "Send" --> SEND{"Save latest body via messages/draft<br/>POST messages/send?confirm=true<br/>with draft_id"}:::decision
+SEND -- "ok=true; queued delivery ID" --> DELIVERY["S71 delivery; GET outbound/deliveries/id<br/>pending / sending / accepted / failed / unknown<br/>Provider acceptance is not recipient delivery"]:::screen
+SEND -- "428 / 403 / 404 / 422 / unavailable / ok=false / network" --> ERR["Keep draft; show actual safe failure<br/>Read delivery/activity before repeating send"]:::danger
+DELIVERY -- "Refresh / Cancel pending" --> STATUS(["11c: delivery inspection and cancellation"]):::endn
+MSG -- "Back" --> BACK(["Original contact / thread / inbox"]):::endn
+DELIVERY -- "Back" --> BACK
+ERR -- "Back" --> MSG

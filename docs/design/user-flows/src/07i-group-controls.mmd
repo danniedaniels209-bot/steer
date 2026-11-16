@@ -1,0 +1,19 @@
+%% title: 7i. Manage members, ownership and leaving
+%% sub: Planned S51 controls split from 07f. Managed-space membership uses 20c. Only confirmed changes affect membership.
+flowchart TD
+A(["S51 group settings"]):::start --> B["Member controls (planned)"]:::screen
+B -- "Role; Save" --> ROLE{"PATCH conversation/members/id<br/>Owner manages admin role"}:::decision
+ROLE -- "Saved" --> OK(["Refresh members and effective role"]):::endn
+ROLE -- "403 / 404 / 409 / 422 / offline" --> ERR
+B -- "Remove; confirm" --> REMOVE{"DELETE conversation/members/id"}:::decision
+REMOVE -- "204" --> REMOVED(["Refresh members; invalidate calls/invites<br/>Close affected media"]):::endn
+REMOVE -- "403 / 404 / 409 / offline" --> ERR
+B -- "Leave; confirm" --> LEAVE{"POST conversation/leave"}:::decision
+LEAVE -- "204" --> LEFT(["S50; stop group activity"]):::endn
+LEAVE -- "409 owner must transfer" --> OWNER["Choose active human member"]:::screen
+OWNER -- "Confirm transfer" --> TR{"POST transfer-owner"}:::decision
+TR -- "Saved" --> TRANSFERRED(["Return settings; may now leave"]):::endn
+TR -- "403 / 404 / 409 / 422 / offline" --> ERR
+LEAVE -- "Other refusal / offline" --> ERR["Keep membership; explain refusal<br/>Refresh permissions and state; Back to S51"]:::danger
+B -- "Mute / Unmute" --> MUTE{"PUT conversation/mute"}:::decision
+MUTE --> STATE(["Show last confirmed notification state<br/>Failure never implies toggle saved"]):::endn

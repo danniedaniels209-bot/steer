@@ -1,0 +1,35 @@
+%% title: 1b. Finish onboarding and make a first briefing
+%% sub: Planned screens; server-driven questions. Other question forms extend S6-S9. Skip is per question, never a skip-all API.
+flowchart TD
+A(["Flow 01: signed in, onboarding incomplete"]):::start --> B["S5 Onboarding welcome (planned)"]:::screen
+B -- "Tap 'Start' / 'Resume'" --> C["S6-S9 Current question (planned)<br/>Role, goals, quiet hours, autonomy +<br/>remaining questions"]:::screen
+B -- "Tap 'Skip for now'" --> SK[/"POST skip with CURRENT question ID"/]:::system
+C -- "Tap 'Next'" --> D{"POST onboarding/answer"}:::decision
+C -- "Tap 'Skip this question' (planned)" --> SK
+C -- "Tap 'Back'" --> BACK[/"Read previous saved question; no mutation"/]:::system
+BACK --> C
+SK --> E{"Answer / skip result"}:::decision
+D -- "Saved" --> E
+D -- "422 invalid answer" --> FIELD["Current S6-S9: field hint; retain answer"]:::danger
+FIELD -- "Tap 'Next' after correction" --> D
+D -- "401 / offline / 5xx" --> ERR
+E -- "More questions" --> C
+E -- "All individually answered or skipped" --> FIN["S9 final question / review (planned)"]:::screen
+E -- "422 / 401 / offline / 5xx" --> ERR["S62: actual error; retain input<br/>Invalid session -> S2; no automatic write<br/>retry"]:::danger
+ERR -- "Tap 'Retry' after reading saved state" --> C
+FIN -- "Tap 'Finish' (planned)" --> APPLY{"POST onboarding/finish"}:::decision
+FIN -- "Tap 'Back'" --> C
+APPLY -- "200 applied, no errors" --> SUM["S10 Onboarding finished (planned)<br/>Show actual saved settings and schedule"]:::screen
+APPLY -- "200 with applied.errors" --> PART["S10: show saved and failed parts<br/>Offer relevant settings, not all-saved<br/>success"]:::screen
+APPLY -- "401 / offline / 5xx" --> ERR
+SUM -- "Tap 'Go to Today'" --> TODAY["S11 Today / S12 first day (planned)<br/>No briefing: empty state"]:::screen
+PART -- "Tap 'Go to Today'" --> TODAY
+SUM -- "Tap 'See what STEER knows'" --> MEM(["S29 Memory (planned), flow 08b"]):::endn
+TODAY -- "Tap 'Make my first briefing' / 'Make a new<br/>one'" --> GEN{"POST briefing/generate"}:::decision
+GEN -- "Saved briefing" --> BR["S13 Morning briefing (planned)"]:::screen
+GEN -- "400 / AI/key/usage/rate failure / offline / 5xx" --> FAIL["S62: actual error; no invented briefing"]:::danger
+FAIL -- "Tap 'Retry'" --> GEN
+BR -- "Tap back" --> TODAY
+TODAY -- "Leave app / wait for schedule" --> END(["Schedule only if briefing answer saved +<br/>scheduler exists<br/>Next occurrence may be today; native push<br/>not built"]):::endn
+FAIL -- "Missing personal key; non-owner" --> KEYS["S28 My AI keys (planned)<br/>GET ai/key-guides; add own supported key<br/>Owner-only server key policy"]:::screen
+KEYS -- "Back after configuring key" --> TODAY

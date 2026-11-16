@@ -1,0 +1,19 @@
+%% title: 7e. React, edit or delete a message
+%% sub: Planned S51 controls. Shared files: 07h; nearby receipts: 07g. No app UI built.
+flowchart TD
+A(["S51 message actions"]):::start --> MENU["Reaction / Edit / Delete (planned)"]:::screen
+MENU -- "Reaction" --> REACT{"PUT message/reactions/emoji<br/>DELETE same route removes reaction"}:::decision
+REACT -- "Saved / already desired" --> OK(["Refresh S51 reactions"]):::endn
+REACT -- "403 / 404 / 409 deleted / 422 / 429 / offline" --> ERR
+MENU -- "Edit own message" --> EDIT{"PATCH message<br/>Author; 15-minute window"}:::decision
+EDIT -- "Saved" --> SAVED(["Refresh message and edit timestamp"]):::endn
+EDIT -- "403 / 404 / 409 / 422 / 429 / offline" --> ERR
+MENU -- "Delete" --> CONF["S72 Confirm (planned)"]:::approval
+CONF -- "Cancel" --> BACK(["S51 conversation"]):::endn
+CONF -- "Confirm" --> DEL{"DELETE message"}:::decision
+DEL -- "Tombstone saved" --> DONE(["Refresh; remove reactions/references"]):::endn
+DEL -- "403 / 404 / offline" --> ERR["Keep draft; show safe reason<br/>Read current state before retry"]:::danger
+ERR -- "Back" --> BACK
+MENU -- "Shared file" --> FILE(["07h: upload or download attachment"]):::endn
+READ(["Latest visible message displayed"]):::start --> RECEIPT[/"Post delivered/read sequence<br/>Monotonic server receipt"/]:::system
+RECEIPT --> LAST(["Keep last confirmed receipt if unavailable<br/>Nearby local receipt: 07g"]):::endn

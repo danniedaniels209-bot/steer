@@ -1,0 +1,18 @@
+%% title: 21. Start or cancel an outgoing call
+%% sub: S96 planned. Internet call state/signaling built; Internet media integration deferred. Nearby Wi-Fi WebRTC module built, device tests pending.
+flowchart TD
+A(["S51: tap voice or video call"]):::start --> MODE{"Choose connection"}:::decision
+MODE -- "Internet" --> NET{"POST conversation/calls<br/>Active writers; up to 8 participants"}:::decision
+NET -- "201 ringing" --> OUT["S96 Calling... (planned)<br/>Show mode; 45-second ringing deadline"]:::screen
+NET -- "403 / 404 / 409 / 422 / 429 / network" --> NE(["Keep conversation; read call state<br/>before creating another call"]):::danger
+MODE -- "Nearby Wi-Fi" --> PAIR{"Paired peer on same LAN/hotspot?<br/>No Bluetooth media"}:::decision
+PAIR -- "No" --> SETUP(["Flow 23: prepare, pair and connect"]):::endn
+PAIR -- "Yes; foreground" --> LOCAL[/"Encrypted local invite; one peer<br/>No server endpoint; empty ICE servers"/]:::system
+LOCAL --> OUT
+OUT -- "Accepted / incoming answer" --> CONNECT(["Flow 21c: connect media<br/>Internet accepted state alone is not audio"]):::endn
+OUT -- "Tap End call" --> END{"Which call mode?"}:::decision
+END -- "Internet" --> CANCEL{"POST call/cancel"}:::decision
+CANCEL -- "Cancelled / already ended" --> HISTORY(["S50/S51: refresh server call history"]):::endn
+CANCEL -- "404 / 409 / 429 / network" --> CE(["Cancellation unconfirmed; read state<br/>Do not claim the peer stopped ringing"]):::danger
+END -- "Nearby" --> STOP(["Local hangup; close peer/tracks<br/>Remote may be out of range"]):::endn
+OUT -- "45 seconds / decline / link lost" --> EXIT(["End ringing; show actual terminal state<br/>Local nearby call log is not server history"]):::endn

@@ -1,0 +1,21 @@
+%% title: 12. Content studio and document templates
+%% sub: Writing social posts in your saved voice, repurposing and finding CC photos, publishing with confirmation, and filling invoices/quotes from templates. Mobile screens planned (no UI yet); /v1/content and /v1/templates built.
+flowchart TD
+E1(["S27 Me / S63 Tools"]):::start --> CH{"Content or Templates?"}:::decision
+CH -- "Content -> GET /v1/content/voice + /limits" --> VO{"Writing voice set?"}:::decision
+VO -- "No" --> VOS["Set tone, audience, sample -> PUT /v1/content/voice"]:::screen --> CS
+VO -- "Yes" --> CS["S41 Content studio / S70 Content helpers"]:::screen
+CS -- "Write · Repurpose · Thread · Plan<br/>POST /v1/content/*" --> AI{"AI result?"}:::decision
+AI -- "ok == false (no_internet · usage_limit ·<br/>rate_limited · keys_rejected)" --> AERR["S62 AI error card: retry or S28 My AI keys"]:::danger --> CS
+AI -- "Drafts returned (201 / 200)" --> ED["Pick variant, edit body/tags<br/>PATCH /v1/content/items/{id}"]:::screen
+CS -- "Free images<br/>POST /v1/content/find-images" --> IMG["Pick CC photo with credit & licence"]:::screen --> ED
+ED -- "Tap 'Save draft'" --> DRF(["Kept in S79 Drafts"]):::endn
+ED -- "Tap 'Publish'" --> PUB{"You or STEER?"}:::decision
+PUB -- "You -> POST /v1/content/publish" --> CNF["S72 Confirm sheet (428 -> ?confirm=true)"]:::approval --> PDN(["Marked published; copy text to post<br/>(direct social posting planned)"]):::endn
+PUB -- "STEER / overnight (content_publish)" --> AP["S19 Approval card"]:::approval --> PDN
+CH -- "Templates -> GET /v1/templates" --> TPL["S40 Templates: Quotation · Invoice · Letter · CV · Site report"]:::screen
+TPL -- "Fill form -> POST /v1/templates/{name}/fill" --> TCHK{"All profile details ready?"}:::decision
+TCHK -- "Missing / invalid (400/404)" --> TERR["'Complete details in PUT /v1/templates/profile'"]:::danger --> TPL
+TCHK -- "OK (200)" --> PRV["Preview filled document"]:::screen
+PRV -- "Share PDF<br/>POST /v1/files/export" --> S74(["S74 Make a file (flow 12b)"]):::endn
+PRV -- "Send to client<br/>POST /v1/messages/send" --> MCNF["S72 Confirm sheet -> ?confirm=true"]:::approval --> SENT(["Sent via Email / Telegram"]):::endn

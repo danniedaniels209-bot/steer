@@ -1,0 +1,36 @@
+%% title: 6a. Create a business support workspace
+%% sub: Planned screens. Workspace/settings/staff APIs exist. Knowledge: 15b; connect channels: 22; customer journey: 06b.
+flowchart TD
+A(["S27 Me: tap 'Customer care'"]):::start --> LOAD{"GET support/workspaces"}:::decision
+LOAD -- "None yet" --> B["S58 Customer care setup (planned)<br/>Empty: Create workspace"]:::screen
+LOAD -- "Workspace exists" --> SWITCH["S91 Which business? (planned)"]:::screen
+SWITCH -- "Choose workspace" --> IN(["S55 Customer care inbox (planned), flow 15"]):::endn
+SWITCH -- "Set up another business" --> B
+LOAD -- "401 / offline / 5xx" --> ERR
+B -- "Tap 'Create workspace' (planned)" --> CREATE{"POST workspaces<br/>Name, greeting, tone, time zone"}:::decision
+CREATE -- "201 created" --> C["S58 Business settings (planned)<br/>Hours, sensitive topics, allowed website<br/>origins"]:::screen
+CREATE -- "422 invalid" --> FIELD["S58: show field hint; retain form"]:::danger
+CREATE -- "401 / offline / 5xx" --> ERR
+FIELD -- "Tap 'Create workspace' after correction" --> CREATE
+C -- "Tap 'Save' (planned)" --> SAVE{"PATCH workspace"}:::decision
+SAVE -- "Saved" --> READY["S58 Saved settings (planned)"]:::screen
+SAVE -- "422 invalid / 403 role / 404 removed /<br/>offline / 5xx" --> ERR
+READY -- "Tap 'Knowledge' (planned)" --> K(["S57 Knowledge base (planned), flow 15b<br/>Add content and test matching knowledge"]):::endn
+READY -- "Tap channel or escalation row" --> CH(["S58 Channel settings (planned), flow 22"]):::endn
+READY -- "Tap 'Invite'" --> STAFF["S58 Staff form (planned)<br/>Existing user ID; admin / agent / viewer"]:::screen
+STAFF -- "Tap 'Add staff' (planned)" --> MEMBER{"PUT members/user_id<br/>Direct membership, no invitation acceptance<br/>service"}:::decision
+MEMBER -- "Saved" --> READY
+MEMBER -- "401 / 422 invalid role or owner / 403 / 404 /<br/>offline / 5xx" --> ERR
+STAFF -- "Tap 'Cancel' / back" --> READY
+READY -- "Tap back" --> IN
+C -- "Tap back" --> IN
+B -- "Tap back" --> END(["S27 Me (planned)"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; 403/404 -> workspace list;<br/>422 -> current form; outage retains input;<br/>no automatic write retry"]:::danger
+ERR -- "Tap 'Retry' read / 'Back'" --> LOAD
+READY -- "Manage staff" --> MEMBERS{"GET workspace/members"}:::decision
+MEMBERS -- "Rows / empty" --> STAFFLIST["S58 Staff list (planned)"]:::screen
+MEMBERS -- "401 / 403 / 404 / network / 5xx" --> ERR
+STAFFLIST -- "Remove; confirm" --> REMOVE{"DELETE workspace/members/member_id"}:::decision
+REMOVE -- "204" --> MEMBERS
+REMOVE -- "401 / 403 / 404 / 422 / network / 5xx" --> ERR
+STAFFLIST -- "Back" --> READY

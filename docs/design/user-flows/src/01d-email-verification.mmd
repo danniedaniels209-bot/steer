@@ -1,0 +1,20 @@
+%% title: 1d. Verify email ownership
+%% sub: Planned Me/status and link forms; verification APIs built. Unverified users may still sign in under current policy.
+flowchart TD
+A(["S27 Me: check email status (planned)"]):::start --> STATUS{"GET auth/email/status"}:::decision
+STATUS -- "verified true" --> DONE(["Show Verified; no resend needed"]):::endn
+STATUS -- "verified false" --> FORM["Verification form (planned)<br/>Current email; Send verification email"]:::screen
+STATUS -- "401 after refresh / network" --> ERR(["Sign in if invalid; otherwise retain session"]):::danger
+FORM -- "Tap Send" --> REQUEST{"POST auth/email/request-verification<br/>email"}:::decision
+REQUEST -- "202 generic acknowledgement" --> WAIT["Same reply for unknown, known,<br/>or already verified addresses"]:::screen
+REQUEST -- "422 / 429 / 503" --> FAIL(["Correct email, wait, or try later<br/>No verification success shown"]):::danger
+WAIT -- "Open email link / paste token" --> LINK["Planned link handler reads token fragment<br/>No consumption on link open"]:::screen
+LINK -- "Tap Verify email" --> VERIFY{"POST auth/email/verify<br/>token"}:::decision
+VERIFY -- "200 ok" --> CONF(["Verified; refresh status when signed in<br/>No admin role or auto sign-in granted"]):::endn
+VERIFY -- "400 invalid / 403 suspended / 422 / 429 / 503 / network" --> AGAIN(["Request fresh link or check current status<br/>Verification links expire after 24 hours"]):::danger
+FORM -- "Tap Back" --> BACK(["S27 Me; keep existing sign-in policy"]):::endn
+WAIT -- "Resend when allowed" --> REQUEST
+WAIT -- "Back" --> BACK
+AGAIN -- "Request fresh link" --> REQUEST
+AGAIN -- "Back / suspended: sign in policy applies" --> BACK
+FAIL -- "Correct email / Back" --> FORM

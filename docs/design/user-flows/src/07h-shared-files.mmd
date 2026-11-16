@@ -1,0 +1,12 @@
+%% title: 7h. Attach or download shared files
+%% sub: Planned S51 controls split from 07e. Native preview/share sheet remains planned.
+flowchart TD
+A(["S51 shared file controls"]):::start --> MODE{"Upload / download?"}:::decision
+MODE -- "Download" --> GET{"GET message/attachments/document_id<br/>Current membership + visible reference"}:::decision
+GET -- "Authorized bytes" --> VIEW(["Native preview/share planned<br/>Treat content as attachment"]):::endn
+GET -- "403 / 404 / offline / server error" --> ERR(["No preview; file/access unavailable<br/>Back returns S51"]):::danger
+MODE -- "Attach or share" --> CONNECTION{"Connection mode?"}:::decision
+CONNECTION -- "Internet" --> DOC["Upload owned document; send its ID"]:::screen
+DOC -- "Upload succeeds; message confirmed" --> SENT(["S51 attachment reference saved"]):::endn
+DOC -- "413 / 422 / auth / network" --> KEEP(["Keep selection; no sent claim<br/>Read message state before repeat send"]):::danger
+CONNECTION -- "Nearby" --> NEAR(["23b: receiver-owned local copy<br/>No invented server document ID"]):::endn

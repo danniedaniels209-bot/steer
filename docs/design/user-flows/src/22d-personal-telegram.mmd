@@ -1,0 +1,18 @@
+%% title: 22d. Link personal STEER Telegram safely
+%% sub: Planned S27 controls; one-time private-chat verification built. Separate from business Telegram and customer support bots.
+flowchart TD
+A(["S27: tap Telegram"]):::start --> STATUS{"GET telegram/status"}:::decision
+STATUS -- "configured=true; not linked / verified links" --> SCREEN["Personal Telegram settings (planned)<br/>Show actual verified status"]:::screen
+STATUS -- "Auth / network failure" --> ERROR(["Keep state; refresh session once if needed"]):::danger
+SCREEN -- "Tap Link Telegram" --> CODE{"POST telegram/link with empty body"}:::decision
+CODE -- "Challenge returned" --> INSTRUCTION["Open configured personal STEER bot<br/>Send /link followed by one-time code<br/>in a private chat"]:::screen
+CODE -- "400 raw chat ID / 403 suspended / 422 / network" --> CE(["Correct request or return to settings<br/>Never accept a raw chat ID as proof"]):::danger
+INSTRUCTION -- "Telegram redeems valid code" --> VERIFIED(["Bind verified Telegram sender/chat<br/>Refresh status in STEER"]):::endn
+INSTRUCTION -- "Expired / reused / group chat" --> FAIL(["Not linked; request a fresh code if needed"]):::danger
+SCREEN -- "Unlink; confirm S72" --> UNLINK{"DELETE telegram/link/chat_id"}:::decision
+UNLINK -- "Saved" --> END(["Refresh verified links; future delivery refused"]):::endn
+UNLINK -- "Failure" --> UE(["Do not claim unlinked; read status"]):::danger
+SCREEN -- "Business bot instead" --> BUSINESS(["S58 business setup: flow 22b"]):::endn
+STATUS -- "configured=false" --> UNAVAILABLE(["Explain personal bot not configured<br/>Code API can still issue code; redemption needs bot<br/>No linked or usable claim"]):::danger
+CE -- "Back" --> SCREEN
+FAIL -- "New code" --> CODE

@@ -1,0 +1,19 @@
+%% title: 13. Habits and matching opportunities
+%% sub: Daily/weekly habit tracking with streaks and reminders, plus job, gig, grant and tender watches with match explanations. Mobile screens planned (no UI yet); /v1/habits and /v1/opportunities built.
+flowchart TD
+E1(["S27 Me / S63 Tools"]):::start --> CH{"Habits or Opportunities?"}:::decision
+CH -- "Habits -> GET /v1/habits + /stats" --> HB["S44 Habits: today's list & 7-day dots"]:::screen
+HB -- "Empty" --> HE(["'No habits yet: add one'"]):::endn
+HB -- "Tap '+'<br/>POST /v1/habits" --> HADD{"Valid cadence?"}:::decision
+HADD -- "400 / 422" --> HERR["Field error"]:::danger --> HB
+HADD -- "Saved (200)" --> HB
+HB -- "Tick done<br/>POST /v1/habits/{id}/log" --> HLOG{"200 / 404?"}:::decision
+HLOG -- "OK (200)" --> HDONE(["Streak updated & 7-day calendar filled"]):::endn
+HB -- "Edit / Delete<br/>PATCH | DELETE /v1/habits/{id}" --> HB
+HB -- "Reminder check<br/>POST /v1/habits/checkin" --> NUDGE[/"Sends nudge notifications only (never logs done)"/]:::system
+CH -- "Opportunities -> GET /v1/opportunities?status=" --> OP["S47 Opportunities: New · Saved · Applied"]:::screen
+OP -- "Add/edit watch<br/>POST /v1/opportunities/watches" --> WCHK{"Watch allowed?"}:::decision
+WCHK -- "Scholarship / admission (422)" --> WBLK["Blocked: scholarships & admissions are not supported"]:::danger --> OP
+WCHK -- "Valid (201)" --> RUN["Check now -> POST /v1/opportunities/check<br/>(or runs on schedule)"]:::system --> SCR["Scores matches with reason chips & deadlines"]:::screen
+SCR -- "Tap Save · Applied · Dismiss<br/>POST /v1/opportunities/{id}/status" --> OSTAT(["Moved to Saved / Applied / hidden"]):::endn
+OP -- "Empty" --> OE(["'No matches yet': add a watch or Check now"]):::endn

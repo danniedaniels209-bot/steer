@@ -1,0 +1,17 @@
+%% title: 10. Calendar, leave-now alerts, sync and trips
+%% sub: Managing events and clashes, checking travel time, syncing external calendars, and planning trips with weather-aware packing lists. Mobile screens planned (no UI yet); /v1/calendar and /v1/travel built.
+flowchart TD
+E1(["S27 Me -> Calendar / Travel, or S11 Today event"]):::start --> CH{"Where to start?"}:::decision
+CH -- "Calendar -> GET /v1/calendar/events + /conflicts" --> CAL["S42 Calendar day view"]:::screen
+CAL -- "Tap '+' -> Add or Edit event<br/>POST | PATCH /v1/calendar/events" --> CL{"Clash with another event?"}:::decision
+CL -- "Yes -> /v1/calendar/conflicts" --> CLW["Clash warning shown: move time or keep"]:::danger --> CAL
+CL -- "No clash (201 / 200)" --> SAV(["Event saved"]):::endn
+CAL -- "Tap 'Free time' -> GET /v1/calendar/free" --> FREE["Pick open slot -> prefill New event"]:::screen --> CAL
+CAL -- "Tap event<br/>GET /v1/calendar/events/{id}" --> DET["S15 Event detail"]:::screen
+DET -- "Delete event<br/>DELETE /v1/calendar/events/{id}" --> DEL(["Event removed (404 if gone)"]):::endn
+DET -- "Has place? Tap route / check" --> RTE["GET /v1/travel/route or<br/>POST /v1/travel/leave-now/check"]:::system --> LVE["Shows 'Leave by ...', weather & traffic;<br/>reminder fires before departure"]:::screen
+CAL -- "Connected accounts<br/>/v1/calendar/accounts" --> SYNC["Add/remove account or tap Sync<br/>POST /v1/calendar/accounts/{id}/sync<br/>(push watch registration currently stubbed)"]:::system
+CH -- "Trips<br/>GET /v1/travel/trips" --> TRP["S45 Trip & packing"]:::screen
+TRP -- "Create trip + itinerary<br/>POST /v1/travel/trips + .../itinerary" --> WTH[/"Checks destination weather forecast"/]:::system --> GEN["Tap 'Generate packing list'<br/>POST /v1/travel/trips/{id}/packing/generate"]:::system
+GEN --> PCK["Tick packed items<br/>PATCH /v1/travel/packing/{item_id}"]:::screen --> TDONE(["Trip ready; events visible in S42"]):::endn
+TRP -- "No trips yet" --> TE(["'No trips planned yet'"]):::endn

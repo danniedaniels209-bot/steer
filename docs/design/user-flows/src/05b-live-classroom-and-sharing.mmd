@@ -1,0 +1,18 @@
+%% title: 5b. Classroom sharing and live quizzes
+%% sub: Sharing quizzes, decks or notes via link, 6-character code or offline bundle, hosting a live class quiz, and student joining. Wi-Fi and Bluetooth transport are planned in the native app; server APIs under /v1/shares and /s/{code} are built.
+flowchart TD
+E1(["Teacher: Quiz, Deck or Lesson plan"]):::start --> SH["S39 Share sheet<br/>set access, expiry, mode (live / exam / self-paced)"]:::screen
+SH -- "Tap 'Create share' -> POST /v1/shares" --> CRT{"Choose channel"}:::decision
+CRT -- "Link or QR -> /s/{code} + code K7M4QX" --> LIVE["Teacher hosts live quiz (S37)<br/>or self-paced assignment"]:::screen
+CRT -- "Export offline bundle -> GET /v1/shares/{code}/bundle" --> BND(["Downloadable bundle file;<br/>Wi-Fi & Bluetooth send (planned)" ]):::endn
+LIVE -- "Pause · Next question · Admit<br/>PATCH /v1/shares/{code}" --> STATE["GET /v1/shares/{code}/state<br/>live leaderboard & question stats"]:::screen
+E2(["Student: S38 Join a class (planned)"]):::start --> JN{"How to join?"}:::decision
+JN -- "Import offline bundle -> POST /v1/shares/import" --> ST_Q
+JN -- "Enter 6-char code or tap /s/{code} -> POST /v1/shares/{code}/join" --> JCHK{"Join result"}:::decision
+JN -- "Scan QR or nearby Wi-Fi/BLE (planned)" --> JCHK
+JCHK -- "Missing / expired / closed (400/404)" --> JERR["'Share not found or expired'"]:::danger --> E2
+JCHK -- "Waiting for teacher OK (pending)" --> WAIT["Waiting room: polls GET /v1/shares/{code}/state"]:::screen --> JCHK
+JCHK -- "Admitted (200)" --> ST_Q["Answer questions -> POST /v1/shares/{code}/submit"]:::screen
+ST_Q --> EXM{"Exam mode?"}:::decision
+EXM -- "Yes" --> SEAL(["Answers recorded & sealed until window ends"]):::endn
+EXM -- "No (live / practice)" --> LBD(["Score & rank shown in live state"]):::endn

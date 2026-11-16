@@ -1,0 +1,45 @@
+%% title: 1. Open STEER and sign in
+%% sub: Planned screens; built auth/session/recovery APIs. Onboarding: 01b; reset: 01c; verification: 01d. No mobile UI yet.
+flowchart TD
+A(["Open app / signed-out state"]):::start --> B[/"S1 Launch: restore server and session"/]:::system
+B --> C{"Server configured?"}:::decision
+C -- "No" --> D["S4 Server settings (planned)<br/>Enter Server address"]:::screen
+C -- "Yes" --> G{"Saved session?"}:::decision
+D -- "Tap 'Test connection'" --> E{"Health check"}:::decision
+E -- "Reachable: save address" --> G
+E -- "Invalid URL / offline / server down" --> F["S4: address or connection error; keep input"]:::danger
+F -- "Tap 'Test connection' after correction" --> E
+D -- "Tap back" --> I
+G -- "No" --> I["S2 Sign in (planned)"]:::screen
+G -- "Yes" --> H{"Restore / refresh result"}:::decision
+H -- "Valid; save rotated token pair atomically" --> ACT
+H -- "Invalid session 401/403: clear credentials" --> I
+H -- "Offline / 5xx: retain session" --> LEASE{"Cached activation + offline lease valid?<br/>Clock not rolled back; supported version"}:::decision
+LEASE -- "Yes" --> CACHE(["S62 Offline (planned)<br/>Scoped saved data only; flow 16c"]):::endn
+LEASE -- "No" --> LOCK(["Connect online to activate/check in<br/>No local data or nearby features before activation"]):::danger
+LOCK -- "Retry online" --> ACT
+ACT{"POST devices/register with this install ID<br/>Validate user + install + server lease"}:::decision
+ACT -- "Activated; valid lease and version" --> O
+ACT -- "Network / server unavailable" --> LEASE
+ACT -- "Invalid session / suspended" --> I
+ACT -- "update_required / clock outside lease" --> UPDATE(["Update app or correct clock; check in online<br/>Features remain locked"]):::danger
+I -- "Tap 'Server settings'" --> D
+I -- "Tap 'Create account'" --> J["S3 Create account (planned)<br/>Name, email, password 12+ characters"]:::screen
+I -- "Tap 'Sign in'" --> K{"POST auth/login"}:::decision
+J -- "Tap 'Create account'" --> L{"POST auth/register"}:::decision
+J -- "Tap back / 'Sign in'" --> I
+K -- "200: store both tokens" --> ACT
+L -- "201: store both tokens" --> ACT
+O{"GET onboarding state"}:::decision
+K -- "401 / 422 / 429 / network or 5xx" --> M["S2: credentials / field / wait / connection<br/>error<br/>Keep email; no automatic login retry"]:::danger
+M -- "Tap 'Sign in' after correction" --> K
+L -- "409 / 422 / network or 5xx" --> N["S3: email already used / field / connection<br/>error"]:::danger
+N -- "Tap 'Create account' after correction" --> L
+N -- "Tap 'Sign in'" --> I
+O -- "Incomplete / new" --> Q(["S5 Onboarding welcome (planned): flow 01b"]):::endn
+O -- "Finished" --> T(["S11 Today / S12 first-day empty (planned)"]):::endn
+O -- "401 / offline / 5xx" --> R["S62: invalid session -> S2;<br/>otherwise keep session and retry read"]:::danger
+R -- "Tap 'Retry'" --> O
+I -- "Tap 'Forgot password?'" --> P(["Flow 01c: email request, reset link,<br/>new password, revoke sessions, return S2"]):::endn
+T -- "Me: check or verify email" --> VERIFY(["Flow 01d: status, request email,<br/>verify link; no new login gate"]):::endn
+K -- "403 suspended: clear/block session" --> SUSP(["S2: account suspended; no activation or feature access"]):::danger

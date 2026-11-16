@@ -1,0 +1,17 @@
+%% title: 23b. Share selected items without Internet
+%% sub: S98 planned; durable encrypted transfers and receiver-owned copies built. Documents/files/images, study items, notes, contacts, tasks, lists and business snapshots.
+flowchart TD
+A(["Item Share / S98: choose paired recipient"]):::start --> PICK["S98 Selected items (planned)<br/>Review content, files, recipient and sizes"]:::screen
+PICK -- "Tap Send" --> STAGE[/"Persist manifest and staged files<br/>Sign/encrypt; stable transfer ID"/]:::system
+STAGE --> PATH{"Available paired connection?"}:::decision
+PATH -- "Wi-Fi" --> DATA[/"Chunk files; request missing ranges<br/>Prefer Wi-Fi for large data"/]:::system
+PATH -- "BLE; total files at most 16 KiB" --> DATA
+PATH -- "No link / BLE too small" --> QUEUE(["Saved locally; waiting for peer/Wi-Fi<br/>No completion or delivery claim"]):::endn
+DATA -- "Interrupted / process restart" --> RESUME(["Keep staged data and missing indexes<br/>Resume in foreground when connected"]):::endn
+DATA -- "Received" --> VERIFY{"Full-file SHA256 and manifest valid?"}:::decision
+VERIFY -- "No / quota / removed by receiver" --> ERROR(["Incomplete/refused; show actual reason<br/>Do not open a partial file as complete"]):::danger
+VERIFY -- "Yes" --> COPY["Receiver-owned local copy (planned library)<br/>Open without server; source stays unchanged"]:::screen
+COPY -- "Internet returns; choose Sync" --> SYNC{"share/import + chunks + finish<br/>Same transfer ID; current authorization"}:::decision
+SYNC -- "Imported / already imported" --> DONE(["Typed safe copies or inert snapshots<br/>No imported payments, outreach or stock actions"]):::endn
+SYNC -- "Unavailable / refused / capacity" --> KEEP(["Keep usable local copy; show unsynced state"]):::danger
+COPY -- "Remove local copy" --> REMOVE(["Delete staged files; keep removal tombstone<br/>Server copy is separate"]):::endn

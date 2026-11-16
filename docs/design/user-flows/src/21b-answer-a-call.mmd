@@ -1,0 +1,18 @@
+%% title: 21b. Accept or decline an incoming call
+%% sub: S52 planned. Foreground WS or authenticated nearby invite; no APNs/FCM background incoming-call delivery.
+flowchart TD
+A(["Foreground incoming event"]):::start --> IN["S52 Incoming call (planned)<br/>Caller, video/audio, Internet or Nearby Wi-Fi"]:::screen
+IN -- "Tap Decline" --> DECLINE{"Connection mode?"}:::decision
+DECLINE -- "Internet" --> ND{"POST call/decline"}:::decision
+ND -- "Saved" --> DONE(["Close incoming screen; refresh history<br/>Other group members may still answer"]):::endn
+ND -- "404 / 409 / 429 / network" --> DE(["Read call state; no false decline success"]):::danger
+DECLINE -- "Nearby" --> LD(["Send local hangup; close local call<br/>No microphone capture"]):::endn
+IN -- "Tap Accept" --> ACCEPT{"Connection mode?"}:::decision
+ACCEPT -- "Internet" --> NA{"POST call/accept before deadline"}:::decision
+NA -- "Accepted" --> CONNECT(["Flow 21c: Internet signaling<br/>Native Internet media hookup still deferred"]):::endn
+NA -- "404 / 409 expired / 429 / network" --> AE(["Close incoming screen; refresh state<br/>Never capture on a failed acceptance"]):::danger
+ACCEPT -- "Nearby Wi-Fi" --> PERM{"Explicit accept requests mic/camera<br/>Native development build required"}:::decision
+PERM -- "Allowed" --> LOCAL(["Local accept + offer/answer<br/>Flow 21c: host-only local media"]):::endn
+PERM -- "Denied / unavailable / link lost" --> PE(["No media; close tracks and call<br/>Keep a way back to S51"]):::danger
+IN -- "45 seconds / caller ends" --> MISSED(["Stop ringing; show missed/ended state<br/>Internet history refresh if reachable"]):::endn
+IN -- "Message / Remind me" --> FUTURE(["Controls planned; no call-reminder API"]):::endn

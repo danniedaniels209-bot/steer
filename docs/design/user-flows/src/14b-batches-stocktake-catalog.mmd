@@ -1,0 +1,25 @@
+%% title: 14b. Batches, stocktake, online catalogue and reports
+%% sub: FIFO/FEFO batch expiry tracking, physical shelf counts, promotions, online catalogue orders, and day/week/month/year profit reports. Mobile screens planned (no UI yet); /v1/shop routes built.
+flowchart TD
+E1(["S84 More shop tools (planned)"]):::start --> CH{"Choose tool"}:::decision
+E2(["S23 Shop -> Needs attention"]):::start --> CH
+CH -- "Batches & expiry -> GET /v1/shop/batches" --> BAT["S85 Batches & expiry<br/>All · Expiring soon · Expired"]:::screen
+BAT -- "Empty" --> BE(["'No batches tracked yet'"]):::endn
+BAT -- "Tap 'Add a batch' -> POST /v1/shop/batches" --> BCHK{"Valid product & expiry?"}:::decision
+BCHK -- "400 / 404" --> BERR["Field error"]:::danger --> BAT
+BCHK -- "OK (200)" --> BOK(["Batch saved; sales deduct oldest batch first"]):::endn
+CH -- "Stocktake -> GET /v1/shop/stocktakes" --> STK["S86 Stocktake: scan or enter counted qty<br/>live variance vs system stock"]:::screen
+STK -- "Save & continue later" --> STK_D(["Draft kept on device (offline count planned)"]):::endn
+STK -- "Tap 'Finish stocktake'" --> SC["S72 Confirm sheet: apply stock adjustments?"]:::approval
+SC -- "Cancel" --> STK
+SC -- "Confirm -> POST /v1/shop/stocktakes" --> SOK(["Stock adjusted + stocktake variance recorded"]):::endn
+CH -- "Promotions & coupons -> /v1/shop/promotions" --> PRM["Create / toggle promotion or coupon"]:::screen --> CH
+CH -- "Online catalogue & orders" --> CAT["S89 Online catalogue<br/>Listings · Orders"]:::screen
+CAT -- "Publish listing -> S72 Confirm (or S19)<br/>POST /v1/shop/listings/publish" --> PUB(["Shareable listing / card generated"]):::endn
+CAT -- "Orders tab -> GET /v1/shop/catalog-orders" --> ORD{"Accept or Decline?"}:::decision
+ORD -- "Accept -> POST .../fulfill" --> FCHK{"Enough stock?"}:::decision
+FCHK -- "Insufficient stock (400)" --> FERR["'Only N left'"]:::danger --> CAT
+FCHK -- "OK (200)" --> FOK(["Converted to sale; stock deducted"]):::endn
+ORD -- "Decline -> POST .../cancel" --> COK(["Order cancelled"]):::endn
+CH -- "Reports -> S90 Reports" --> RPT["S90 Reports: Day · Week · Month · Year<br/>GET /v1/shop/reports + /reports/products"]:::screen
+RPT -- "Tap 'Export to Excel' -> /products/export-csv<br/>or /sales/export-csv (Excel export planned)" --> REX(["Report exported"]):::endn

@@ -1,0 +1,28 @@
+%% title: 11. Read email and prepare a reply
+%% sub: Planned screens. Built IMAP/sync/summary/drafts. Confirmed sends use the encrypted SMTP queue; provider acceptance does not prove delivery. Configure outbound SMTP separately.
+flowchart TD
+A(["S27 Me / S63 All tools: tap 'Email'"]):::start --> LOAD{"GET email/accounts + messages"}:::decision
+LOAD -- "No account / manage accounts" --> SET(["11e: add or disconnect IMAP account"]):::endn
+LOAD -- "Messages / empty inbox" --> B["S43 Email inbox summary (planned)<br/>Empty: no synced email"]:::screen
+LOAD -- "401 / offline / 5xx" --> ERR
+END(["S27 Me (planned)"]):::endn
+B -- "Pull to refresh / tap 'Sync inbox'<br/>(planned)" --> SYNC{"POST email/sync"}:::decision
+SYNC -- "Fetched; optional summaries" --> B
+SYNC -- "400 account/provider / auth / network / AI<br/>failure" --> ERR
+B -- "Tap thread row" --> THREAD["S43 Thread detail (planned extension)<br/>Only stored content; full bodies may be<br/>absent"]:::screen
+THREAD -- "Tap 'Summarise' (planned)" --> SUMMARY{"POST threads/id/summarize"}:::decision
+SUMMARY -- "Summary saved" --> THREAD
+SUMMARY -- "404 / AI unavailable or key/usage/rate /<br/>offline / 5xx" --> ERR
+THREAD -- "Tap 'Draft reply' (planned)" --> DRAFT{"POST email/draft-reply"}:::decision
+B -- "Tap 'Follow up'" --> DRAFT
+DRAFT -- "Draft saved" --> EDIT["S71 Message a contact (planned)<br/>Email draft; review recipient, subject and<br/>body"]:::screen
+DRAFT -- "404 / 422 / AI/key/usage/rate / offline /<br/>5xx" --> ERR
+THREAD -- "Tap 'Find tasks and reminders' (planned)" --> EXTRACT{"POST email/extract<br/>Choose create_tasks / create_watchers"}:::decision
+EXTRACT -- "Returned commitments / created tasks if<br/>selected" --> TASK(["S11 Today (planned); inspect saved tasks"]):::endn
+EXTRACT -- "400 / 422 / AI / offline / 5xx" --> ERR
+EDIT -- "Review / send" --> COMPOSE(["11f: save draft, confirm, inspect delivery<br/>Back returns thread or inbox"]):::endn
+THREAD -- "Back" --> B
+B -- "Tap back" --> END
+B -- "Email sending setup / private forwarding" --> SETUPS(["SMTP: flow 11c; forward-to-agent: 11d<br/>Inbox credentials alone do not enable sending"]):::endn
+ERR["S62 Error (planned)<br/>401 -> S2; field errors stay on form;<br/>read saved state before retrying a send or<br/>task extraction"]:::danger
+ERR -- "Tap 'Refresh' / 'Back'" --> B

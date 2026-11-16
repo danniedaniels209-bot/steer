@@ -1,0 +1,21 @@
+%% title: 11c. Configure email sending and inspect delivery
+%% sub: Planned Me/account forms over built SMTP APIs. Read inbox, send mail and forward-to-agent are separate integrations.
+flowchart TD
+A(["S27 Email accounts / S71 missing sender"]):::start --> GET{"GET outbound/smtp"}:::decision
+GET -- "Status + allowed hosts" --> FORM["Email sending setup (planned)<br/>SMTP host, TLS, username, from, password"]:::screen
+GET -- "Unavailable" --> ERR(["Keep original draft; retry read"]):::danger
+FORM -- "Save" --> SAVE{"PUT outbound/smtp"}:::decision
+SAVE -- "Saved encrypted" --> TEST{"Tap Test: POST outbound/smtp/test"}:::decision
+SAVE -- "422 / storage unavailable / network" --> FAIL(["Keep safe fields; show configuration error"]):::danger
+TEST -- "ok=true" --> READY(["Authenticated connection only; no test mail sent<br/>Return to preserved S71 draft"]):::endn
+TEST -- "ok=false / 422 / 429 / network" --> TFAIL(["Sender not proven ready; inspect actual result"]):::danger
+FORM -- "Disconnect; confirm" --> DELETE{"DELETE outbound/smtp"}:::decision
+DELETE -- "204" --> DISCONNECTED(["Pending sends cancelled; started sends uncertain<br/>No recall of provider-accepted mail"]):::endn
+DELETE -- "Failure" --> DFAIL(["Refresh sender and existing deliveries"]):::danger
+A -- "Already queued message" --> DELIVERY{"GET outbound/deliveries/id"}:::decision
+DELIVERY -- "pending / sending / accepted / failed / unknown" --> STATE["S71 Delivery state (planned)<br/>Accepted is not recipient delivery"]:::screen
+STATE -- "Cancel while pending" --> CANCEL{"POST outbound/deliveries/id/cancel"}:::decision
+CANCEL -- "Cancelled / 409 already started" --> END(["Show actual state; no automatic repeat send"]):::endn
+DELIVERY -- "404 / unavailable / network" --> MISSING(["Delivery unavailable; keep draft and ID<br/>No invented status; retry read"]):::danger
+CANCEL -- "404 / network" --> MISSING
+STATE -- "Refresh" --> DELIVERY

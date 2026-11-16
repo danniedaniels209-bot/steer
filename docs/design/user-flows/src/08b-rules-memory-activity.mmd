@@ -1,0 +1,24 @@
+%% title: 8b. Stay in control: rules, memory, activity and quiet hours
+%% sub: Every button on S22, S29, S30 and S31. Screen numbers match the screens brief.
+flowchart LR
+S(["Tab bar: tap 'Me'"]):::start --> M["S27 Me"]:::screen
+M -- "Tap 'Autonomy rules'" --> AR["S22 Autonomy rules"]:::screen
+M -- "Tap 'What STEER knows'" --> MEM["S29 What STEER knows"]:::screen
+M -- "Tap 'While you slept'" --> ACT["S30 While you slept"]:::screen
+M -- "Tap 'Quiet hours and notifications'" --> QH["S31 Quiet hours and notifications"]:::screen
+M -- "Tap a tool in the grid" --> TL(["Tools (flow 17)"]):::endn
+AR -- "Tap Off · Suggest · Draft · Approve · Act on an area" --> AR1[/"Saved; applies to STEER's own work.<br/>Its sends, payments, publishing, deleting always ask"/]:::system --> AR
+AR -- "Tap 'Reset to recommended'" --> AR2["Confirm sheet"]:::approval -- "Tap 'Reset'" --> AR
+MEM -- "Search" --> MEM
+MEM -- "Tap '+ Add'" --> MA["Add memory sheet"]:::screen -- "Tap 'Save'" --> MEM
+MEM -- "Tap a memory" --> ME["Memory detail"]:::screen
+ME -- "Edit, tap 'Save'" --> MEM
+ME -- "Tap 'Delete'" --> MEM
+MEM -- "Tap 'Forget everything'" --> MF["Confirm sheet"]:::danger -- "Tap 'Forget'" --> MF1(["Memories cleared; documents, profile,<br/>keys and history kept"]):::endn
+MEM -- "Empty" --> ME0(["'STEER hasn't learned anything yet'"]):::endn
+ACT -- "Scroll to the end" --> ACT1[/"Loads the next page"/]:::system --> ACT
+ACT -- "Tap an entry" --> ACT2(["Opens the item it acted on"]):::endn
+QH -- "Change quiet hours, digest, which alerts" --> QH1[/"Saved; night shift uses the new hours"/]:::system --> QH
+QH -- "Tap 'Telegram: Link'" --> TG["Instructions: message the STEER bot; it replies with your chat ID"]:::screen -- "Paste the ID, tap 'Link'" --> TG1{"Linked?"}:::decision
+TG1 -- "Yes" --> QH
+TG1 -- "No" --> TG2["'That chat ID didn't work'"]:::danger --> TG

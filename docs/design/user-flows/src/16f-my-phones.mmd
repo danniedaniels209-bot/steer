@@ -1,0 +1,17 @@
+%% title: 16f. Inspect and sign out a phone
+%% sub: S77 planned; installation registry and session revocation built. A phone record is not a push token or an API key.
+flowchart TD
+A(["S27: tap My phones"]):::start --> GET{"GET devices"}:::decision
+GET -- "Rows / empty" --> LIST["S77 My phones (planned)<br/>Platform, app version, last seen, this phone"]:::screen
+GET -- "Auth / network / server failure" --> ERR(["Retain session on outage; retry read"]):::danger
+LIST -- "Tap Sign out on phone" --> CONF["S72 Confirm (planned)<br/>Identify phone and account"]:::approval
+CONF -- "Cancel" --> BACK(["S77 unchanged"]):::endn
+CONF -- "Confirm" --> DELETE{"DELETE devices/id"}:::decision
+DELETE -- "Saved" --> DONE(["Installation sessions + mapped nearby keys revoked<br/>Legacy unbound keys also revoked; other mapped phones kept<br/>If this phone, return S2 on invalid session"]):::endn
+DELETE -- "404 / invalid session / network" --> FAIL(["Refresh list; revocation unconfirmed<br/>Do not claim immediate offline-device control"]):::danger
+ME -- "Admin only: S92-S94 via S27 Admin" --> ADMIN[/"Role-gated admin action<br/>S92-S94 role-gated controls<br/>Sign out all / suspend account"/]:::system
+ADMIN --> NOTE(["Offline peers learn nearby revocation on reconnect<br/>Server rejects reconciliation from revoked keys<br/>Cannot remotely erase an offline phone"]):::danger
+LIST -- "Back" --> ME(["S27 Me; API keys use flow 16d"]):::endn
+REGISTER(["Initial activation / foreground check-in"]):::start --> LEASE{"POST devices/register<br/>This install ID; app version; lease heartbeat"}:::decision
+LEASE -- "Activated + supported" --> GET
+LEASE -- "Expired / update / invalid / offline without valid lease" --> LOCK(["Feature access locked; flow 01 / 16c"]):::danger

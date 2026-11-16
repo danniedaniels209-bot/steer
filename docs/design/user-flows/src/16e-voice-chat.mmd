@@ -1,0 +1,22 @@
+%% title: 16e. Talk to STEER and hear its reply
+%% sub: S99 planned; nonvisual voice controller and agent/voice API built. Natural speech end submits; S17 editable preview is a separate future interaction.
+flowchart TD
+A(["S16 / Ask bar: open S99 voice chat"]):::start --> START{"Start a voice turn<br/>Current signed-in account?"}:::decision
+START -- "No" --> AUTH(["Sign in; keep text draft"]):::danger
+START -- "Yes" --> STT{"On-device recognition available?"}:::decision
+STT -- "Yes; permissions allowed" --> LISTEN["S99 Listening (planned)<br/>Natural end or Stop submits this turn"]:::screen
+STT -- "Unavailable" --> RECORD["Record audio; stop to submit<br/>60 seconds / 25 MiB cap"]:::screen
+STT -- "Permission denied" --> DENIED(["Show permission help or Keyboard<br/>No agent request sent"]):::danger
+LISTEN --> SEND
+RECORD --> SEND{"POST agent/voice multipart<br/>text OR file + scoped history<br/>speak=false; phone TTS used"}:::decision
+SEND -- "Reply" --> SPEAK["S99 Speaking (planned)<br/>Heard text + full reply retained"]:::screen
+SEND -- "503 voice_unavailable for audio" --> FALLBACK(["Use fresh on-device speech typing if available<br/>Otherwise enter text; no blind audio retry<br/>Non-owner: S28 own Groq key for audio"]):::danger
+SEND -- "Timeout / 5xx / uncertain transport" --> ERROR(["Preserve intent; check activity before retry<br/>Accepted server work may still finish"]):::danger
+SPEAK -- "Pending approvals" --> APPROVE(["Say approval is needed; Review opens S19<br/>No automatic voice approval"]):::endn
+SPEAK -- "Reply finished" --> IDLE(["Ready for the next explicit turn"]):::endn
+LISTEN -- "Cancel / close / account changes" --> CANCEL
+RECORD -- "Cancel / close / account changes" --> CANCEL["Stop local recognition/recording/TTS<br/>Discard temporary recording"]:::system
+SPEAK -- "Cancel / close" --> CANCEL
+CANCEL --> CEND(["Local turn stopped<br/>Server cancellation needs a known run ID"]):::endn
+SEND -- "413 too large / 422 voice_unclear" --> INPUT(["No agent run started<br/>Shorten or re-record; preserve text intent"]):::danger
+SEND -- "401 invalid session" --> AUTH

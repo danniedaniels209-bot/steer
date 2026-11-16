@@ -1,0 +1,16 @@
+%% title: 16g. Configure a personal web-search key
+%% sub: S76 planned; safe metadata, guide, save/test/toggle/delete APIs built. Reading the guide is not an account purchase or a test search.
+flowchart TD
+A(["S27: tap Web search key"]):::start --> GET{"GET search/keys + keys/guide<br/>GET ai/key-guides: uses_owner_keys"}:::decision
+GET -- "Loaded" --> FORM["S76 Web search (planned)<br/>Current mode; guide; masked key status<br/>Server Tavily keys: owner only<br/>Others: own key or SearXNG / DuckDuckGo"]:::screen
+GET -- "Invalid session / unavailable" --> ERROR(["Keep entry; retry read or sign in if invalid"]):::danger
+FORM -- "Open guide provider link" --> EXTERNAL(["External provider account page<br/>Return and paste key; never embed account credentials"]):::endn
+FORM -- "Paste key; Save and test" --> SAVE{"PUT search/keys/tavily<br/>test=true uses one test search"}:::decision
+SAVE -- "Saved; test ok" --> DONE(["Show actual masked status and test result"]):::endn
+SAVE -- "Saved; test fails / 422 / 503 / network" --> FAIL(["Show saved/test state separately<br/>Correct key or use available fallback"]):::danger
+FORM -- "Toggle Use my key" --> TOGGLE{"PATCH search/keys/tavily"}:::decision
+TOGGLE -- "Saved" --> MODE(["Refresh actual search mode"]):::endn
+TOGGLE -- "404 / network / failed" --> TE(["Keep prior known state; refresh"]):::danger
+FORM -- "Remove; confirm" --> DELETE{"DELETE search/keys/tavily"}:::decision
+DELETE -- "204" --> REMOVED(["Key removed; refresh fallback mode"]):::endn
+DELETE -- "Failed" --> DE(["Removal unconfirmed; no secret in errors"]):::danger

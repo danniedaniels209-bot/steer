@@ -1,0 +1,16 @@
+%% title: 19. Tools hub, calculators, look-ups and time tools
+%% sub: Browsing all tools without AI: calculators, money decisions, free public look-ups and time math via /v1/tools, /v1/money, /v1/calc, /v1/decide, /v1/lookup and /v1/time. Mobile screens planned (no UI yet); server endpoints built.
+flowchart TD
+E1(["S27 Me -> 'See all tools'"]):::start --> HUB["S63 All tools hub<br/>GET /v1/tools?engine=&q="]:::screen
+HUB -- "Tap search or browse category" --> PICK{"Pick tool screen"}:::decision
+HUB -- "Tap 'Prefer to ask?'" --> ASK(["S16 Chat with STEER (flow 3)"]):::endn
+PICK -- "Look up -> S64 Look-ups" --> LKP["Weather · Currency · Holidays · Country<br/>Wikipedia · Books · Papers · DOI<br/>POST /v1/lookup/*"]:::screen --> V{"Inputs valid?"}:::decision
+PICK -- "Calculators -> S65 / S66 Loan" --> CLC["Loan · Savings goal · Rent vs buy · Break-even<br/>Quotation · Shift pay · Split bill · Compare · Pros/cons<br/>POST /v1/money/* · /v1/calc/* · /v1/decide/*"]:::screen --> V
+PICK -- "Time -> S67 Time tools" --> TME["Now · Convert · Add · Difference · Weekday<br/>Countdown · Working days · Plan backwards<br/>POST /v1/time/*"]:::screen --> V
+V -- "Back" --> HUB
+V -- "Missing / invalid input (422)" --> VER["Message under field; nothing calculated"]:::danger --> PICK
+V -- "OK" --> COMP[/"Server runs tool (No AI used)"/]:::system --> OUT{"Result ok?"}:::decision
+OUT -- "ok == false<br/>(public lookup offline / rate limit / timeout)" --> LERR["Show public-source error + Try again"]:::danger --> PICK
+OUT -- "ok == true (200)" --> RES["Result & breakdown on same screen<br/>'A calculation, not financial advice'"]:::screen
+RES -- "Edit numbers" --> PICK
+RES -- "Save to notes -> POST /v1/documents<br/>or Export -> /v1/files/spreadsheet (planned button)" --> SAV(["Saved & logged to Activity"]):::endn

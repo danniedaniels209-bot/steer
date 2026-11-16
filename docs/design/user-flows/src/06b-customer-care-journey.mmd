@@ -1,0 +1,38 @@
+%% title: 6b. Customer asks a business for help
+%% sub: Planned S60 widget; nonvisual HTTP/socket SDK exists. Restricted business support only. Owner replies: flow 06c.
+flowchart TD
+A(["Customer website: tap 'Chat' (planned)"]):::start --> INFO{"GET public business info"}:::decision
+INFO -- "Found" --> B["S60 Customer web chat (planned)<br/>Greeting; no messages yet"]:::screen
+INFO -- "404 / origin denied / offline / 5xx" --> E["S60: unavailable / connection error"]:::danger
+E -- "Tap 'Retry' (planned)" --> INFO
+B -- "Tap 'Start chat' (planned)" --> START{"POST start<br/>Optional name/email; token held in memory"}:::decision
+START -- "201" --> C["S60 Chat composer (planned)"]:::screen
+START -- "422 / 429 / 403 / 404 / network or 5xx" --> ERR
+C -- "Tap send / 'Talk to a person'" --> SEND{"POST messages with visitor token"}:::decision
+C -- "Tap close" --> CLOSE(["Close socket; clear local session if<br/>requested<br/>Business records remain on server"]):::endn
+SEND -- "Accepted" --> PIPE{"Restricted support result"}:::decision
+SEND -- "422 empty / too long" --> FIELD["S60: keep draft; validation hint"]:::danger
+SEND -- "401 invalid token" --> RESET["S60: expired visitor session<br/>Old token cannot be retrieved"]:::danger
+SEND -- "403 / 404 / 429 / offline / 5xx" --> ERR["S60: access / rate / connection error<br/>No automatic POST retry; refresh history<br/>first"]:::danger
+FIELD -- "Tap send after correction" --> SEND
+RESET -- "Tap 'Start chat' (planned)" --> START
+ERR -- "Tap 'Refresh' (planned)" --> HIST{"WS /pub/support/public_key/ws<br/>Live messages; HTTP GET fallback<br/>Visitor-token authentication"}:::decision
+PIPE -- "Human request / sensitive / AI disabled or<br/>failed / uncertainty limit" --> HAND["S60: handover / closed-hours reply<br/>Waiting for staff; AI paused"]:::screen
+PIPE -- "Grounded confident answer" --> ANSWER["S60: business assistant answer<br/>Knowledge only; no personal agent tools"]:::screen
+PIPE -- "First uncertainty" --> CLAR["S60: clarification / unsure answer<br/>Second uncertainty can hand over"]:::screen
+HAND -- "Keep open / tap 'Refresh'" --> HIST
+HIST -- "New public messages" --> MSG["S60: customer, staff and assistant messages<br/>No internal notes or staff IDs"]:::screen
+HIST -- "Empty / no change" --> WAIT["S60: keep waiting state"]:::screen
+HIST -- "401 / 403 / 404 / 429 / network or 5xx" --> ERR
+ANSWER -- "Tap send with next question" --> SEND
+CLAR -- "Tap send with clarification" --> SEND
+MSG -- "Tap send" --> SEND
+WAIT -- "Tap send" --> SEND
+ANSWER -- "Tap a star 1-5 (planned)" --> RATE{"POST rating on latest ticket"}:::decision
+MSG -- "Tap a star 1-5 (planned)" --> RATE
+RATE -- "Saved" --> THANKS["S60: thanks; rating does not resolve ticket"]:::screen
+RATE -- "422 / no ticket 404 / token 401 / rate /<br/>offline" --> ERR
+THANKS -- "Tap close" --> CLOSE
+HAND -. "Server creates escalation" .-> OWNER(["Owner/staff journey: flows 06c and 15"]):::endn
+HIST -- "WS 4400 / 4401 invalid session" --> RESET
+HIST -- "WS 1009 size / 429 rate" --> ERR

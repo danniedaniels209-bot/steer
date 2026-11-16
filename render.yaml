@@ -1,0 +1,60 @@
+# Configuration only. Creating a Blueprint would deploy it; no deployment is performed here.
+services:
+  - type: web
+    name: steer-engine
+    runtime: python
+    plan: free
+    rootDir: engine
+    buildCommand: uv sync --locked --no-dev --no-editable --python 3.11
+    startCommand: uv run --locked --no-dev --no-editable --python 3.11 python scripts/start_server.py
+    autoDeployTrigger: "off"
+    healthCheckPath: /v1/health
+    envVars:
+      - key: UV_VERSION
+        value: "0.12.2"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: STEER_AUTH_MODE
+        value: prod
+      - key: STEER_CODERUN_MODE
+        value: "off"
+      - key: STEER_JWT_SECRET
+        generateValue: true
+      - key: STEER_SECRET_KEY
+        sync: false
+      # External durable Postgres (e.g. Supabase). Never use SQLite on this free instance.
+      - key: STEER_DATABASE_URL
+        sync: false
+      - key: STEER_PUBLIC_BASE_URL
+        sync: false
+      # .env / Render keys below are the OWNER's only; every other user brings their own (STEER_SHARED_KEYS=owner)
+      - key: STEER_SHARED_KEYS
+        value: owner
+      - key: TAVILY_API_KEYS
+        sync: false
+      - key: GROQ_API_KEYS
+        sync: false
+      - key: NIM_API_KEYS
+        sync: false
+      - key: OPENROUTER_API_KEYS
+        sync: false
+      # Platform admin: your ACCOUNT ID (sign up, then: uv run python scripts/find_user_id.py --email you@example.com)
+      - key: STEER_ADMIN_USER_IDS
+        sync: false
+      # App updates: the public certificate/key that verifies releases you sign on your own computer
+      - key: STEER_UPDATES_PUBLIC_KEY
+        sync: false
+      # File storage (Cloudflare R2): uploads, generated files, images, app update files. See docs/FILE-STORAGE.md
+      - key: STEER_STORAGE_BACKEND
+        value: r2
+      - key: STEER_R2_ACCOUNT_ID
+        sync: false
+      - key: STEER_R2_ACCESS_KEY_ID
+        sync: false
+      - key: STEER_R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: STEER_R2_BUCKET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      # Inbound email relay and outbound SMTP operator settings: see docs/INBOUND-EMAIL.md, docs/OUTBOUND-MESSAGES.md, docs/ACCOUNT-RECOVERY.md

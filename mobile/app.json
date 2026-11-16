@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "STEER",
+    "slug": "steer-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Allow STEER to connect to paired nearby phones without internet.",
+        "NSBonjourServices": ["_steer-nearby._tcp"]
+      }
+    },
+    "android": {
+      "permissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.ACCESS_WIFI_STATE", "android.permission.CHANGE_WIFI_MULTICAST_STATE", "android.permission.ACCESS_LOCAL_NETWORK"],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow STEER to hear a voice message you start.",
+          "speechRecognitionPermission": "Allow STEER to turn your speech into text."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow STEER to record a voice message you start.",
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      ["munim-bluetooth", {
+        "bluetoothBackground": false,
+        "androidBluetoothPermissions": ["scan", "connect", "advertise"],
+        "bluetoothAlwaysUsageDescription": "Allow STEER to discover and message paired nearby phones.",
+        "bluetoothPeripheralUsageDescription": "Allow paired nearby phones to find STEER.",
+        "multipeerServiceTypes": []
+      }],
+      ["@config-plugins/react-native-webrtc", {
+        "cameraPermission": "Allow STEER to use the camera during a video call you accept.",
+        "microphonePermission": "Allow STEER to use the microphone during a call you accept."
+      }]
+    ]
+  }
+}

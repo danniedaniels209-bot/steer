@@ -1,0 +1,29 @@
+%% title: 6c. Owner answers an escalated customer
+%% sub: S61 is an external messenger illustration. Scoped WhatsApp and linked Telegram owner relay exist. Provider acceptance is not delivery.
+flowchart TD
+A(["Business handover creates escalation"]):::start --> ROUTE{"Owner channel available?"}:::decision
+ROUTE -- "WhatsApp window or approved template /<br/>linked Telegram" --> SEND[/"Queue owner summary + #CODE"/]:::system
+ROUTE -- "App only / missing adapter / failure" --> APP["S14 Notifications inbox (planned)"]:::screen
+SEND --> DEL{"Owner notification result"}:::decision
+DEL -- "Provider accepted / later delivered" --> B["S61 Owner messaging app<br/>Reply to message or use #CODE"]:::screen
+DEL -- "Unknown / failed / template required /<br/>opted out" --> APP
+B -- "Tap Reply, type answer, tap send" --> CHECK{"Known owner + workspace + unique<br/>escalation?"}:::decision
+CHECK -- "No / ambiguous code" --> REJECT["No customer relay<br/>Use unique code or STEER inbox"]:::danger
+CHECK -- "Yes" --> MODE{"Reply command / relay mode"}:::decision
+MODE -- "done" --> DONE[/"Resolve ticket; close escalation"/]:::system
+MODE -- "ai" --> AI[/"Return ticket to business AI"/]:::system
+MODE -- "Answer, exact" --> QUEUE
+MODE -- "Answer, rephrase" --> REPHRASE[/"Conservative rephrase; retain facts<br/>Exact text if unsafe or AI fails"/]:::system
+REPHRASE --> QUEUE[/"Save staff answer; queue customer reply<br/>Optional FAQ suggestion stays disabled"/]:::system
+QUEUE --> RESULT{"Delivery state"}:::decision
+RESULT -- "Web saved / provider accepted" --> ACCEPT["S61 acknowledgement: answer recorded<br/>Acceptance alone is not delivery proof"]:::screen
+RESULT -- "Failed / unknown / WhatsApp window closed" --> FAIL["S14 / S56 delivery error (planned)<br/>No auto-retry after uncertain send"]:::danger
+ACCEPT -- "Send another answer with #CODE" --> CHECK
+ACCEPT -- "Reply 'done'" --> DONE
+ACCEPT -- "Reply 'ai'" --> AI
+REJECT -- "Open STEER; tap ticket notification" --> DETAIL
+APP -- "Tap ticket notification" --> DETAIL["S56 Support conversation (planned)"]:::screen
+FAIL -- "Tap 'Open conversation' (planned)" --> DETAIL
+DETAIL -- "Tap back / reply controls" --> INBOX(["Flow 15: staff reply outcomes<br/>S55 Customer care inbox (planned)"]):::endn
+DONE --> END(["Resolved; later customer message may create<br/>new ticket"]):::endn
+AI --> END2(["Next customer message enters restricted<br/>business AI"]):::endn

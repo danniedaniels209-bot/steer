@@ -1,0 +1,26 @@
+%% title: 4b. Held carts, refunds, voids and shift close
+%% sub: Resuming paused sales, partial or full refunds, exchanges, voids, and daily cash reconciliation. Mobile screens are planned (no UI yet); server routes under /v1/shop are built.
+flowchart TD
+E1(["S84 More shop tools (planned)" ]):::start --> M{"Choose action"}:::decision
+E2(["S23 Shop dashboard"]):::start --> M
+M -- "Held carts -> GET /v1/shop/carts" --> HC["S88 Held carts"]:::screen
+HC -- "Empty" --> HCE(["'No paused sales'"]):::endn
+HC -- "Tap 'Discard' -> POST /v1/shop/carts/{id}/cancel" --> HCR(["Cart cancelled; stock untouched"]):::endn
+HC -- "Tap 'Resume' -> POST /v1/shop/carts/{id}/resume" --> RCHK{"Stock available?"}:::decision
+RCHK -- "Not enough stock / already closed (400)" --> RERR["Show reason; keep cart or adjust items"]:::danger --> HC
+RCHK -- "OK (200)" --> ROK(["Sale completed; moves to receipt"]):::endn
+M -- "Returns & refunds -> GET /v1/shop/sales/{id}" --> RET["S87 Returns & refunds<br/>pick items/qty, reason, restock toggle, method"]:::screen
+RET -- "Back" --> E1
+RET -- "Tap 'Refund' or 'Exchange instead'" --> MODE{"Who triggered it?"}:::decision
+MODE -- "You tapped it" --> CF["S72 Confirm sheet: 'Refund / exchange sale?'<br/>(no approval queue needed)"]:::approval
+CF -- "Cancel" --> RET
+CF -- "Confirm -> POST /v1/shop/sales/{id}/refund" --> RFCHK{"Valid refund?"}:::decision
+MODE -- "You or STEER in chat (shop_sale_refund)" --> AP1["S19 Approval card (or direct if shop rule=Act)"]:::approval
+AP1 -- "Approve" --> RFCHK
+RFCHK -- "Already refunded, voided, or qty exceeded (400/404)" --> RFERR["Show exact error; no stock/cash changed"]:::danger --> RET
+RFCHK -- "OK (200)" --> RFOK[/"Sets sale status refunded/partial_refund,<br/>recalculates or restores stock, updates credit and shift"/]:::system --> RFLOG(["Saved in GET /v1/shop/returns"]):::endn
+RET -- "Tap 'Void sale' -> S72 Confirm -> POST /v1/shop/sales/{id}/void" --> VCHK{"Any prior refund?"}:::decision
+VCHK -- "Yes (400)" --> RFERR
+VCHK -- "No (200)" --> VOK(["Sale voided; stock, batches, credit & shift reversed"]):::endn
+M -- "Shifts -> POST /v1/shop/shifts/open" --> SOP["Shift open: opening cash float"]:::screen
+SOP -- "End of day: count cash -> POST /v1/shop/shifts/close" --> SCL[/"Calculates expected cash vs counted<br/>and variance -> morning briefing"/]:::system --> SDONE(["Shift closed"]):::endn
