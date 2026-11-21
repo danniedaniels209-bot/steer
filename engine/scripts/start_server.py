@@ -6,8 +6,11 @@ import os
 from sqlalchemy.engine import make_url
 
 
-def database_url(value: str) -> str:
+def database_url(value: str, password: str | None = None) -> str:
     url = make_url(value)
+    if password:
+        # STEER_DATABASE_PASSWORD is pasted as-is; symbols such as $ + @ & are encoded here, not by hand.
+        url = url.set(password=password)
     if url.drivername in {"postgres", "postgresql", "postgresql+asyncpg"}:
         query = dict(url.query)
         # asyncpg accepts ssl=, whereas hosting dashboards commonly supply sslmode=.
@@ -18,9 +21,10 @@ def database_url(value: str) -> str:
 
 
 def main() -> None:
-    raw_url = os.environ.get("STEER_DATABASE_URL")
+    # Dashboards often keep a stray space or line break from copy-paste; it would become part of the database name.
+    raw_url = (os.environ.get("STEER_DATABASE_URL") or "").strip()
     if raw_url:
-        os.environ["STEER_DATABASE_URL"] = database_url(raw_url)
+        os.environ["STEER_DATABASE_URL"] = database_url(raw_url, os.environ.pop("STEER_DATABASE_PASSWORD", None))
     if not os.environ.get("STEER_PUBLIC_BASE_URL") and os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
         os.environ["STEER_PUBLIC_BASE_URL"] = "https://" + os.environ["RENDER_EXTERNAL_HOSTNAME"]
     port = int(os.environ.get("PORT", "8000"))
