@@ -27,34 +27,29 @@ services:
         sync: false
       - key: STEER_PUBLIC_BASE_URL
         sync: false
-      # .env / Render keys below are the OWNER's only; every other user brings their own (STEER_SHARED_KEYS=owner)
+      # Shared AI keys are optional and usable by the owner's account only (STEER_SHARED_KEYS=owner).
+      # The owner keeps their keys in the app (Me > Your own keys) instead, so they can be changed without a redeploy.
       - key: STEER_SHARED_KEYS
         value: owner
-      - key: TAVILY_API_KEYS
-        sync: false
-      - key: GROQ_API_KEYS
-        sync: false
-      - key: NIM_API_KEYS
-        sync: false
-      - key: OPENROUTER_API_KEYS
-        sync: false
       # Platform admin: your ACCOUNT ID (sign up, then: uv run python scripts/find_user_id.py --email you@example.com)
       - key: STEER_ADMIN_USER_IDS
         sync: false
       # App updates: the public certificate/key that verifies releases you sign on your own computer
       - key: STEER_UPDATES_PUBLIC_KEY
         sync: false
-      # File storage (Cloudflare R2): uploads, generated files, images, app update files. See docs/FILE-STORAGE.md
+      # File storage: Supabase Storage through its S3-compatible endpoint (free, no card). See docs/FILE-STORAGE.md
       - key: STEER_STORAGE_BACKEND
-        value: r2
-      - key: STEER_R2_ACCOUNT_ID
+        value: s3
+      - key: STEER_S3_ENDPOINT
         sync: false
-      - key: STEER_R2_ACCESS_KEY_ID
+      - key: STEER_S3_REGION
         sync: false
-      - key: STEER_R2_SECRET_ACCESS_KEY
+      - key: STEER_S3_ACCESS_KEY_ID
         sync: false
-      - key: STEER_R2_BUCKET
+      - key: STEER_S3_SECRET_ACCESS_KEY
         sync: false
+      - key: STEER_S3_BUCKET
+        value: steer-files
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       # Inbound email relay and outbound SMTP operator settings: see docs/INBOUND-EMAIL.md, docs/OUTBOUND-MESSAGES.md, docs/ACCOUNT-RECOVERY.md

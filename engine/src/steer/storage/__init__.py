@@ -4,6 +4,9 @@ Two backends behind one small interface:
 - local (default, development): files under STEER_STORAGE_DIR (default ./data/store)
 - r2 (production on Render, whose disk is wiped on every restart): Cloudflare R2, S3-compatible
       STEER_STORAGE_BACKEND=r2, STEER_R2_ACCOUNT_ID, STEER_R2_ACCESS_KEY_ID, STEER_R2_SECRET_ACCESS_KEY, STEER_R2_BUCKET
+- s3 (any S3-compatible store, e.g. Supabase Storage: free, no card)
+      STEER_STORAGE_BACKEND=s3, STEER_S3_ENDPOINT (https://<project-ref>.supabase.co/storage/v1/s3), STEER_S3_REGION,
+      STEER_S3_ACCESS_KEY_ID, STEER_S3_SECRET_ACCESS_KEY, STEER_S3_BUCKET
 
 Records in the database keep a REF string, not a disk path:
     store://<key>        an object written through this module (local or R2, whichever is configured)
@@ -110,6 +113,23 @@ class R2Backend:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
 
+class S3Backend(R2Backend):
+    """Any S3-compatible store (Supabase Storage, MinIO, ...). Same object operations as R2."""
+    name = "s3"
+
+    def __init__(self, endpoint: str, region: str, access_key: str, secret_key: str, bucket: str, client=None) -> None:
+        if not (endpoint and access_key and secret_key and bucket):
+            raise StorageError("S3 storage needs STEER_S3_ENDPOINT, STEER_S3_ACCESS_KEY_ID, STEER_S3_SECRET_ACCESS_KEY and STEER_S3_BUCKET")
+        if not endpoint.startswith("https://"):
+            raise StorageError("STEER_S3_ENDPOINT must be an https:// address")
+        self.bucket = bucket
+        if client is None:
+            from .s3 import S3Client
+
+            client = S3Client(endpoint, access_key, secret_key, region=region or "us-east-1")
+        self.client = client
+
+
 _backend: Backend | None = None
 
 
@@ -120,10 +140,14 @@ def backend() -> Backend:
         if kind == "r2":
             _backend = R2Backend(os.environ.get("STEER_R2_ACCOUNT_ID", ""), os.environ.get("STEER_R2_ACCESS_KEY_ID", ""),
                                  os.environ.get("STEER_R2_SECRET_ACCESS_KEY", ""), os.environ.get("STEER_R2_BUCKET", ""))
+        elif kind == "s3":
+            _backend = S3Backend(os.environ.get("STEER_S3_ENDPOINT", ""), os.environ.get("STEER_S3_REGION", ""),
+                                 os.environ.get("STEER_S3_ACCESS_KEY_ID", ""), os.environ.get("STEER_S3_SECRET_ACCESS_KEY", ""),
+                                 os.environ.get("STEER_S3_BUCKET", ""))
         elif kind == "local":
             _backend = LocalBackend(os.environ.get("STEER_STORAGE_DIR", "./data/store"))
         else:
-            raise StorageError("STEER_STORAGE_BACKEND must be local or r2")
+            raise StorageError("STEER_STORAGE_BACKEND must be local, r2 or s3")
     return _backend
 
 

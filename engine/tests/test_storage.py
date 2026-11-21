@@ -109,3 +109,42 @@ def test_s3_client_talks_to_r2_paths():
     except S3Error as exc:
         assert exc.response["Error"]["Code"] == "NoSuchKey"
     assert seen[0][1] == "/steer-files/files/u1/a%20b.pdf" and seen[0][2].startswith("AWS4-HMAC-SHA256 Credential=AK/")
+
+
+def test_s3_client_keeps_an_endpoint_path_in_the_url_and_the_signature():
+    """Supabase Storage lives under /storage/v1/s3; that prefix must be requested AND signed, or every call is refused."""
+    import httpx
+
+    from steer.storage.s3 import S3Client
+
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, content=b"ok")
+
+    c = S3Client("https://abc.supabase.co/storage/v1/s3", "AK", "SK", region="eu-west-2",
+                 http=httpx.Client(transport=httpx.MockTransport(handler)))
+    c.put_object(Bucket="steer", Key="u/1/a b.txt", Body=b"hi", ContentType="text/plain")
+    req = seen[0]
+    assert str(req.url) == "https://abc.supabase.co/storage/v1/s3/steer/u/1/a%20b.txt"
+    assert req.headers["host"] == "abc.supabase.co"
+    assert "/eu-west-2/s3/aws4_request" in req.headers["authorization"]
+    # the signature must cover the full path, so recompute it with the prefixed path and compare
+    from steer.storage.s3 import sign_v4
+
+    h = {k: req.headers[k] for k in ("host", "x-amz-content-sha256", "x-amz-date", "content-type")}
+    expected = sign_v4("PUT", "abc.supabase.co", "/storage/v1/s3/steer/u/1/a%20b.txt", h, req.headers["x-amz-content-sha256"],
+                       req.headers["x-amz-date"], "eu-west-2", "AK", "SK")
+    assert req.headers["authorization"] == expected
+
+
+def test_s3_backend_needs_https_and_all_settings(monkeypatch):
+    from steer.storage import S3Backend, StorageError
+
+    with pytest.raises(StorageError):
+        S3Backend("", "us-east-1", "AK", "SK", "b")
+    with pytest.raises(StorageError):
+        S3Backend("http://insecure.example/storage/v1/s3", "us-east-1", "AK", "SK", "b")
+    b = S3Backend("https://abc.supabase.co/storage/v1/s3", "", "AK", "SK", "steer", client=object())
+    assert b.bucket == "steer" and b.name == "s3"

@@ -52,12 +52,16 @@ class S3Client:
     def __init__(self, endpoint: str, access_key: str, secret_key: str, region: str = "auto",
                  http: httpx.Client | None = None) -> None:
         self.endpoint = endpoint.rstrip("/")
-        self.host = httpx.URL(self.endpoint).host
+        url = httpx.URL(self.endpoint)
+        self.host = url.host if url.port is None else f"{url.host}:{url.port}"
+        # Endpoints may carry a path (Supabase Storage: https://<ref>.supabase.co/storage/v1/s3); it is part of what gets signed.
+        self.base_path = url.path.rstrip("/")
+        self.origin = f"{url.scheme}://{self.host}"
         self.access_key, self.secret_key, self.region = access_key, secret_key, region
         self.http = http or httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0))
 
     def _request(self, method: str, bucket: str, key: str, body: bytes = b"", content_type: str | None = None) -> httpx.Response:
-        path = "/" + quote(bucket, safe="") + "/" + "/".join(quote(seg, safe="-_.~") for seg in key.split("/"))
+        path = self.base_path + "/" + quote(bucket, safe="") + "/" + "/".join(quote(seg, safe="-_.~") for seg in key.split("/"))
         payload_hash = hashlib.sha256(body).hexdigest() if body else EMPTY_SHA256
         amz_date = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         headers = {"host": self.host, "x-amz-content-sha256": payload_hash, "x-amz-date": amz_date}
@@ -68,7 +72,7 @@ class S3Client:
         last: Exception | None = None
         for _ in range(3):  # retry network blips and 5xx; never retry 4xx
             try:
-                r = self.http.request(method, self.endpoint + path, content=body or None, headers=headers)
+                r = self.http.request(method, self.origin + path, content=body or None, headers=headers)
             except httpx.HTTPError as exc:
                 last = exc
                 continue
