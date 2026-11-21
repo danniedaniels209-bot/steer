@@ -11,16 +11,27 @@ from .models import FeatureSwitch
 
 FeatureKey = Literal["shop", "money", "learn", "plan", "make", "people", "email", "care", "nearby", "calls", "tools"]
 
+TOOL_ENGINES: dict[str, FeatureKey] = {
+    "shop": "shop", "finance": "money", "education": "learn", "study": "learn",
+    "calendar": "plan", "habits": "plan", "scheduler": "plan",
+    "content": "make", "imagegen": "make", "webcode": "make",
+    "people": "people", "spaces": "people", "email": "email",
+    "inbound": "email", "outbound": "email", "support": "care",
+    "support_channels": "care", "nearby": "nearby",
+}
+
 # Prefixes are taken from the routers; check specific people routes before /v1/people.
 ROUTE_PREFIXES: tuple[tuple[str, FeatureKey], ...] = (
     ("/v1/people/nearby", "nearby"), ("/v1/people/calls", "calls"),
     ("/v1/share", "nearby"),
-    ("/v1/shop", "shop"), ("/v1/finance", "money"),
+    ("/v1/shop", "shop"), ("/v1/finance", "money"), ("/v1/money", "money"),
     ("/v1/education", "learn"), ("/v1/study", "learn"), ("/v1/shares", "learn"),
     ("/v1/calendar", "plan"), ("/v1/habits", "plan"), ("/v1/scheduler", "plan"),
     ("/v1/tasks", "plan"),
     ("/v1/content", "make"), ("/v1/images", "make"), ("/v1/webcode", "make"),
-    ("/v1/people", "people"), ("/v1/spaces", "people"),
+    ("/v1/code", "make"),
+    ("/v1/people", "people"), ("/v1/spaces", "people"), ("/v1/contacts", "people"),
+    ("/v1/messages", "people"),
     ("/v1/email", "email"), ("/v1/inbound", "email"), ("/v1/outbound", "email"),
     ("/v1/support", "care"), ("/v1/tools", "tools"),
 )
@@ -42,12 +53,31 @@ def feature_for_path(path: str) -> FeatureKey | None:
     return None
 
 
-async def enabled_for(s: AsyncSession, key: FeatureKey, user_id: str) -> bool:
-    """One feature query: explicit user choice wins over the global value."""
+async def enabled_for(s: AsyncSession, keys: set[FeatureKey], user_id: str) -> bool:
+    """One feature query: explicit user choices win over global values."""
     rows = (await s.scalars(select(FeatureSwitch).where(
-        FeatureSwitch.key == key, FeatureSwitch.scope.in_(("", user_id))))).all()
-    values = {row.scope: row.enabled for row in rows}
-    return values.get(user_id, values.get("", True))
+        FeatureSwitch.key.in_(keys), FeatureSwitch.scope.in_(("", user_id))))).all()
+    values = {(row.key, row.scope): row.enabled for row in rows}
+    return all(values.get((key, user_id), values.get((key, ""), True)) for key in keys)
+
+
+def request_features(request: Request, key: FeatureKey) -> set[FeatureKey]:
+    """Direct tool detail/run routes need both Tools and their owning feature enabled."""
+    keys = {key}
+    if key != "tools":
+        return keys
+    parts = request.url.path.strip("/").split("/")
+    if len(parts) < 3:
+        return keys
+    tool = request.app.state.ctx.registry.get(parts[2])
+    if tool is None:
+        return keys
+    feature = TOOL_ENGINES.get(tool.engine)
+    if tool.engine == "people" and any(word in tool.name.lower().split("_") for word in ("call", "calls")):
+        feature = "calls"
+    if feature:
+        keys.add(feature)
+    return keys
 
 
 async def gate_request(request: Request, call_next):
@@ -66,6 +96,6 @@ async def gate_request(request: Request, call_next):
     except HTTPException:
         return await call_next(request)
     async with request.app.state.ctx.db.session_factory() as s:
-        if not await enabled_for(s, key, user_id):
+        if not await enabled_for(s, request_features(request, key), user_id):
             return JSONResponse({"detail": "This feature is switched off"}, status_code=403)
     return await call_next(request)

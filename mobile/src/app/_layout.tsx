@@ -13,6 +13,7 @@ import { UpdateNotice } from '@/device/UpdateNotice';
 import { startAppUpdateChecks } from '@/device/updates';
 import { startIncomingCallListener } from '@/calls/incoming';
 import { loadTodayShown } from '@/ui/Animations';
+import { FeatureRouteNotice } from '@/features/FeatureRouteNotice';
 import { getMobileRuntime, type MobileRuntime } from '@/runtime';
 import { GuideProvider, OverlayProvider, color } from '@/ui';
 
@@ -50,6 +51,7 @@ export default function RootLayout() {
         <GuideProvider>
           <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.mist }, animation: 'slide_from_right' }} />
+          <FeatureRouteNotice />
           <UpdateNotice />
         </GuideProvider>
       </OverlayProvider>

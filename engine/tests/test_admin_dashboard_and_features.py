@@ -116,11 +116,15 @@ async def test_feature_switches_gate_real_routes_but_never_admin_or_unknown(admi
     _, client = admin_env
     shop = "/v1/shop/products"
     assert (await client.get(shop, headers=USER_A)).status_code == 200
+    catalogue = (await client.get("/v1/tools", headers=USER_A)).json()["tools"]
+    shop_tool = next(tool["name"] for tool in catalogue if tool["engine"] == "shop")
     assert (await client.put("/v1/admin/features", headers=ADMIN,
                              json={"key": "shop", "enabled": False})).status_code == 200
     for who in (USER_A, USER_B, ADMIN):
         blocked = await client.get(shop, headers=who)
         assert blocked.status_code == 403 and blocked.json() == {"detail": "This feature is switched off"}
+    blocked_tool = await client.get(f"/v1/tools/{shop_tool}", headers=USER_A)
+    assert blocked_tool.status_code == 403 and blocked_tool.json() == {"detail": "This feature is switched off"}
     assert (await client.get("/v1/admin/features", headers=ADMIN)).status_code == 200
     assert (await client.get("/v1/features", headers=USER_A)).status_code == 200
     assert (await client.get("/v1/does-not-exist", headers=USER_A)).status_code == 404
@@ -141,6 +145,10 @@ def test_feature_path_map_respects_specific_routes_and_exemptions():
     assert feature_for_path("/v1/people/conversations/abc/calls") == "calls"
     assert feature_for_path("/v1/people/conversations/abc/messages") == "people"
     assert feature_for_path("/v1/tasks") == "plan"
+    assert feature_for_path("/v1/money/loan") == "money"
+    assert feature_for_path("/v1/messages/send") == "people"
+    assert feature_for_path("/v1/contacts") == "people"
+    assert feature_for_path("/v1/code/run") == "make"
     assert feature_for_path("/v1/support/workspaces") == "care"
     for path in ("/v1/auth/me", "/v1/admin/features", "/v1/features", "/v1/devices/register",
                  "/v1/app/version-check", "/v1/updates/manifest", "/v1/unknown"):

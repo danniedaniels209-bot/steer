@@ -68,4 +68,51 @@ describe('Feature flags client store and admin helpers', () => {
     expect(cache.read).toHaveBeenCalledWith('account-b');
   });
 
-  
+  test('hides mapped routes and direct tools without hiding unknown destinations', () => {
+    const flags = { ...DEFAULT_FEATURE_FLAGS, shop: false, calls: false, nearby: false, tools: false };
+    expect(featureForMobilePath('/shop/product/1')).toBe('shop');
+    expect(featureForMobilePath('/calls/123')).toBe('calls');
+    expect(featureForMobilePath('/me/services/calendar')).toBe('plan');
+    expect(featureVisible('/shop/product/1', flags)).toBe(false);
+    expect(featureVisible('/me', flags)).toBe(true);
+    expect(directToolVisible({ engine: 'finance', name: 'summarize' }, flags)).toBe(false);
+    const toolsOn = { ...flags, tools: true };
+    expect(directToolVisible({ engine: 'people', name: 'start_call' }, toolsOn)).toBe(false);
+    expect(directToolVisible({ engine: 'people', name: 'recall_memory' }, toolsOn)).toBe(true);
+  });
+
+  test('shows the server switch-off sentence for its exact 403 response', async () => {
+    const response = {
+      status: 403,
+      headers: { get: () => null },
+      json: async () => ({ detail: 'This feature is switched off' }),
+    } as unknown as Response;
+    const error = await responseError(response);
+    expect(error.message).toBe('This feature is switched off');
+    expect(error.code).toBe('feature_disabled');
+  });
+
+  test('normalizeFeatureFlags ignores malformed values cleanly', () => {
+    const out = normalizeFeatureFlags({ features: { shop: false, money: 'invalid', unknown: false } });
+    expect(out.shop).toBe(false);
+    expect(out.money).toBe(true);
+  });
+
+  test('fetchAdminFeatures and setAdminFeature target /v1/admin/features for global and per-user scopes', async () => {
+    const { api, request } = mockApi(async () => ({ user_id: 'user-1', features: [] }));
+    await fetchAdminFeatures(api, 'user-1');
+    expect(request).toHaveBeenCalledWith('/v1/admin/features?user_id=user-1');
+
+    await setAdminFeature(api, { key: 'shop', enabled: false, user_id: 'user-1' });
+    expect(request).toHaveBeenCalledWith('/v1/admin/features', {
+      method: 'PUT',
+      body: { key: 'shop', enabled: false, user_id: 'user-1' },
+    });
+
+    await setAdminFeature(api, { key: 'shop', enabled: null });
+    expect(request).toHaveBeenCalledWith('/v1/admin/features', {
+      method: 'PUT',
+      body: { key: 'shop', enabled: null, user_id: null },
+    });
+  });
+});

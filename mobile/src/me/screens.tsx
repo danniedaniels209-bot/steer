@@ -58,7 +58,7 @@ export function SettingsScreen() {
             <Text style={{ fontFamily: font.headBold, fontSize: 22, color: C.ink }} numberOfLines={1}>{m?.display_name || 'Your profile'}</Text>
             <Text style={type.rowSub} numberOfLines={1}>Locale: {dash(m?.locale)} · Timezone: {dash(m?.timezone)}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              <SmallButton label="My STEER ID" onPress={go('/steer-id')} />
+              {flags.people ? <SmallButton label="My STEER ID" onPress={go('/steer-id')} /> : null}
               <SmallButton label="Edit" icon="pen" onPress={go('/me/profile')} />
             </View>
           </View>
@@ -75,7 +75,6 @@ export function SettingsScreen() {
     </Screen>
   );
 }
-
 /* ---------------- N12 Edit profile ---------------- */
 type PeopleMe = { handle?: string; display_name?: string; bio?: string; discoverability?: string; allow_message_requests?: boolean; share_presence?: boolean };
 export function EditProfileScreen() {
@@ -813,4 +812,8 @@ export function SteerIdScreen() {
           {flags.nearby && <Pressable style={{ flex: 1 }} onPress={go('/nearby')} accessibilityRole="button"><Glass strong radius={22} style={{ padding: 16 }}><Icon name="pin" /><Text style={[type.rowTitle, { marginTop: 8 }]}>Nearby</Text><Text style={{ fontFamily: font.headBold, fontSize: 26, color: C.ink }}>—</Text></Glass></Pressable>}
         </View>
         <TipTarget tip={{ key: 'S48:id', title: 'Your STEER ID', text: 'Share it so people can find you. Rotate the link any time to stop old ones working.' }}><View /></TipTarget>
-        <View style={{ hei
+        <View style={{ height: 20 }} />
+      </Page>
+    </Screen>
+  );
+}

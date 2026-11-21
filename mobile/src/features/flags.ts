@@ -42,6 +42,7 @@ const MOBILE_PREFIXES: readonly [string, FeatureKey][] = [
   ['/me/services/calendar', 'plan'], ['/me/routines', 'plan'],
   ['/me/services/email', 'email'], ['/me/services/nearby', 'nearby'],
   ['/chat', 'people'], ['/people', 'people'], ['/spaces', 'people'], ['/contacts', 'people'], ['/connections', 'people'],
+  ['/steer-id', 'people'],
   ['/email', 'email'], ['/inbox', 'email'], ['/compose', 'email'],
   ['/care', 'care'], ['/tools', 'tools'],
 ];
