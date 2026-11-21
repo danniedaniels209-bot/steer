@@ -535,11 +535,28 @@ export function AdminAuditView() {
 
 export function AdminSystemView() {
   const { api } = useSteerApis();
+  const o = useOverlay();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [maxOfflineDays, setMaxOfflineDays] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const editOfflineAllowance = () => o.sheet('Offline allowance', (close) => (
+    <FormSheetBody
+      fields={[{ name: 'days', label: 'Days before online check-in (1 to 90)', required: true,
+        keyboardType: 'number-pad', defaultValue: maxOfflineDays == null ? '' : String(maxOfflineDays) }]}
+      submitLabel="Save allowance"
+      close={close}
+      onSubmit={async (values) => {
+        const days = Number(values.days);
+        if (!Number.isInteger(days) || days < 1 || days > 90) throw new Error('Enter a whole number from 1 to 90.');
+        await api.request('/v1/admin/settings', { method: 'PUT', body: { max_offline_days: days } });
+        setMaxOfflineDays(days);
+        o.toast(`Offline allowance set to ${days} day${days === 1 ? '' : 's'}`);
+      }}
+    />
+  ));
 
   useEffect(() => {
     let cancelled = false;
@@ -605,7 +622,11 @@ export function AdminSystemView() {
               icon="clock"
               title="Offline allowance"
               sub={maxOfflineDays != null ? `${maxOfflineDays} day(s) before check-in required` : '—'}
+              chev
+              onPress={editOfflineAllowance}
             />
+            <AgRow icon="phone" title="Version policies" sub="Minimum and latest app versions by platform" chev
+              onPress={() => router.navigate('/me/admin/policies' as never)} />
           </AgCard>
           {(stats?.devices_by_version ?? []).length > 0 ? (
             <AgCard title="App versions in use">

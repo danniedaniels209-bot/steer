@@ -8,6 +8,7 @@ import { useFeatureFlag } from '@/features/flags';
 import { TipTarget } from './Guide';
 import { useKeyboardOpen } from './Screen';
 import { TabLine, TurnWheel, haptic } from './Animations';
+import { useAdminMode } from '@/me/adminMode';
 import { Icon, type IconName } from './Icon';
 import { color as C, font, knobGradient } from './tokens';
 
@@ -33,10 +34,11 @@ export function BottomBar({ state, emitter, navigateToTab, needs = 0 }: BottomTa
   const shopEnabled = useFeatureFlag('shop');
   const ins = useSafeAreaInsets();
   const typing = useKeyboardOpen();
+  const { active: adminMode } = useAdminMode();
   const activeName = state.routes[state.index]?.name ?? '';
   const lit = PARENT[activeName] ?? activeName;
   const [spins, setSpins] = useState(0);
-  if (typing) return null;  // hidden while the keyboard is open, so the text box sits right above it
+  if (typing || adminMode) return null;  // hidden while the keyboard is open, so the text box sits right above it
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom * 0.5 + 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', minHeight: 68, borderRadius: 34, paddingHorizontal: 4, paddingVertical: 8, backgroundColor: C.bar }}>

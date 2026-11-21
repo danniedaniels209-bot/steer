@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Linking, PixelRatio, Pressable, Share, Switch, Text, View } from 'react-native';
 import { getMobileRuntime } from '@/runtime';
 import { useFeatureFlags } from '@/features/flags';
+import { canShowAdminSwitch, getAdminModeStore, useAdminMode } from './adminMode';
 import {
   BackTitle, BigTop, Card, Field, Glass, GoButton, Headline, Icon, LoadNote, Page, Pill, Row, RowCard, Screen, SectionLabel,
   Segmented, SmallButton, Stats, StTop, TipTarget, ToggleRow, ago, call, color as C, dash, dataOf, font, humanize, type,
@@ -25,7 +26,9 @@ const hour = (h?: unknown) => (typeof h === 'number' ? new Date(2000, 0, 1, h).t
 type Me = { id?: string; email?: string; display_name?: string | null; locale?: string | null; timezone?: string | null; is_admin?: boolean; role?: string };
 export function SettingsScreen() {
   const { flags } = useFeatureFlags();
+  const adminMode = useAdminMode();
   const o = useOverlay();
+  useEffect(() => { void getMobileRuntime().then((rt) => getAdminModeStore().verify(rt.api)).catch(() => {}); }, []);
   const me = useEngine((api) => api.me() as Promise<Me>, []);
   const m = dataOf(me);
   const automation = () => o.sheet('Offline & automation', (close) => (
@@ -36,6 +39,12 @@ export function SettingsScreen() {
     </Card>));
   const signOut = () => o.confirm({ title: 'Sign out of STEER on this phone?', note: 'Your data stays on your STEER server. Sign in again any time.', lines: [['Account', m?.email ?? '—']], confirm: 'Sign out',
     onConfirm: async () => { const rt = await getMobileRuntime(); await rt.api.logout(); router.replace('/sign-in' as never); return 'Signed out'; } });
+  const switchToAdmin = async () => {
+    const rt = await getMobileRuntime();
+    await getAdminModeStore().setScope(rt.api.scope);
+    const entered = await getAdminModeStore().enter(rt.api, '/me');
+    if (!entered) o.toast('Administrator access is unavailable.');
+  };
   const rows: [IconName, string, string, () => void][] = [
     ['grid', 'Appearance & accessibility', 'Theme, contrast, text size', go('/me/appearance')],
     ['spark', 'My AI', 'Personalization, memory, response style', go('/me/ai')],
@@ -45,7 +54,6 @@ export function SettingsScreen() {
     ['cloud', 'Offline & automation', 'Offline access, sync, and automated tasks', automation],
     ['grid', 'Spaces', 'Manage your spaces and members', go('/spaces')],
     ['help', 'Customer care', 'Get help, report an issue, or give feedback', go('/care')],
-    ['gear', 'Admin console', 'Organization settings, users, and policies', go('/me/admin')],
   ];
   return (
     <Screen bg="me-settings" mistTop>
@@ -63,6 +71,7 @@ export function SettingsScreen() {
             </View>
           </View>
         </Glass>
+        {canShowAdminSwitch(adminMode) ? <RowCard icon="shield" title="Switch to Admin" sub="Manage accounts, phones, features and app updates" onPress={() => void switchToAdmin()} /> : null}
         {rows.filter(([, title]) => (title !== 'Spaces' || flags.people) && (title !== 'Customer care' || flags.care))
           .map(([i, t, s, p]) => <RowCard key={t} icon={i} title={t} sub={s} onPress={p} />)}
         <Pressable onPress={signOut} accessibilityRole="button">
@@ -688,30 +697,28 @@ export function SecurityScreen() {
 /* ---------------- S92 Platform admin ---------------- */
 type AStats = { users?: number; devices?: number; releases?: number; environment?: string };
 export function AdminScreen() {
-  const [tab, setTab] = useState('overview');
+  const { active } = useAdminMode();
   const st = useJ<AStats>('/v1/admin/stats');
-  const am = useJ<J>('/v1/admin/me');
+  const am = useJ<{ user_id: string }>('/v1/admin/me');
+  const releases = useJ<Rel[]>('/v1/admin/updates/releases');
   const s = dataOf(st), forbidden = st.state === 'error' && /403|admin/i.test(st.error.message);
-  const tabs: [string, string, string][] = [['overview', 'Overview', ''], ['users', 'Users', '/me/admin/users'], ['devices', 'Devices', '/me/admin/devices'], ['audit', 'Audit', '/me/admin/audit'], ['releases', 'Releases', '/me/admin/releases']];
   return (
     <Screen bg="admin" mistTop dock={<GoButton label="View users" onPress={go('/me/admin/users')} disabled={forbidden} />}>
-      <StTop backTo="/me" />
+      <StTop backTo={active ? undefined : '/me'} />
       <Page>
         <Headline lines={[['Platform', 'k'], ['admin.', 'g']]} />
         {forbidden ? <RowCard icon="shield" title="Administrators only" sub="Sign in with an administrator account to review platform operations." /> : <LoadNote loads={[st]} reload={st.reload} />}
-        <RowCard icon="shield" title="Admin account" sub={`Environment ${dash(dataOf(am)?.environment ?? s?.environment)}`} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          {tabs.map(([k, l, p]) => <SmallButton key={k} label={l} tone={tab === k ? 'dark' : 'outline'} onPress={() => { setTab(k); if (p) router.push(p as never); }} />)}
-        </View>
-        <Stats items={[['Users', s?.users ?? 0], ['Devices', s?.devices ?? 0], ['Releases', s?.releases ?? 0]]} />
+        {!forbidden ? <>
+        <RowCard icon="shield" title="Admin account" sub={dataOf(am)?.user_id ? `Account ID ${dataOf(am)?.user_id}` : 'Loading account'} />
+        <Stats items={[['Users', s?.users ?? '—'], ['Devices', s?.devices ?? '—'], ['Releases', releases.state === 'ok' ? (dataOf(releases)?.length ?? 0) : '—']]} />
         <Card title="Platform details">
           <Row first icon="phone" title="Devices" sub="Account · Version · State" onPress={go('/me/admin/devices')} />
           <Row icon="gear" title="Settings and version policy" sub="Current values" onPress={go('/me/admin/system')} />
           <Row icon="history" title="Audit events" sub="Recorded platform actions" onPress={go('/me/admin/audit')} />
-          <Row icon="grid" title="Release metadata" sub={s?.releases ? `${s.releases} releases` : 'No releases'} onPress={go('/me/admin/releases')} />
+          <Row icon="grid" title="Release operations" sub={releases.state === 'ok' ? `${dataOf(releases)?.length ?? 0} releases` : 'View published releases'} onPress={go('/me/admin/releases')} />
           <Row icon="gear" title="Feature switches" sub="Turn app areas on or off, for everyone or one account" onPress={go('/me/admin/features')} />
           <Row icon="refresh" title="App updates" sub="Update status and manual check" onPress={go('/me/admin/updates')} />
-        </Card>
+        </Card></> : null}
       </Page>
     </Screen>
   );
@@ -721,28 +728,54 @@ export function AdminScreen() {
 type Rel = { id: string; platform?: string; runtime_version?: string; channel?: string; kind?: string; status?: string; rollout_percent?: number; message?: string; created_at?: string };
 export function ReleasesScreen() {
   const o = useOverlay();
-  const [tab, setTab] = useState<'releases' | 'assets' | 'audit'>('releases');
   const rl = useJ<Rel[]>('/v1/admin/updates/releases');
   const list = dataOf(rl) ?? [], top = list[0];
   const forbidden = rl.state === 'error' && /403|admin/i.test(rl.error.message);
+  const changeRelease = (release: Rel, patch: { status?: string; rollout_percent?: number }) => {
+    const isPause = patch.status === 'paused';
+    o.confirm({
+      title: patch.status ? `${patch.status === 'active' ? 'Resume' : 'Pause'} this release?` : 'Change rollout audience?',
+      note: isPause ? 'Phones will stop receiving this release until it is resumed.' : 'The change takes effect for new update checks.',
+      lines: [['Release ID', release.id], ['Platform', dash(release.platform)], ['Channel', dash(release.channel)],
+        ['Current status', dash(release.status)], ['New status', patch.status ?? dash(release.status)],
+        ['Current rollout', release.rollout_percent == null ? '—' : `${release.rollout_percent}%`],
+        ['New rollout', patch.rollout_percent == null && release.rollout_percent == null ? '—' : `${patch.rollout_percent ?? release.rollout_percent}%`]],
+      confirm: patch.status === 'paused' ? 'Pause release' : patch.status === 'active' ? 'Resume release' : 'Change rollout',
+      onConfirm: async () => {
+        await call((api) => api.request(`/v1/admin/updates/releases/${encodeURIComponent(release.id)}`, { method: 'PATCH', body: patch }));
+        rl.reload();
+        return 'Release updated';
+      },
+    });
+  };
   return (
-    <Screen bg="admin" mistTop dock={<GoButton label="Review publish" disabled={!top} onPress={() => top && o.sheet('Release', () => (
+    <Screen bg="admin" mistTop dock={<GoButton label="View latest release" disabled={!top} onPress={() => top && o.sheet('Release', () => (
       <Card>{([['Platform', top.platform], ['Runtime', top.runtime_version], ['Channel', top.channel], ['Status', top.status], ['Rollout', top.rollout_percent != null ? `${top.rollout_percent}%` : undefined], ['Note', top.message]] as [string, unknown][]).map(([k, v], i) => <Row key={k} first={i === 0} icon="doc" title={k} value={dash(v)} />)}</Card>))} />}>
       <StTop backTo="/me/admin" />
       <Page>
         <Headline lines={[['Release', 'k'], ['operations.', 'g']]} />
         {forbidden ? <RowCard icon="shield" title="Administrators only" sub="Release tools need an administrator account." /> : <LoadNote loads={[rl]} reload={rl.reload} />}
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
-          {(['releases', 'assets', 'audit'] as const).map((k) => <SmallButton key={k} label={humanize(k)} tone={tab === k ? 'dark' : 'outline'} onPress={() => { setTab(k); if (k === 'audit') router.push('/me/admin/audit' as never); }} />)}
-        </View>
         <Card title="Release summary">
           <Row first icon="grid" title="Release" sub={`Version ${dash(top?.runtime_version)} · ${dash(humanize(top?.platform))} · ${dash(top?.channel)}`} value={`Status ${dash(top?.status)}`} />
           <Row icon="doc" title="Releases on record" sub={rl.state === 'ok' ? `${list.length}` : '—'} />
         </Card>
-        {list.slice(1, 6).map((r) => <RowCard key={r.id} icon="history" title={`${humanize(r.platform)} ${dash(r.runtime_version)}`} sub={`${dash(r.channel)} · ${dash(r.status)} · ${when(r.created_at)}`} />)}
+        {rl.state === 'ok' && list.length === 0 ? <RowCard icon="grid" title="No releases yet" sub="Signed releases are published from the PC." /> : null}
+        {list.map((release) => <Card key={release.id} title={`${humanize(release.platform)} ${dash(release.runtime_version)}`}>
+          <Row first icon="grid" title={release.id} sub={`${dash(release.channel)} · ${dash(release.kind)}`} value={dash(release.status)} />
+          <Row icon="user" title="Rollout" sub={release.rollout_percent == null ? 'Not available' : `${release.rollout_percent}% of installations`} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+            <SmallButton label={release.status === 'paused' ? 'Resume' : release.status === 'active' ? 'Pause' : 'Retired'} tone="outline"
+              disabled={release.status !== 'active' && release.status !== 'paused'}
+              onPress={() => changeRelease(release, { status: release.status === 'paused' ? 'active' : 'paused' })} />
+            {[10, 25, 50, 100].map((percent) => <SmallButton key={percent} label={`${percent}%`} tone={release.rollout_percent === percent ? 'dark' : 'outline'}
+              disabled={release.rollout_percent === percent || release.status === 'retired'}
+              onPress={() => changeRelease(release, { rollout_percent: percent })} />)}
+          </View>
+        </Card>)}
         <Card title="Publish and audit">
-          <Row first icon="user" title="Policy and audience" sub={top?.rollout_percent != null ? `Rollout ${top.rollout_percent}%` : 'Review target audience'} onPress={go('/me/admin/system')} />
+          <Row first icon="user" title="Version policies" sub="Minimum and latest supported versions" onPress={go('/me/admin/policies')} />
           <Row icon="history" title="Audit log" sub="Outcome · Actor · Time" onPress={go('/me/admin/audit')} />
+          <Row icon="shield" title="Publishing stays on your PC" sub="Signed release creation needs the signing key on that machine." />
         </Card>
       </Page>
     </Screen>

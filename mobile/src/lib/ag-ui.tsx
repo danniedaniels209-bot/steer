@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { CountText, haptic } from '@/ui/Animations';
+import { useAdminMode } from '@/me/adminMode';
 import { ApiClient } from '@/api/client';
 import { FindApi } from '@/api/find';
 import { LearnApi } from '@/api/learn';
@@ -182,6 +183,7 @@ export function AgScreen({
   ctaDisabled?: boolean;
   children: ReactNode;
 }) {
+  const { active: adminMode } = useAdminMode();
   return (
     <View style={{ flex: 1 }}>
       <Screen
@@ -198,7 +200,7 @@ export function AgScreen({
           <View style={{ gap: 6, marginTop: 6, paddingBottom: 4, flex: hideBar ? 1 : undefined }}>{children}</View>
         </Page>
       </Screen>
-      {!inTabs && !hideBar ? <SubScreenBottomBar tab={tab} /> : null}
+      {!adminMode && !inTabs && !hideBar ? <SubScreenBottomBar tab={tab} /> : null}
     </View>
   );
 }
