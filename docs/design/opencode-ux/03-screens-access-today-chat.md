@@ -75,12 +75,14 @@ Content, top to bottom:
 1. Greeting row: "Good evening" + optional avatar + two 40 px icon actions: **Search** (S64) and
    **Notifications** (S14, with count).
 2. The one question: display-l, e.g. **"What needs you today?"** — changes to a factual variant when
-   there is nothing: "You're clear."
+   there is nothing: "You're clear." When a day goal is set (`09`), the goal takes this slot verbatim
+   and the question does not appear; tapping the goal opens **N39 Day plan**.
 3. **Needs you** strip: up to 3 cards, horizontally peeking (third clipped by 8 px) — each card is one
    decision, not a module: "Approval: post to Instagram", "Check-in: 2 days left", "Task due 18:00".
 4. Composer (see S16 component, compact): "Ask STEER anything" + mic + send.
-5. Then sections in this order: Today's schedule (S15 items, 3 max + "See all" → S42), Tasks (N04,
-   3 max), Briefing card (S13), Reminders (N06), Activity (S30, 2 lines).
+5. Then sections in this order: **Next** (the next timed block + its reminder chip, or "No plan for
+   today · Plan the day" → N39, `09`), Today's schedule (S15 items, 3 max + "See all" → S42), Tasks
+   (N04, 3 max), Briefing card (S13), Reminders (N06), Activity (S30, 2 lines).
 6. **All tools** is the last card of the Needs-you row when the row is short, and always present as
    the final "More" row — never buried.
 Controls → card = its destination (S19/N16/N05) · composer = S16 with context · mic = S99 ·
@@ -195,9 +197,20 @@ Controls → **Save** · **Complete** · **Delete** · **Remind me** (sheet) · 
 States: unsaved guard on Back · deleted elsewhere → "This task was removed" + parent list.
 
 ### N06 Reminders and watches — `Entry:` Today, All tools, routine link. `Back:` origin.
-Content: list of watches (what is being watched, last check, next check, trigger condition).
-Controls → row = detail (condition, history) · **Snooze** sheet · **Resolve** · **Delete**.
-States: watcher unavailable (source disconnected) — says which connection is missing and links N14.
+Content: list of watches grouped **Today** (blocks from the day plan, `09`), **Upcoming**, **Watching**
+(condition-based). Each row: time, what it is for, the block or record it belongs to, last check / next
+check.
+Controls → row = detail (condition, history) · **Snooze** sheet (5/10/15/30) · **Resolve** · **Delete**
+· Today rows → their block (N39).
+States: watcher unavailable (source disconnected) — says which connection is missing and links N14 ·
+quiet-hours hold ("Held until 07:00") · missed ("Missed · 09:00") · delivery unknown ("Scheduled, not
+yet confirmed", never Done).
+
+### N39 Day plan (proposed, `09`) — `Entry:` S11 goal or Next row. `Back:` S11.
+Content: goal field, summary count, timeline of blocks with a reminder chip each, add block, sticky
+**Save plan**. Full spec, timing rules and states in `09-day-goal-and-timetable.md`.
+Note: not in `SCREEN-MAP.md` yet; if the map owner rejects the ID, this becomes the reminder/snooze
+sheet family without reordering.
 
 ### N07 Briefing history — `Entry:` S13. `Back:` S13.
 Content: list of past briefings by date; tap → S13 in read-only mode with a "back to latest" chip.

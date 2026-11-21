@@ -294,3 +294,167 @@ async def gradebook_route(body: GradebookIn, user: str = Depends(current_user), 
         raise _http(exc) from exc
     await s.commit()
     return st.to_dict()
+
+
+# ---------- Learning Goals & YouTube Transcripts ----------
+
+
+class GoalCreateIn(BaseModel):
+    goal: str = Field(..., min_length=1)
+    deadline: str = Field(..., min_length=1)
+    course: dict[str, Any] = Field(default_factory=dict)
+    resources: list[dict[str, Any]] = Field(default_factory=list)
+    target_daily_minutes: int = 45
+    schedule_study_blocks: bool = False
+
+
+class GoalUpdateIn(BaseModel):
+    goal: str | None = None
+    deadline: str | None = None
+    status: str | None = None
+    course: dict[str, Any] | None = None
+
+
+class GoalResourceIn(BaseModel):
+    kind: str = "book"
+    title: str = Field(..., min_length=1)
+    author: str | None = None
+    isbn: str | None = None
+    document_id: str | None = None
+    url: str | None = None
+
+
+class GoalReplanIn(BaseModel):
+    new_deadline: str | None = None
+
+
+class YoutubeTranscriptIn(BaseModel):
+    url: str = Field(..., min_length=1)
+    languages: list[str] = Field(default_factory=lambda: ["en", "en-US", "en-GB"])
+
+
+@router.post("/v1/education/goals")
+async def create_goal_route(
+    body: GoalCreateIn,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        goal = await service.create_learning_goal(
+            s,
+            user,
+            body.goal,
+            body.deadline,
+            course=body.course,
+            resources=body.resources,
+            target_daily_minutes=body.target_daily_minutes,
+            schedule_study_blocks=body.schedule_study_blocks,
+        )
+    except ValueError as exc:
+        raise _http(exc) from exc
+    await s.commit()
+    return goal.to_dict()
+
+
+@router.get("/v1/education/goals")
+async def list_goals_route(
+    status: str | None = None,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    goals = await service.list_learning_goals(s, user, status=status)
+    return [g.to_dict() for g in goals]
+
+
+@router.get("/v1/education/goals/{goal_id}")
+async def get_goal_route(
+    goal_id: str,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        goal = await service.get_learning_goal(s, user, goal_id)
+    except LookupError as exc:
+        raise _http(exc) from exc
+    await s.commit()
+    return goal.to_dict()
+
+
+@router.patch("/v1/education/goals/{goal_id}")
+async def update_goal_route(
+    goal_id: str,
+    body: GoalUpdateIn,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        goal = await service.update_learning_goal(
+            s,
+            user,
+            goal_id,
+            body.model_dump(exclude_unset=True),
+        )
+    except (LookupError, ValueError) as exc:
+        raise _http(exc) from exc
+    await s.commit()
+    return goal.to_dict()
+
+
+@router.post("/v1/education/goals/{goal_id}/resources")
+async def add_resource_route(
+    goal_id: str,
+    body: GoalResourceIn,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        goal = await service.add_goal_resource(s, user, goal_id, body.model_dump())
+    except (LookupError, ValueError) as exc:
+        raise _http(exc) from exc
+    await s.commit()
+    return goal.to_dict()
+
+
+@router.post("/v1/education/goals/{goal_id}/replan")
+async def replan_goal_route(
+    goal_id: str,
+    body: GoalReplanIn | None = None,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        res = await service.replan_learning_goal(
+            s,
+            user,
+            goal_id,
+            new_deadline=body.new_deadline if body else None,
+        )
+    except (LookupError, ValueError) as exc:
+        raise _http(exc) from exc
+    await s.commit()
+    return res
+
+
+@router.get("/v1/education/goals/{goal_id}/progress")
+async def goal_progress_route(
+    goal_id: str,
+    user: str = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    try:
+        return await service.get_goal_progress(s, user, goal_id)
+    except LookupError as exc:
+        raise _http(exc) from exc
+
+
+@router.post("/v1/education/youtube/transcript")
+async def youtube_transcript_route(
+    body: YoutubeTranscriptIn,
+    _user: str = Depends(current_user),
+) -> dict[str, Any]:
+    from .youtube import get_youtube_transcript
+
+    try:
+        return await get_youtube_transcript(body.url, languages=body.languages)
+    except ValueError as exc:
+        raise _http(exc) from exc

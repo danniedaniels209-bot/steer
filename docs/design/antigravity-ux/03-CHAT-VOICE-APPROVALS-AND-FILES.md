@@ -18,7 +18,7 @@
   - **Header Row:**
     - Left: `Space Grotesk` title `"Ask STEER"` + subtitle `"Voice, text, or camera scan"`.
     - Right cluster:
-      - **AI Key Status Pill (`Your key · Gemini` or `Add AI key`):** Tapping opens `S28 My AI keys`. **Why:** Makes key ownership and active provider transparent before sending a prompt.
+      - **AI Key Status Pill (`Your key · NVIDIA` or `Add your own AI key`):** Tapping opens `S28 My AI keys` (with `?provider=nim` or the active/recommended provider's inline guide via `GET /v1/ai/key-guides?provider=<id>`). **Why:** Makes key ownership, active provider, and how to get a key transparent before sending a prompt.
       - **Run History Icon Button (`↺`):** Opens `N08 Agent conversation / run history`.
       - **People Messages Shortcut Pill (`Messages · 3`):** Opens `S50 Messages list`. **Why:** Prevents users from confusing private AI chat (`S16`) with human messaging (`S50`).
   - **Conversation Stream:**
@@ -107,7 +107,7 @@
      - Tapping a completed entity step opens the target record (`N31` receipt, `N11` document, `N05` task).
      - Tapping a pending approval step opens `S19 Approvals`.
   4. **Error / Timeout Recovery Card (when run failed or timed out):**
-     - Explains the exact error category (`keys_rejected → S28`, `usage_limit`, `provider_down`, `rate_limited` with `Retry-After` timer).
+     - Explains the exact error category (`keys_rejected → S28?provider=<failed_or_recommended_provider>` opening its `GET /v1/ai/key-guides?provider=<id>` inline guide, `usage_limit`, `provider_down`, `rate_limited` with `Retry-After` timer).
      - **Why this connection exists:** Before retrying a timed-out request, the user sees which tool steps already succeeded on `N09` so they never blindly duplicate a completed side effect (`SCREEN-MAP.md:156`).
 
 ---
@@ -118,7 +118,7 @@
   1. `Back` button: If unsaved changes exist, opens `Keep draft / Discard` prompt; returns to originating screen (`S46 Contacts`, `N17 Email thread`, `S26 Debtors`, `S79 Drafts`).
   2. `To` recipient field: Selects contact from `S46` or types email/phone when creating a draft (`POST /v1/messages/draft`). (Note: once a `draft_id` is created, `Subject` and `Body` can be overridden on send/approval per `Loophole #9`; changing the recipient creates a fresh `draft_id` via `POST /v1/messages/draft`.)
   3. `Channel` segmented selector: `Email` · `SMS` · `WhatsApp`.
-     - **Missing Sender Guard (`HOW & WHY`):** If `Email` is selected and no outbound SMTP account is configured (`GET /v1/outbound/smtp`), shows inline setup banner `"Connect your sending email (SMTP) to send emails"` with button `"Set up sender →"` (`→ N19 Email sending setup`). **Crucial:** The current draft is saved first and automatically restored upon returning from `N19` (`SCREEN-MAP.md:96, 140`).
+     - **Missing Sender Guard (`HOW & WHY`):** If `Email` is selected and no outbound SMTP account is configured (`GET /v1/outbound/smtp`), shows inline setup banner `"Connect your sending email (SMTP) to send emails"` with buttons `"Gmail app-password guide →"` (`→ N19?provider=gmail`) and `"Set up other SMTP →"` (`→ N19`). **Crucial:** The current draft is saved first and automatically restored upon returning from `N19` (`SCREEN-MAP.md:96, 140`).
   4. `Subject` field (shown when `Channel === 'Email'`) & `Message body` multiline field.
   5. `Help me write it ✦ [USES AI]` secondary pill: Calls `POST /v1/email/draft-reply` or `POST /v1/shop/messages/draft` (requires AI key `S28`) and lets user accept or edit the suggested wording.
   6. `Save draft` secondary button: Calls `POST /v1/messages/draft` and navigates to `S79 Drafts` (or stays with toast `"Saved to Drafts"`).
@@ -299,7 +299,7 @@
 - **Every Control, Exact Action & Destination:**
   1. `Create [USES AI]` primary silver button:
      - Calls `api.generateImage({ prompt, size, model, title })` (`POST /v1/images/generate` with `180,000 ms` timeout for 30-step FLUX + key failover / Recraft fallback).
-     - If no valid NVIDIA or OpenRouter key exists (`imageOptions.ready === false`), shows a clear card with button `"Add free NVIDIA or OpenRouter key →"` (`→ S28 My AI keys`) and preserves the typed prompt.
+     - If no valid NVIDIA or OpenRouter key exists (`imageOptions.ready === false`), shows a clear `"Add your own key"` card with provider-specific buttons `"NVIDIA guide & paste →"` (`→ S28?provider=nim`) and `"OpenRouter guide & paste →"` (`→ S28?provider=openrouter`), backed by `GET /v1/ai/key-guides?provider=<id>`, while preserving the typed prompt.
   2. **Generated Result Card:**
      - Displays the rendered PNG (`img.download` = `/v1/documents/{document_id}/content`), dimensions, model/provider badge, and `"Saved to Documents"`.
      - Buttons:

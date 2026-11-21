@@ -1,0 +1,248 @@
+/* STEER onboarding — built on the user's three button-free backgrounds (852 × 1846). Every control is placed at the
+   position it has in the user's onboarding mockups, using % of the artboard and container units (cqw), so it stays
+   exact at any phone size. */
+@font-face{font-family:Inter;src:url('../codex-ux/preview-assets/Inter.ttf') format('truetype');font-display:swap}
+
+:root{
+  --ink:#0A0A0A; --ink-2:#4A4A4A; --paper:#F2F2F2;
+  --glass:rgba(255,255,255,.34); --glass-line:rgba(255,255,255,.82);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1d1d1f;display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased;color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #FF6A1A;outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* device + artboard. The artboard always keeps the mockup ratio 852:1846 so every control sits exactly on the
+   printed artwork; on phones with another shape the spare edges show a soft blurred extension of the same image. */
+.device{border-radius:46px;padding:9px;background:#050505;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.phone{position:relative;height:min(calc(100vh - 40px),860px);aspect-ratio:852/1846;border-radius:38px;overflow:hidden;background:var(--paper);container-type:size;display:grid;place-items:center}
+.phone::before{content:"";position:absolute;inset:-40px;background:var(--fill,none) center/cover;filter:blur(28px) saturate(.9);opacity:.85;transition:background-image .4s}
+.art{position:relative;width:min(100cqw,calc(100cqh * 852 / 1846));aspect-ratio:852/1846;container-type:inline-size;overflow:hidden}
+@media (max-width:520px){body{display:block;background:var(--paper)}.device{width:100vw;height:100dvh;border-radius:0;padding:0;box-shadow:none}.phone{border-radius:0;width:100vw;height:100dvh;aspect-ratio:auto}}
+
+/* steps */
+.step{position:absolute;inset:0;background-size:100% 100%;background-position:center;visibility:hidden;opacity:0;transform:translateX(6%);transition:opacity .42s var(--ease),transform .42s var(--ease),visibility 0s .42s}
+.step.on{visibility:visible;opacity:1;transform:none;transition:opacity .42s var(--ease),transform .42s var(--ease),visibility 0s}
+.step.out{visibility:visible;opacity:0;transform:translateX(-6%)}
+.s-welcome{background-image:url(assets/welcome.png)}
+.s-priorities{background-image:url(assets/priorities.png)}
+.s-autonomy{background-image:url(assets/autonomy.png)}
+.abs{position:absolute}
+
+/* top text buttons (Skip / Back) */
+.toplink{position:absolute;right:4.2%;top:2.6%;min-width:48px;min-height:48px;padding:0 8px;display:flex;align-items:center;justify-content:center;font-size:calc(100cqw * 34 / 852);font-weight:500;color:var(--ink)}
+
+/* frosted glass pill (shared) */
+.glass{background:var(--glass);border:1.5px solid var(--glass-line);backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px rgba(0,0,0,.08)}
+
+/* primary pill with the orange motion knob */
+.cta{position:absolute;border-radius:999px;display:flex;align-items:center;overflow:hidden;transition:transform 90ms var(--ease)}
+.cta:active{transform:scale(.985)}
+.cta .label{position:absolute;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.cta .arrow{position:absolute;top:50%;transform:translateY(-50%);height:34%;aspect-ratio:1}
+.cta .arrow svg{width:100%;height:100%;stroke:var(--ink);stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* the orange knob: a capsule of motion-blurred light (pure CSS) */
+.knob{position:absolute;top:50%;transform:translateY(-50%);border-radius:999px;overflow:hidden;
+  background:
+    linear-gradient(180deg,transparent 41%,rgba(255,246,226,.95) 48%,#fff 50%,rgba(255,226,180,.9) 52%,transparent 59%),
+    linear-gradient(180deg,transparent 22%,rgba(255,150,70,.85) 29%,transparent 35%,transparent 65%,rgba(255,150,70,.75) 71%,transparent 78%),
+    linear-gradient(90deg,#3a0f03 0%,#b8360a 14%,#ff5b12 34%,#ff7a2a 52%,#e8480c 72%,#9a2a06 88%,#3a0f03 100%);
+  box-shadow:inset 0 0 0 1px rgba(40,10,2,.6),inset 0 -6px 12px rgba(40,8,0,.55),inset 0 6px 10px rgba(255,190,140,.25),0 6px 18px rgba(230,70,10,.35);
+  transition:left .3s var(--ease)}
+.knob::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.0) 30%,rgba(255,240,215,.75) 50%,rgba(255,255,255,0) 70%,transparent 100%);background-size:220% 100%;mix-blend-mode:screen;animation:sweep 2.6s var(--ease) infinite}
+.knob::after{content:"";position:absolute;inset:-20% -10%;background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(255,200,150,.12) 3px 4px);filter:blur(.6px)}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+/* soft streak variant (priorities Continue): light only, no capsule edge */
+.knob.soft{background:linear-gradient(90deg,rgba(255,90,20,0) 0%,rgba(255,90,20,.55) 18%,#ff6a1a 45%,#ffb27a 62%,rgba(255,106,26,.6) 82%,rgba(255,90,20,0) 100%);
+  box-shadow:none;filter:blur(2.4px)}
+.knob.soft::after{display:none}
+.cta.go .knob{left:var(--knob-end)!important}
+
+/* priorities: selectable pills */
+.opt{position:absolute;border-radius:999px;display:flex;align-items:center;text-align:left;transition:background .2s var(--ease),color .2s var(--ease),border-color .2s,transform 90ms var(--ease)}
+.opt:active{transform:scale(.985)}
+.opt .ic{position:absolute;top:50%;transform:translateY(-50%);width:calc(100cqw * 60 / 852);height:calc(100cqw * 60 / 852)}
+.opt .ic svg{width:100%;height:100%;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.opt .tx{position:absolute;font-weight:600;letter-spacing:-.01em}
+.opt[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+
+/* autonomy: radio cards */
+.card{position:absolute;border-radius:calc(100cqw * 34 / 852);text-align:left;overflow:hidden;transition:background .25s var(--ease),color .25s var(--ease),box-shadow .25s,transform 90ms var(--ease)}
+.card:active{transform:scale(.985)}
+.card .t{position:absolute;font-weight:650;letter-spacing:-.015em}
+.card .d{position:absolute;color:#4A4A4A;transition:color .25s}
+.card .radio{position:absolute;top:50%;transform:translateY(-50%);border-radius:50%;border:calc(100cqw * 3 / 852) solid #555;transition:all .25s var(--ease)}
+.card .glow{position:absolute;inset:0;opacity:0;transition:opacity .3s var(--ease);pointer-events:none;
+  background:radial-gradient(60% 120% at -6% 70%,rgba(255,96,20,.95) 0%,rgba(255,96,20,.55) 22%,rgba(255,96,20,0) 55%),
+             linear-gradient(90deg,rgba(255,120,40,.0) 0%,rgba(255,140,60,.25) 8%,rgba(0,0,0,0) 30%)}
+.card[aria-checked="true"]{background:linear-gradient(90deg,#3a2a24 0%,#2b2b2b 30%,#3b3b3b 100%);border-color:rgba(255,255,255,.35);color:#fff;
+  box-shadow:0 18px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.18)}
+.card[aria-checked="true"] .glow{opacity:1}
+.card[aria-checked="true"] .d{color:rgba(255,255,255,.88)}
+.card[aria-checked="true"] .radio{border-color:#fff;box-shadow:inset 0 0 0 calc(100cqw * 6 / 852) #2b2b2b;background:#fff}
+
+/* page-change light streak that sweeps across the screen */
+.streak{position:absolute;left:-60%;width:60%;height:calc(100cqw * 22 / 852);top:72%;pointer-events:none;z-index:20;opacity:0;
+  background:linear-gradient(90deg,rgba(255,90,20,0),#ff5b12 40%,#fff1dc 62%,#ff7a2a 75%,rgba(255,90,20,0));filter:blur(3px)}
+.streak.run{animation:streak .55s var(--ease)}
+@keyframes streak{0%{left:-60%;opacity:0}15%{opacity:1}100%{left:110%;opacity:0}}
+
+/* finish */
+.s-done{background-image:url(assets/welcome.png)}
+.s-done .veil{position:absolute;inset:0;background:rgba(242,242,242,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.done-card{position:absolute;left:7%;right:7%;top:30%;border-radius:calc(100cqw * 40 / 852);padding:calc(100cqw * 48 / 852);text-align:left}
+.done-card h2{font-size:calc(100cqw * 64 / 852);line-height:1.02;font-weight:650;letter-spacing:-.035em}
+.done-card h2 span{color:#6B6B6B}
+.done-card p{font-size:calc(100cqw * 30 / 852);line-height:1.45;color:#3F3F3F;margin-top:calc(100cqw * 18 / 852)}
+.done-card dl{margin-top:calc(100cqw * 30 / 852);display:grid;grid-template-columns:auto 1fr;gap:calc(100cqw * 12 / 852) calc(100cqw * 24 / 852);font-size:calc(100cqw * 28 / 852)}
+.done-card dt{color:#5A5A5A}
+.done-card dd{font-weight:600}
+.again{margin-top:calc(100cqw * 36 / 852);min-height:48px;font-size:calc(100cqw * 30 / 852);font-weight:600;text-decoration:underline}
+
+@media (prefers-reduced-motion:reduce){
+  .step,.step.on,.step.out{transform:none!important;transition:opacity .12s linear,visibility 0s!important}
+  .knob::before,.streak.run{animation:none!important}
+  .knob{transition:none}
+}
+h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus{outline:none}
+
+/* ---------- step 2 · What should STEER call you? (headline, field, logo and dots are code; background is the user's) ---------- */
+.s-name{background-image:url(assets/name.png)}
+.brand{position:absolute;left:7.04%;top:4.3%;height:3.4%;display:flex;align-items:center;gap:calc(100cqw * 18 / 852);color:var(--ink)}
+.brand svg{height:100%;aspect-ratio:1;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.brand b{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:.01em;font-size:calc(100cqw * 38 / 852)}
+.dots{position:absolute;left:50%;transform:translateX(-50%);top:5.35%;display:flex;gap:calc(100cqw * 12 / 852);z-index:2}
+.dots i{width:calc(100cqw * 17 / 852);aspect-ratio:1;border-radius:50%;background:#B9B9B9}
+.dots i.on{background:var(--ink)}
+.patch{position:absolute;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+
+.head{position:absolute;left:7.04%;right:6%;top:12.6%;margin:0;font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.04em;line-height:.98;font-size:calc(100cqw * 94 / 852)}
+.head .l1{color:var(--ink)} .head .l2{color:#7C7C7C}
+.wd{display:inline-block;opacity:0;transform:translateX(-22px);filter:blur(9px);will-change:transform,filter}
+.wd.in{opacity:1;transform:none;filter:none;transition:opacity .5s var(--ease),transform .55s var(--ease),filter .55s var(--ease)}
+.wd.leave{opacity:0;transform:translateX(26px);filter:blur(9px);transition:all .32s var(--ease)}
+.sub{position:absolute;left:7.04%;right:8%;top:25.6%;font-size:calc(100cqw * 30 / 852);line-height:1.4;color:#4F4F4F;transition:opacity .3s}
+
+.field{position:absolute;left:7.04%;width:85.92%;top:30.6%;height:8.9%;border-radius:999px;cursor:text}
+.field input{position:absolute;inset:0;width:100%;height:100%;border:0;outline:0;background:transparent;color:transparent;caret-color:transparent;
+  padding:0 7%;font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:calc(100cqw * 62 / 852);border-radius:999px}
+.field input::selection{background:rgba(255,106,26,.25);color:transparent}
+.field:focus-within{border-color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 calc(100cqw * 5 / 852) rgba(255,106,26,.28),0 14px 34px rgba(0,0,0,.10)}
+.typed{position:absolute;left:7%;right:7%;top:0;bottom:0;display:flex;align-items:center;pointer-events:none;white-space:pre;overflow:hidden;
+  font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:calc(100cqw * 62 / 852);color:var(--ink)}
+.typed .ph{color:#8A8A8A;font-weight:500}
+.typed .ch{display:inline-block}
+.typed .ch.new{animation:land .34s var(--ease)}
+@keyframes land{from{opacity:0;transform:translateX(-16px);filter:blur(7px)}to{opacity:1;transform:none;filter:none}}
+.typed .cur{display:inline-block;width:calc(100cqw * 6 / 852);height:58%;margin-left:calc(100cqw * 6 / 852);border-radius:4px;
+  background:linear-gradient(180deg,#FFB27A,#FF5B12 55%,#B8360A);box-shadow:0 0 12px rgba(255,91,18,.65);animation:blink 1.1s steps(1) infinite}
+.field:not(:focus-within) .typed .cur{opacity:0;animation:none}
+@keyframes blink{50%{opacity:.25}}
+.sweepline{position:absolute;left:7%;bottom:20%;height:calc(100cqw * 6 / 852);width:0;border-radius:4px;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,rgba(255,91,18,0),#FF5B12 55%,#FFF1DC 85%,rgba(255,255,255,0));filter:blur(1.5px)}
+.sweepline.run{animation:under .5s var(--ease)}
+@keyframes under{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+.hint{position:absolute;left:9.5%;top:40.3%;font-size:calc(100cqw * 26 / 852);color:#4F4F4F}
+.cta[aria-disabled="true"]{opacity:.55}
+.notnow{position:absolute;left:0;right:0;top:53.4%;margin:auto;width:max-content;min-height:48px;padding:0 12px;font-size:calc(100cqw * 30 / 852);font-weight:500;text-decoration:underline;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.wd,.wd.in,.wd.leave{filter:none!important;transform:none!important}.typed .ch.new,.sweepline.run{animation:none}.typed .cur{animation:none}}
+
+/* ---------- intro effects ----------
+   Glitch: on screens whose headline is printed in the artwork, a copy of the headline region (same image, same
+   position) is sliced, shifted and echoed in orange, then settles exactly onto the printed text and disappears.
+   Fall: on the name screen the headline is live text, so each letter drops into place. */
+.gl{position:absolute;pointer-events:none;opacity:0;z-index:3}
+.gl .lay{position:absolute;inset:0;background:inherit}
+.gl .cover{position:absolute;inset:-6%;background:inherit;filter:blur(18px);opacity:0}
+.gl.play{opacity:1}
+.gl.play .cover{animation:glCover .75s var(--ease) forwards}
+.gl.play .a{animation:glA .8s steps(1,end) forwards}
+.gl.play .b{animation:glB .8s steps(1,end) forwards;filter:sepia(1) saturate(7) hue-rotate(-18deg) brightness(1.05);mix-blend-mode:multiply}
+.gl.done{opacity:0;transition:opacity .2s}
+@keyframes glCover{0%{opacity:1}55%{opacity:.9}100%{opacity:0}}
+@keyframes glA{
+  0%{clip-path:inset(12% 0 78% 0);transform:translateX(-14px)}
+  8%{clip-path:inset(46% 0 30% 0);transform:translateX(12px)}
+  16%{clip-path:inset(72% 0 8% 0);transform:translateX(-8px)}
+  24%{clip-path:inset(24% 0 52% 0);transform:translateX(9px)}
+  32%{clip-path:inset(0 0 60% 0);transform:translateX(-5px)}
+  40%{clip-path:inset(38% 0 0 0);transform:translateX(4px)}
+  50%{clip-path:inset(0);transform:translateX(-2px)}
+  62%{clip-path:inset(0);transform:translateX(1px)}
+  72%,100%{clip-path:inset(0);transform:none}}
+@keyframes glB{
+  0%{clip-path:inset(30% 0 50% 0);transform:translateX(16px);opacity:.9}
+  10%{clip-path:inset(60% 0 22% 0);transform:translateX(-12px);opacity:.8}
+  20%{clip-path:inset(8% 0 70% 0);transform:translateX(10px);opacity:.8}
+  30%{clip-path:inset(50% 0 30% 0);transform:translateX(-6px);opacity:.6}
+  42%{clip-path:inset(0);transform:translateX(5px);opacity:.45}
+  56%{clip-path:inset(0);transform:translateX(-2px);opacity:.25}
+  70%,100%{clip-path:inset(0);transform:none;opacity:0}}
+
+/* letters falling into place (live-text headline) */
+.lt{display:inline-block;opacity:0;transform:translateY(-55%) rotate(-6deg);filter:blur(6px);will-change:transform,filter}
+.lt.in{opacity:1;transform:none;filter:none;transition:opacity .35s var(--ease),transform .55s cubic-bezier(.2,1.25,.35,1),filter .4s var(--ease)}
+.wd.fall{opacity:1;transform:none;filter:none}
+
+@media (prefers-reduced-motion:reduce){.gl{display:none}.lt,.lt.in{transform:none!important;filter:none!important;transition:opacity .12s linear!important}}
+.screen-calm .gl{display:none}
+.wd.fall.leave{opacity:0;transform:translateX(26px);filter:blur(9px);transition:all .32s var(--ease)}
+
+/* ---------- headlines as live text that falls into place (replaces the glitch) ---------- */
+.erase{position:absolute;pointer-events:none;z-index:1;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);
+  mask-composite:intersect}
+.hl{position:absolute;z-index:2;margin:0;font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.026em;pointer-events:none}
+.hl .k{color:#0A0A0A} .hl .g{color:#8E8E8E}
+.hl .ln{display:block;white-space:nowrap}
+.hsub{position:absolute;z-index:2;margin:0;font-family:Inter,sans-serif;line-height:1.38;color:#5E5E5E;opacity:0;transform:translateY(10px);transition:opacity .5s var(--ease),transform .6s var(--ease)}
+.hsub.in{opacity:1;transform:none}
+/* the fall: from above, tilted and blurred, landing with a small bounce */
+.lt{display:inline-block;opacity:0;transform:translateY(-140%) rotate(var(--r,-8deg)) scale(1.08);filter:blur(5px);will-change:transform,filter}
+.lt.in{opacity:1;transform:none;filter:none;
+  transition:opacity .28s var(--ease),transform .7s cubic-bezier(.22,1.45,.36,1),filter .45s var(--ease)}
+.gl{display:none!important}
+@media (prefers-reduced-motion:reduce){.lt,.lt.in{transform:none!important;filter:none!important;transition:opacity .12s linear!important}.hsub{transform:none!important}}
+
+.toplink{z-index:4}
+.s-done .toplink{z-index:5}
+.toplink{top:calc(5.85% - 24px)}
+
+/* ---------- real-phone safe areas ----------
+   The artwork (and every control placed on it) always sits inside the safe part of the screen: below the status
+   bar / notch / camera hole and above the home indicator / gesture bar. The blurred extension of the same image
+   fills those strips, so nothing looks cut off. env() values come from iOS and Android (viewport-fit=cover). */
+.phone{padding:max(env(safe-area-inset-top),0px) max(env(safe-area-inset-right),0px) max(env(safe-area-inset-bottom),0px) max(env(safe-area-inset-left),0px);box-sizing:border-box}
+/* (container units measure the padded content box, so .art already fits inside the safe area)
+   desktop preview: show an iPhone-style status bar and home indicator so the fit can be judged */
+@media (min-width:521px){
+  .phone{padding:50px 0 26px}
+  .device .phone::after{content:"";position:absolute;left:50%;bottom:9px;width:36%;height:5px;border-radius:3px;background:#111;transform:translateX(-50%);z-index:9}
+  .sbar{position:absolute;top:0;left:0;right:0;height:50px;display:flex;align-items:center;justify-content:space-between;padding:6px 26px 0;font:600 15px Inter,sans-serif;color:#111;z-index:9;pointer-events:none}
+  .sbar .island{position:absolute;left:50%;top:11px;width:30%;height:28px;border-radius:16px;background:#000;transform:translateX(-50%)}
+  .sbar .bat{width:24px;height:11px;border:1.5px solid #111;border-radius:3px;position:relative}
+  .sbar .bat::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:#111;border-radius:1px}
+}
+@media (max-width:520px){.sbar{display:none}}
+
+/* text-free backgrounds (18 Nov): logo, headlines and the giant word are all live */
+.s-done{background-image:url(assets/done.png)}
+.s-done .veil{background:rgba(242,242,242,.38)}
+.wordmark{position:absolute;left:0;right:0;bottom:-2.2%;text-align:center;z-index:2;pointer-events:none;
+  font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.055em;line-height:.8;color:#fff;
+  font-size:calc(100cqw * 330 / 852)}
+/* finish: let the coat figure walk into view under the card */
+.s-done .veil{background:linear-gradient(180deg,rgba(242,242,242,.55) 0%,rgba(242,242,242,.25) 45%,rgba(242,242,242,0) 70%);backdrop-filter:none;-webkit-backdrop-filter:none}
+.done-card{top:13%}
+.wordmark{font-size:calc(100cqw * 365 / 852);bottom:-3%}
+/* never let the frame scroll (focus could shift it by the blurred edge layer); clip instead of hidden */
+.phone,.art{overflow:clip}
+
+/* first version: the artwork fills the whole phone, edge to edge */
+.phone{padding:0!important}.sbar{display:none!important}.device .phone::after{display:none!important}

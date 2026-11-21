@@ -29,6 +29,7 @@ from .models import (
     EduAssignment,
     EduClassroomStudent,
     EduCourse,
+    EduLearningGoal,
     EduLessonPlan,
     EduMarkingDraft,
     EduSkillRoadmap,
@@ -1260,3 +1261,357 @@ async def create_skill_roadmap(
     session.add(roadmap)
     await session.flush()
     return roadmap
+
+
+
+# ---------------------------------------------------------------------------
+# Learning Goals (#19): End-to-end goal planner, tracker, and auto-replanner
+# ---------------------------------------------------------------------------
+
+
+def parse_goal_deadline(deadline_raw: str | datetime) -> datetime:
+    """Parse an ISO deadline or relative expression ('in N days', 'in N weeks') into UTC datetime."""
+    if isinstance(deadline_raw, datetime):
+        return deadline_raw if deadline_raw.tzinfo else deadline_raw.replace(tzinfo=timezone.utc)
+    raw = str(deadline_raw).strip().lower()
+    now = utcnow()
+    if raw.startswith("in "):
+        match_days = re.search(r"in\s+(\d+)\s+day", raw)
+        if match_days:
+            return now + timedelta(days=int(match_days.group(1)))
+        match_weeks = re.search(r"in\s+(\d+)\s+week", raw)
+        if match_weeks:
+            return now + timedelta(weeks=int(match_weeks.group(1)))
+    try:
+        dt = datetime.fromisoformat(str(deadline_raw).replace("Z", "+00:00"))
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    except Exception as exc:
+        raise ValueError(
+            f"Invalid deadline '{deadline_raw}'. Expected ISO format (e.g. '2026-12-31') or 'in N days'."
+        ) from exc
+
+
+async def create_learning_goal(
+    session: AsyncSession,
+    user_id: str,
+    goal: str,
+    deadline: str | datetime,
+    *,
+    course: dict[str, Any] | None = None,
+    resources: list[dict[str, Any]] | None = None,
+    target_daily_minutes: int = 45,
+    schedule_study_blocks: bool = False,
+) -> EduLearningGoal:
+    """Create a structured learning goal, break down syllabus/resources, and build day-by-day tasks."""
+    clean_goal = goal.strip()
+    if not clean_goal:
+        raise ValueError("goal cannot be empty.")
+
+    target_dt = parse_goal_deadline(deadline)
+    now = utcnow()
+    days_left = (target_dt.date() - now.date()).days
+    if days_left < 1:
+        raise ValueError("Deadline must be at least 1 day in the future.")
+
+    clean_course = dict(course or {})
+    raw_resources = list(resources or [])
+    clean_resources: list[dict[str, Any]] = []
+    for idx, r in enumerate(raw_resources, 1):
+        item = dict(r)
+        if "id" not in item:
+            item["id"] = f"res_{idx}"
+        clean_resources.append(item)
+
+    # Extract syllabus units / topics if available
+    syllabus_text = str(clean_course.get("syllabus") or clean_course.get("outline") or "").strip()
+    syllabus_lines = [
+        line.strip("- *#1234567890.").strip()
+        for line in syllabus_text.splitlines()
+        if line.strip() and len(line.strip()) > 3
+    ]
+
+    total_days = min(days_left, 180)  # capped horizon
+    milestones: list[dict[str, Any]] = []
+
+    for d in range(1, total_days + 1):
+        day_date = now.date() + timedelta(days=d)
+        if d == total_days:
+            focus_title = "Final Review & Exam Readiness Checklist"
+            focus_desc = "Consolidate all notes, review weak cards, and complete final practice quiz."
+            linked_ids = [r["id"] for r in clean_resources]
+        elif d == total_days - 1 and total_days > 2:
+            focus_title = "Comprehensive Mock Exam & Practice Quiz"
+            focus_desc = "Test overall knowledge under timed conditions; identify weak areas."
+            linked_ids = [r["id"] for r in clean_resources]
+        else:
+            if syllabus_lines:
+                topic = syllabus_lines[(d - 1) % len(syllabus_lines)]
+                focus_title = f"Topic {d}: {topic}"
+            else:
+                focus_title = f"Study Session {d}: Core Concepts & Drills"
+            focus_desc = f"Study material for {clean_goal}, review notes, and work through active exercises."
+            linked_ids = [clean_resources[(d - 1) % len(clean_resources)]["id"]] if clean_resources else []
+
+        # Create user task linked to this goal day
+        res_summary = ", ".join(linked_ids) if linked_ids else "none"
+        task_record = await tasks.create_task(
+            session,
+            user_id,
+            title=f"[{clean_goal}] Day {d}: {focus_title}",
+            notes=f"{focus_desc}\nLinked resources: {res_summary}",
+            priority=2,
+            due_at=day_date.isoformat(),
+            source="agent",
+        )
+
+        cal_event_id: str | None = None
+        if schedule_study_blocks:
+            try:
+                starts_at = datetime.combine(day_date, datetime.min.time().replace(hour=18)).replace(
+                    tzinfo=timezone.utc
+                )
+                ends_at = starts_at + timedelta(minutes=max(15, int(target_daily_minutes)))
+                evt = await calendar_service.create_event(
+                    session,
+                    user_id,
+                    title=f"[Study] {clean_goal} - Day {d}",
+                    starts_at=starts_at.isoformat(),
+                    ends_at=ends_at.isoformat(),
+                    notes=focus_title,
+                )
+                cal_event_id = evt.id
+            except Exception:
+                cal_event_id = None
+
+        milestones.append(
+            {
+                "day": d,
+                "date": day_date.isoformat(),
+                "title": focus_title,
+                "description": focus_desc,
+                "resource_ids": linked_ids,
+                "task_id": task_record.id,
+                "calendar_event_id": cal_event_id,
+                "status": "open",
+            }
+        )
+
+    goal_obj = EduLearningGoal(
+        user_id=user_id,
+        goal=clean_goal,
+        deadline=target_dt,
+        course=clean_course,
+        resources=clean_resources,
+        plan={
+            "target_daily_minutes": int(target_daily_minutes),
+            "total_days": total_days,
+            "created_at": now.isoformat(),
+            "milestones": milestones,
+        },
+        status="active",
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(goal_obj)
+    await session.flush()
+    return goal_obj
+
+
+async def get_learning_goal(session: AsyncSession, user_id: str, goal_id: str) -> EduLearningGoal:
+    """Retrieve learning goal and sync milestone statuses with actual task records."""
+    stmt = select(EduLearningGoal).where(EduLearningGoal.id == goal_id, EduLearningGoal.user_id == user_id)
+    goal = (await session.execute(stmt)).scalars().first()
+    if not goal:
+        raise LookupError(f"Learning goal '{goal_id}' not found.")
+
+    # Synchronize milestone task statuses with live tasks table
+    milestones = (goal.plan or {}).get("milestones", [])
+    task_ids = [m["task_id"] for m in milestones if m.get("task_id")]
+    if task_ids:
+        t_stmt = select(tasks.Task).where(tasks.Task.id.in_(task_ids))
+        db_tasks = {t.id: t for t in (await session.execute(t_stmt)).scalars().all()}
+        modified = False
+        for m in milestones:
+            tid = m.get("task_id")
+            if tid in db_tasks:
+                actual = "done" if db_tasks[tid].status == "done" else "open"
+                if m.get("status") != actual:
+                    m["status"] = actual
+                    modified = True
+        if modified:
+            goal.plan["milestones"] = milestones
+            session.add(goal)
+            await session.flush()
+
+    return goal
+
+
+async def list_learning_goals(
+    session: AsyncSession,
+    user_id: str,
+    *,
+    status: str | None = None,
+) -> list[EduLearningGoal]:
+    """List all learning goals for a user, optionally filtered by status."""
+    stmt = select(EduLearningGoal).where(EduLearningGoal.user_id == user_id)
+    if status:
+        stmt = stmt.where(EduLearningGoal.status == status)
+    stmt = stmt.order_by(EduLearningGoal.deadline.asc())
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def update_learning_goal(
+    session: AsyncSession,
+    user_id: str,
+    goal_id: str,
+    updates: dict[str, Any],
+) -> EduLearningGoal:
+    """Update goal attributes, course details, status, or target deadline."""
+    goal = await get_learning_goal(session, user_id, goal_id)
+    if "goal" in updates and str(updates["goal"]).strip():
+        goal.goal = str(updates["goal"]).strip()
+    if "deadline" in updates and updates["deadline"]:
+        goal.deadline = parse_goal_deadline(updates["deadline"])
+    if "course" in updates and isinstance(updates["course"], dict):
+        current_course = dict(goal.course or {})
+        current_course.update(updates["course"])
+        goal.course = current_course
+    if "status" in updates and str(updates["status"]) in ("active", "completed", "paused", "abandoned"):
+        goal.status = str(updates["status"])
+
+    goal.updated_at = utcnow()
+    session.add(goal)
+    await session.flush()
+    return goal
+
+
+async def add_goal_resource(
+    session: AsyncSession,
+    user_id: str,
+    goal_id: str,
+    resource: dict[str, Any],
+) -> EduLearningGoal:
+    """Add a book, document, website, or YouTube video to the learning goal's resource library."""
+    goal = await get_learning_goal(session, user_id, goal_id)
+    res_list = list(goal.resources or [])
+    new_res = dict(resource)
+    if "id" not in new_res:
+        new_res["id"] = f"res_{len(res_list) + 1}"
+
+    # If YouTube link provided, try to fetch video transcript metadata
+    if new_res.get("kind") == "youtube" and new_res.get("url"):
+        try:
+            from .youtube import get_youtube_transcript
+
+            t_data = await get_youtube_transcript(str(new_res["url"]))
+            new_res["video_id"] = t_data["video_id"]
+            new_res["duration_seconds"] = t_data["duration_seconds"]
+            new_res["snippet_count"] = t_data["snippet_count"]
+            new_res["transcript_preview"] = t_data["text"][:300]
+        except Exception as exc:
+            logger.info("Could not auto-fetch YouTube transcript for %s: %s", new_res.get("url"), exc)
+
+    res_list.append(new_res)
+    goal.resources = res_list
+    goal.updated_at = utcnow()
+    session.add(goal)
+    await session.flush()
+    return goal
+
+
+async def replan_learning_goal(
+    session: AsyncSession,
+    user_id: str,
+    goal_id: str,
+    *,
+    new_deadline: str | datetime | None = None,
+) -> dict[str, Any]:
+    """Re-plan unfinished tasks when study sessions are missed or overdue.
+
+    Redistributes remaining tasks evenly across available days up to the deadline.
+    Approval not required since it only modifies the user's personal study plan.
+    """
+    goal = await get_learning_goal(session, user_id, goal_id)
+    if new_deadline:
+        goal.deadline = parse_goal_deadline(new_deadline)
+
+    now = utcnow()
+    today = now.date()
+    target_date = (goal.deadline if goal.deadline.tzinfo else goal.deadline.replace(tzinfo=timezone.utc)).date()
+    remaining_days = (target_date - today).days
+    if remaining_days < 1:
+        raise ValueError("Cannot replan: deadline is today or in the past. Please update deadline first.")
+
+    milestones = list((goal.plan or {}).get("milestones", []))
+    open_milestones = [m for m in milestones if m.get("status") != "done"]
+
+    if not open_milestones:
+        return {
+            "goal_id": goal.id,
+            "goal": goal.goal,
+            "days_left": remaining_days,
+            "changes": [],
+            "plan": goal.plan,
+            "message": "All milestones are completed. No rescheduling needed.",
+        }
+
+    changes: list[dict[str, Any]] = []
+
+    for idx, m in enumerate(open_milestones):
+        day_offset = int(idx * remaining_days / len(open_milestones))
+        new_date_iso = (today + timedelta(days=day_offset)).isoformat()
+        old_date_iso = m.get("date")
+
+        if old_date_iso != new_date_iso:
+            m["date"] = new_date_iso
+            tid = m.get("task_id")
+            if tid:
+                t_stmt = select(tasks.Task).where(tasks.Task.id == tid)
+                t = (await session.execute(t_stmt)).scalars().first()
+                if t:
+                    t.due_at = tasks.parse_dt(new_date_iso)
+                    session.add(t)
+
+            changes.append(
+                {
+                    "task_id": tid,
+                    "title": m.get("title"),
+                    "old_date": old_date_iso,
+                    "new_date": new_date_iso,
+                    "reason": "Rescheduled missed or pending study session across remaining days",
+                }
+            )
+
+    goal.plan["milestones"] = milestones
+    goal.plan["last_replanned_at"] = now.isoformat()
+    goal.updated_at = now
+    session.add(goal)
+    await session.flush()
+
+    return {
+        "goal_id": goal.id,
+        "goal": goal.goal,
+        "days_left": remaining_days,
+        "changes": changes,
+        "plan": goal.plan,
+        "message": f"Successfully replanned {len(changes)} study task(s) across remaining {remaining_days} day(s).",
+    }
+
+
+async def get_goal_progress(session: AsyncSession, user_id: str, goal_id: str) -> dict[str, Any]:
+    """Calculate comprehensive progress, overdue metrics, and next upcoming study task."""
+    goal = await get_learning_goal(session, user_id, goal_id)
+    data = goal.to_dict()
+    milestones = (goal.plan or {}).get("milestones", [])
+    next_task = next((m for m in milestones if m.get("status") != "done"), None)
+
+    return {
+        "goal_id": goal.id,
+        "goal": goal.goal,
+        "deadline": goal.deadline.isoformat(),
+        "days_left": data["days_left"],
+        "progress": data["progress"],
+        "next_task": next_task,
+        "resources_count": len(goal.resources or []),
+        "resources": goal.resources or [],
+    }

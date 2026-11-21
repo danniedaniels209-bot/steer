@@ -2,12 +2,29 @@ import type { SessionVault } from '../auth/vault';
 import { Mutex } from '../lib/mutex';
 import { ApiError, responseError } from './errors';
 import type {
-  AgentResult, AIPreferences, Approval, AuthResponse, Briefing, ChatMessage, Device, DeviceRegistration, DeviceSignOut,
+  AgentCommandInput, AgentCommandResult, AgentCommands, AgentResult, AgentSkill, AgentSkillInput, AgentSkillPatch,
+  AgentSkillSummary, AIPreferences, Approval, AuthResponse, Briefing, ChatMessage, Device, DeviceRegistration, DeviceSignOut,
   DocumentSpecInput, FileExportInput, GeneratedFile, GeneratedImage, ImageGenerateInput, ImageOptions, JsonObject,
+  KeyGuideResponse, KeyGuidesResponse, PeopleCall,
   Platform, RegisterDeviceInput, RegisterInput, SearchKeyGuide, SearchKeyStatus, SearchKeyTest, Session,
   SpreadsheetInput, SyncPull, SyncPush, SyncWrite, Task, TokenPair, VersionState, VoiceChatInput, VoiceChatResult,
 } from './types';
 export { ApiError } from './errors';
+
+/* The engine sends UTC times without a zone marker ("2026-11-20T18:26:10.8"). Read as-is, phones would treat them
+   as local time and every clock, "x min ago" and due date would be off by the phone's UTC offset. Mark them UTC. */
+const NAIVE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+export function utcTimes<T>(value: T, depth = 0): T {
+  if (depth > 12 || value == null) return value;
+  if (typeof value === 'string') return (NAIVE_TIME.test(value) ? `${value}Z` : value) as unknown as T;
+  if (Array.isArray(value)) return value.map((v) => utcTimes(v, depth + 1)) as unknown as T;
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = utcTimes(v, depth + 1);
+    return out as T;
+  }
+  return value;
+}
 
 export class AuthenticationRequired extends Error {
   constructor() { super('Sign in to continue'); this.name = 'AuthenticationRequired'; }
@@ -303,10 +320,12 @@ export class ApiClient {
     await this.ensureAwake();
     const response = await this.send(path, {});
     if (!response.ok) throw await this.rejected(response);
-    return (response.status === 204 ? undefined : await response.json()) as T;
+    return (response.status === 204 ? undefined : utcTimes(await response.json())) as T;
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    // A FormData passed as `body` is a file upload: send it as multipart, never as JSON text.
+    if (typeof FormData !== 'undefined' && options.body instanceof FormData) options = { ...options, multipart: options.body, body: undefined };
     const epoch = this.epoch;
     await this.restore();
     this.assertEpoch(epoch);
@@ -352,12 +371,18 @@ export class ApiClient {
       const bytes = new Uint8Array(await readAudioBytes(response, options.signal));
       if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new Error('Invalid speech audio size');
       data = bytes as T;
-    } else data = response.status === 204 ? undefined as T : await response.json() as T;
+    } else data = response.status === 204 ? undefined as T : utcTimes(await response.json()) as T;
     this.assertEpoch(epoch);
     if (options.signal?.aborted) throw new Error('Voice request cancelled');
     return data;
   }
 
+  keyGuides(): Promise<KeyGuidesResponse> {
+    return this.request('/v1/ai/key-guides');
+  }
+  keyGuide(provider: string): Promise<KeyGuideResponse> {
+    return this.request(`/v1/ai/key-guides?provider=${encodeURIComponent(provider)}`);
+  }
   aiPreferences(signal?: AbortSignal, expectedScope?: string): Promise<AIPreferences> {
     return this.request('/v1/ai/preferences', { signal, expectedScope });
   }
@@ -392,8 +417,37 @@ export class ApiClient {
   reject(id: string, note?: string): Promise<{ id: string; status: string }> {
     return this.request(`/v1/approvals/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
   }
-  run(goal: string, history: ChatMessage[] = []): Promise<AgentResult> {
-    return this.request('/v1/agent/run', { method: 'POST', body: { goal, history, mode: 'interactive' }, timeoutMs: 120_000 });
+  run(goal: string, history: ChatMessage[] = [], model?: string): Promise<AgentResult> {
+    return this.request('/v1/agent/run', { method: 'POST', body: { goal, history, mode: 'interactive', model }, timeoutMs: 120_000 });
+  }
+  answerRun(runId: string, answer: string | string[]): Promise<AgentResult> {
+    return this.request(`/v1/agent/runs/${encodeURIComponent(runId)}/answer`,
+      { method: 'POST', body: { answer }, timeoutMs: 120_000 });
+  }
+  agentCommands(): Promise<AgentCommands> {
+    return this.request('/v1/agent/commands');
+  }
+  agentCommand(input: AgentCommandInput): Promise<AgentCommandResult> {
+    return this.request('/v1/agent/command', { method: 'POST', body: input, timeoutMs: 120_000 });
+  }
+  skills(): Promise<AgentSkillSummary[]> {
+    return this.request('/v1/skills');
+  }
+  createSkill(input: AgentSkillInput): Promise<AgentSkill> {
+    return this.request('/v1/skills', { method: 'POST', body: input });
+  }
+  skill(skillId: string): Promise<AgentSkill> {
+    return this.request(`/v1/skills/${encodeURIComponent(skillId)}`);
+  }
+  updateSkill(skillId: string, input: AgentSkillPatch): Promise<AgentSkill> {
+    return this.request(`/v1/skills/${encodeURIComponent(skillId)}`, { method: 'PATCH', body: input });
+  }
+  deleteSkill(skillId: string): Promise<void> {
+    return this.request(`/v1/skills/${encodeURIComponent(skillId)}`, { method: 'DELETE' });
+  }
+  startPeopleCall(conversationId: string, media: 'audio' | 'video', participantIds: string[]): Promise<PeopleCall> {
+    return this.request(`/v1/people/conversations/${encodeURIComponent(conversationId)}/calls`,
+      { method: 'POST', body: { media, participant_ids: participantIds } });
   }
   voiceChat(input: VoiceChatInput, signal?: AbortSignal, expectedScope?: string): Promise<VoiceChatResult> {
     if (Boolean(input.text?.trim()) === Boolean(input.audioUri)) throw new Error('Provide text or one local audio recording');

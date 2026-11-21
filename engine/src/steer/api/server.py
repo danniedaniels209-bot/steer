@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from steer.app_context import AppContext
 
-from . import core, direct_tools, feature_routes, voice_chat
+from . import commands, core, direct_tools, feature_routes, voice_chat
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -31,9 +31,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     app.include_router(direct_tools.router)
     app.include_router(feature_routes.build_router(ctx.registry))
     app.include_router(voice_chat.router)
+    app.include_router(commands.router)
     from .limits import BodySizeLimit
 
     app.add_middleware(BodySizeLimit)  # refuse oversized uploads before they fill memory
+
+    from steer.admin.feature_gate import gate_request
+    app.middleware("http")(gate_request)
+    from .prototype import mount as mount_prototype
+
+    mount_prototype(app)  # development only: the design prototype at /prototype, using this engine
     return app
 
 

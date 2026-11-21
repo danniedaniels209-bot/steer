@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STEER · Onboarding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;650;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="device"><div class="phone" id="phone"><div class="bgl" id="bgA" aria-hidden="true"></div><div class="bgl" id="bgB" aria-hidden="true"></div><div class="pveil" id="pveil" aria-hidden="true"></div><div class="sbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="bat"></span></div><div class="art" id="art">
+
+  <!-- 1 · Welcome -->
+  <section class="step s-welcome" id="welcome" aria-labelledby="h-welcome">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4"/></svg><b>STEER</b></div>
+    <h1 class="sr" id="h-welcome" tabindex="-1">Less to remember. More gets done. STEER plans ahead, prepares useful work and keeps you in control.</h1>
+    <div class="wordmark" aria-hidden="true">steer</div>
+    <button class="toplink" data-skip style="top:calc(4.95% - 24px)">Skip</button>
+    <button class="cta glass" data-next="name" style="left:15.61%;top:42.09%;width:68.66%;height:8.18%;--knob-end:57%">
+      <span class="knob" style="left:4.6%;width:27.7%;height:63%"></span>
+      <span class="label" style="left:40.5%;font-size:calc(100cqw * 39 / 852)">Begin setup</span>
+      <span class="arrow" style="left:84.6%"><svg viewBox="0 0 24 24"><path d="M3 12h17M14 6l6 6-6 6"/></svg></span>
+    </button>
+  </section>
+
+  <!-- 2 · What should STEER call you? (headline, field, logo and dots are code on the user's background) -->
+  <section class="step s-name" id="name" aria-labelledby="h-name">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4"/></svg><b>STEER</b></div>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+    <button class="toplink" data-back="welcome">Back</button>
+    <h1 class="head" id="h-name" tabindex="-1" aria-live="polite"></h1>
+    <p class="sub" id="name-sub">We'll use it to greet you. You can change it later.</p>
+    <label class="field glass" id="field"><span class="sr">Your name</span>
+      <input id="name-input" type="text" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="30" enterkeyhint="next">
+      <span class="typed" id="typed" aria-hidden="true"></span><span class="sweepline" id="sweep"></span>
+    </label>
+    <span class="hint" id="name-hint">First name or nickname</span>
+    <button class="cta glass" id="name-go" aria-disabled="true" style="left:7.04%;top:45%;width:85.92%;height:6.77%;--knob-end:62%">
+      <span class="knob" style="left:4.6%;width:20%;height:62%"></span>
+      <span class="label" style="left:30%;font-size:calc(100cqw * 42 / 852)">Continue</span>
+      <span class="arrow" style="left:86.3%"><svg viewBox="0 0 24 24"><path d="M3 12h17M14 6l6 6-6 6"/></svg></span>
+    </button>
+    <button class="notnow" id="name-skip">Not now</button>
+  </section>
+
+  <!-- 3 · What matters most right now? -->
+  <section class="step s-priorities" id="priorities" aria-labelledby="h-prio">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4"/></svg><b>STEER</b></div>
+    <h1 class="sr" id="h-prio" tabindex="-1">What matters most right now? Choose any that fit. You can change this later. Step 3 of 4.</h1>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+    <button class="toplink" data-back="name">Back</button>
+    <div role="group" aria-label="What matters most" id="prio"></div>
+    <button class="cta glass" data-next="autonomy" style="left:7.04%;top:89.92%;width:85.92%;height:6.77%;--knob-end:62%">
+      <span class="knob soft" style="left:6%;width:17.5%;height:30%"></span>
+      <span class="label" style="left:28%;font-size:calc(100cqw * 42 / 852)">Continue</span>
+      <span class="arrow" style="left:86.3%"><svg viewBox="0 0 24 24"><path d="M3 12h17M14 6l6 6-6 6"/></svg></span>
+    </button>
+  </section>
+
+  <!-- 4 · How far should STEER go? -->
+  <section class="step s-autonomy" id="autonomy" aria-labelledby="h-auto">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4"/></svg><b>STEER</b></div>
+    <h1 class="sr" id="h-auto" tabindex="-1">How far should STEER go? It can prepare work freely. Important actions always wait for your approval. Step 4 of 4.</h1>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    <button class="toplink" data-back="priorities">Back</button>
+    <div role="radiogroup" aria-label="How far should STEER go" id="auto"></div>
+    <button class="cta glass" data-finish style="left:8.57%;top:64.19%;width:82.98%;height:8.13%;--knob-end:58%">
+      <span class="knob" style="left:4.8%;width:25.3%;height:67%"></span>
+      <span class="label" style="left:35%;font-size:calc(100cqw * 45 / 852)">Continue</span>
+      <span class="arrow" style="left:86.6%"><svg viewBox="0 0 24 24"><path d="M3 12h17M14 6l6 6-6 6"/></svg></span>
+    </button>
+  </section>
+
+  <!-- Finish (prototype end of onboarding) -->
+  <section class="step s-done" id="done" aria-labelledby="h-done">
+    <div class="veil"></div>
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4"/></svg><b>STEER</b></div>
+    <button class="toplink" data-back="autonomy">Back</button>
+    <div class="done-card glass">
+      <h2 id="h-done" tabindex="-1"><span class="setname">You're set.</span><br><span>Today is ready.</span></h2>
+      <p>STEER will put what matters to you first. Important actions always wait for your approval.</p>
+      <dl id="summary"></dl>
+      <a class="go-today" href="../app/index.html#/today">Open Today<span aria-hidden="true">&rarr;</span></a>
+      <button class="again" data-restart>Preview onboarding again</button>
+    </div>
+  </section>
+
+  <div class="streak" id="streak" aria-hidden="true"></div>
+</div></div></div>
+<script src="onboarding.js"></script>
+</body>
+</html>

@@ -69,6 +69,17 @@ async def test_owner_tavily_keys_rotate_and_are_private(app, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_key_guides(client):
+    from steer.llm.userkeys import KNOWN_PROVIDERS
+
     g = (await client.get("/v1/ai/key-guides")).json()
-    assert {x["provider"] for x in g["guides"]} == {"nim", "openrouter", "groq", "tavily"}
+    have = {x["provider"] for x in g["guides"]}
+    # Every key type a user can add in My AI keys has a guide, plus web search and email app passwords.
+    assert set(KNOWN_PROVIDERS) | {"custom", "tavily", "gmail", "outlook"} <= have
+    assert set(g["start_with"]) == {"nim", "openrouter", "groq", "tavily"}
+    for x in g["guides"]:
+        assert x["steps"] and x["where"] and x["needed_for"] and x["cost"], x["provider"]
+        assert x["kind"] in {"ai_key", "search_key", "email_password"}
     assert g["uses_owner_keys"] is True  # tests run in "everyone" mode
+    one = (await client.get("/v1/ai/key-guides", params={"provider": "Groq"})).json()
+    assert one["guide"]["provider"] == "groq" and one["guide"]["key_starts_with"] == "gsk_"
+    assert (await client.get("/v1/ai/key-guides", params={"provider": "nope"})).status_code == 404

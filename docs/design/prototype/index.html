@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STEER prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside class="versions" id="versions" aria-label="Colour versions"></aside>
+<div class="device"><div class="screen" data-theme="ember">
+  <main id="view" aria-live="polite"></main>
+  <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+  <div id="sheet-root"></div>
+  <div id="toast-root"></div>
+</div></div>
+<script src="data/tools.js"></script>
+<script src="app.js"></script>
+<!-- Agent screens: specific routes must load BEFORE tools.js (its generic tools/:name catches the rest). -->
+<script src="screens/claude.js"></script>
+<script src="screens/shop-settings-base.js"></script>
+<!-- <script src="screens/codex.js"></script> -->
+<!-- <script src="screens/antigravity.js"></script> -->
+<script src="screens/tools.js"></script>
+</body>
+</html>

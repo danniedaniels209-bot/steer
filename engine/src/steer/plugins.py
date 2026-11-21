@@ -29,6 +29,8 @@ ENGINES = [
     "timeutil",
     "files",
     "imagegen",
+    "skills",  # Claude: saved skills + /skill commands
+    "webcode",  # Claude: HTML/CSS/JS code studio (games, learning tools, small apps) + /code
     # Antigravity
     "memory",
     "scheduler",

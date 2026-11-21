@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STEER · Antigravity screen frames</title>
+<style>
+  *{box-sizing:border-box}body{font:15px system-ui,sans-serif;background:#171717;color:#fff;margin:0;padding:24px}
+  header{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:22px}h1{font-size:22px;margin:0}label{display:flex;align-items:center;gap:10px}
+  select{font:inherit;padding:9px 13px;border-radius:12px;min-width:240px}.frames{display:flex;gap:26px;align-items:flex-start;overflow:auto;padding-bottom:28px}
+  figure{margin:0;flex:none}figcaption{margin-bottom:9px;color:#ddd;font-size:13px}iframe{display:block;border:2px solid #555;border-radius:24px;background:#f2f2f2}
+</style>
+</head>
+<body>
+<header><h1>Antigravity screens · six phone frames</h1><label>Route <select id="route"></select></label><span id="info"></span></header>
+<div class="frames" id="frames"></div>
+<script>
+const routes = [
+  "shop","shop/sale","shop/product/p1","shop/stock","shop/batches","shop/stocktake","shop/suppliers",
+  "shop/debtors","shop/reports","shop/carts","shop/orders","shop/returns","shop/sales","shop/sale/s104",
+  "shop/config","shop/tools",
+  "learn","learn/decks","learn/goal","learn/review","learn/exam-plan","learn/live-host","learn/join",
+  "learn/share","learn/gradebook","learn/materials","learn/material/m1","learn/quiz/q1",
+  "learn/quiz/q1/results","learn/worksheet/w1","learn/student-helpers","learn/teacher-helpers",
+  "money","money/expense","calculators","calculators/loan","calculators/breakeven",
+  "dayplan","plan/todo","plan/calendar","plan/event/ev1","plan/habits","plan/trips","plan/tasks","tasks",
+  "plan/task/t1","plan/reminders","plan/opportunities",
+  "make","make/helpers","make/image","make/templates",
+  "docs","documents","docs/doc1","files",
+  "find","find/lookups","find/time",
+  "tools","tools/add_working_days","tools/shop_sale_record","tools/webcode_create","tools/webcode_delete",
+  "states"
+];
+const sizes = [
+  ["Android compact", 360, 640, "android3"],
+  ["Android main", 360, 800, "android3"],
+  ["iPhone SE", 375, 667, "se"],
+  ["iPhone 15", 393, 852, "iphone"],
+  ["Android large", 412, 915, "android"],
+  ["iPhone Pro Max", 430, 932, "iphone"]
+];
+const sel = document.getElementById("route"), holder = document.getElementById("frames");
+sel.innerHTML = routes.map(r => `<option value="${r}">${r}</option>`).join("");
+function show() {
+  const r = sel.value;
+  history.replaceState(null, "", `#/${r}`);
+  holder.innerHTML = sizes.map(([n, w, h, s]) => `<figure><figcaption>${n} · ${w} × ${h} (${s})</figcaption><iframe title="${n}" width="${w}" height="${h}" src="index.html?safe=${s}#/${r}"></iframe></figure>`).join("");
+  document.getElementById("info").textContent = `${routes.length} routes in this frame gallery`;
+}
+sel.value = routes.includes(location.hash.slice(2)) ? location.hash.slice(2) : "shop";
+sel.onchange = show;
+show();
+</script>
+</body>
+</html>

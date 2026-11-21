@@ -13,7 +13,9 @@ async def test_catalogue_lists_tools_without_agent_only(client, app):
     body = r.json()
     names = {t["name"] for t in body["tools"]}
     assert "calc_quotation" in names and "time_now" in names and "agent_delegate" not in names
-    assert body["count"] == len(app.registry.names()) - 1
+    from steer.api.direct_tools import AGENT_ONLY
+    assert body["count"] == len(set(app.registry.names()) - AGENT_ONLY)
+    assert not names & AGENT_ONLY
     send = next(t for t in body["tools"] if t["name"] == "message_send")
     assert send["needs_confirmation"] is True and send["inputs"]["required"] == ["draft_id"]
     shop_only = (await client.get("/v1/tools", params={"engine": "tools"})).json()

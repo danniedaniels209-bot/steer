@@ -110,14 +110,19 @@ export async function prepareNearby(api: ApiClient, store: NearbyStore, offline 
       const connecting = new Set<string>();
       const attempted = new Map<string, number>();
       const enabled: NearbyTransport[] = [], errors: string[] = [];
-      const known = (await store.peers()).map((certificate) => {
-        try { return verifyCertificate(certificate, authority); } catch { return null; }
+      // Re-read paired phones on each sighting: people often pair while discovery is already on.
+      const verified = new Map<string, Identity | null>();
+      const known = async () => (await store.peers()).map((certificate) => {
+        if (!verified.has(certificate.signature)) {
+          try { verified.set(certificate.signature, verifyCertificate(certificate, authority)); } catch { verified.set(certificate.signature, null); }
+        }
+        return verified.get(certificate.signature) ?? null;
       }).filter((value): value is Identity => Boolean(value));
       const discovered = (transport: NearbyTransport, peer: NearbyPeer) => {
         options.onPeer?.(peer);
         void (async () => {
           if (!active() || generation !== discoveryGeneration) return;
-          const matches = known.filter((candidate) => peer.device ? candidate.device_id === peer.device
+          const matches = (await known()).filter((candidate) => peer.device ? candidate.device_id === peer.device
             : peer.name === `STEER-${candidate.device_id.slice(0, 12)}`);
           if (matches.length !== 1) return;
           const device = matches[0]!;

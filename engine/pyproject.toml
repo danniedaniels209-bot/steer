@@ -26,6 +26,7 @@ dependencies = [
     "pypdf>=7.1.0",
     "pillow>=13.0.0",
     "tzdata>=2024.1",
+    "youtube-transcript-api>=1.2.5",
 ]
 
 [dependency-groups]

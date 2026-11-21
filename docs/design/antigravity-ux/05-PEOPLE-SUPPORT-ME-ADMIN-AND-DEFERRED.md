@@ -298,15 +298,16 @@
 ---
 
 ### `S28` — My AI Keys *(Full Page — Active #98)*
-- **Purpose:** Add, test, prioritize, enable/disable, or remove personal BYOK AI provider keys (`Gemini`, `OpenRouter`, `Groq`, `NVIDIA`, `OpenAI`, `Anthropic`; `GET /v1/providers/keys`, `POST /v1/providers/keys`, `PATCH /v1/providers/keys/{key_id}`, `DELETE /v1/providers/keys/{key_id}`, `POST /v1/providers/keys/{key_id}/test`, `GET /v1/ai/key-guides`, `GET /v1/ai/models`).
+- **Purpose:** Add, test, prioritize, enable/disable, or remove personal BYOK AI provider keys across all 10 supported providers (`nim`, `openrouter`, `groq`, `gemini`, `mistral`, `openai`, `deepseek`, `xai`, `ollama`, `custom`; `GET /v1/providers/keys`, `POST /v1/providers/keys`, `PATCH /v1/providers/keys/{key_id}`, `DELETE /v1/providers/keys/{key_id}`, `POST /v1/providers/keys/{key_id}/test`, `GET /v1/ai/key-guides`, `GET /v1/ai/key-guides?provider=<id>`, `GET /v1/ai/models`). Supports `?provider=<id>` deep-links from any `"add your own key"` prompt so users land directly on that provider's paste field and inline guide.
 - **Every Control, Exact Action & Destination:**
-  1. `Back` button: Returns to `S27 Me` **or returns directly to the originating feature screen (`S16`, `S13`, `S41`, `S73`) with the user's draft/prompt preserved** (`SCREEN-MAP.md:60, 143`).
-  2. Saved Key Cards (`Gemini · ••••7Q2c · [✓ ACTIVE]` from `GET /v1/providers/keys`):
+  1. `Back` button: Returns to `S27 Me` **or returns directly to the originating feature screen (`S16`, `S13`, `S41`, `S73`, `S82`) with the user's draft/prompt preserved** (`SCREEN-MAP.md:60, 143`).
+  2. **Recommended Start Banner (`GET /v1/ai/key-guides`):** Renders the server `rule` and `start_with` pills (`NVIDIA`, `OpenRouter`, `Groq` for AI/images/voice) so first-time users know which free-to-start keys to add first.
+  3. Saved Key Cards (`Gemini · ••••7Q2c · [✓ ACTIVE]` from `GET /v1/providers/keys`):
      - `Test` button: Calls `POST /v1/providers/keys/{key_id}/test` (`TestProviderKey: { route: 'fast' | 'smart' }`) and shows latency toast (`"Gemini test passed · 412 ms"`).
      - `Enable / Priority` controls: Calls `PATCH /v1/providers/keys/{key_id}` (`UpdateProviderKey`).
      - `Remove` button: Confirms and calls `DELETE /v1/providers/keys/{key_id}`.
-  3. `+ Add key` primary silver button: Opens **`SH08 AI-Key / Model Editor Sheet`** (`POST /v1/providers/keys` with `AddProviderKey`, guided by `GET /v1/ai/key-guides` and `GET /v1/ai/models`).
-  4. **Honest Subscription Disclosure Card:** Explicitly states that consumer chat subscriptions (`ChatGPT Plus, Claude Pro, Gemini Advanced, SuperGrok`) do not provide API keys and cannot be logged into; lists free-tier API key options (`Gemini AI Studio, OpenRouter, Groq, NVIDIA`).
+  4. `+ Add key` primary silver button (or automatic open when routed with `?provider=<id>`): Opens **`SH08 AI-Key / Model Editor Sheet`** (`POST /v1/providers/keys` with `AddProviderKey`) with the selected provider's guide (`GET /v1/ai/key-guides?provider=<id>`) displayed **inline directly next to the key paste field** (`needed_for`, `cost`, tappable `url`, `key_starts_with` prefix hint, `where`, numbered `steps[]`, plus `ollama` dev-mode-only / local-network rules and `custom` public HTTPS + owner-allowlist rules; `GET /v1/ai/models` populates model choices).
+  5. **Honest Subscription Disclosure Card:** Explicitly states that consumer chat subscriptions (`ChatGPT Plus, Claude Pro, Gemini Advanced, SuperGrok`) do not provide API keys and cannot be logged into; lists free-tier API key options (`NVIDIA, OpenRouter, Groq, Gemini`).
 
 ---
 
@@ -332,12 +333,12 @@
 ---
 
 ### `S76` — Web Search Key (Tavily) with Guide *(Full Page — Active #101)*
-- **Purpose:** Inspect web-search status (`api.searchKeyStatus()` → `GET /v1/search/keys`), follow the 5-step guide (`api.searchKeyGuide()` → `GET /v1/search/keys/guide`), and save/test/toggle/remove the user's personal `tvly-...` key (`PUT /v1/search/keys/tavily`, `POST /v1/search/keys/tavily/test`, `PATCH /v1/search/keys/tavily`, `DELETE /v1/search/keys/tavily`; `mobile/src/api/client.ts:482–496`).
+- **Purpose:** Inspect web-search status (`api.searchKeyStatus()` → `GET /v1/search/keys`), read the inline Tavily guide right beside the paste field (`GET /v1/ai/key-guides?provider=tavily`, with `api.searchKeyGuide()` → `GET /v1/search/keys/guide` compatibility), and save/test/toggle/remove the user's personal `tvly-...` key (`PUT /v1/search/keys/tavily`, `POST /v1/search/keys/tavily/test`, `PATCH /v1/search/keys/tavily`, `DELETE /v1/search/keys/tavily`; `mobile/src/api/client.ts:482–496`). Also handles `?provider=tavily` links from any `"add your own key"` web-search prompt.
 - **Every Control, Exact Action & Destination:**
   1. `Back` button: Returns to `S27 Me` or originating search tool.
   2. Status Card: Shows `[USING: FREE PUBLIC SEARCH]` or `[✓ USING: YOUR TAVILY KEY · tvly-…1234 · WORKING]`.
-  3. 5-Step Guide Card (`GET /v1/search/keys/guide`): Step 1 button `"Open Tavily (tavily.com)"` opens external browser cleanly.
-  4. `Paste your key` input (`tvly-...`) + `Save and test` primary button: Calls `api.saveSearchKey(apiKey, label, true)` (`PUT /v1/search/keys/tavily`, `60s` timeout).
+  3. `Paste your key` input (`key_starts_with: "tvly-"`) + `Save and test` primary button: Calls `api.saveSearchKey(apiKey, label, true)` (`PUT /v1/search/keys/tavily`, `60s` timeout).
+  4. **Inline Guide Card (`GET /v1/ai/key-guides?provider=tavily`, directly next to the paste field):** Displays `needed_for`, `cost` (`"free 1,000 searches a month"`), `key_starts_with` (`tvly-`), `"Open app.tavily.com"` external link button (`guide.url`), and numbered `steps[]`.
   5. `Use my key` toggle (`PATCH /v1/search/keys/tavily { enabled }`), `Test key` (`POST /v1/search/keys/tavily/test`), & `Remove key` (`DELETE /v1/search/keys/tavily`) buttons when a key is saved.
 
 ---

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STEER · Codex screen frames</title>
+<style>
+  *{box-sizing:border-box}body{font:15px system-ui,sans-serif;background:#171717;color:#fff;margin:0;padding:24px}
+  header{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:22px}h1{font-size:22px;margin:0}label{display:flex;align-items:center;gap:10px}
+  select{font:inherit;padding:9px 13px;border-radius:12px;min-width:220px}.frames{display:flex;gap:26px;align-items:flex-start;overflow:auto;padding-bottom:28px}
+  figure{margin:0;flex:none}figcaption{margin-bottom:9px;color:#ddd;font-size:13px}iframe{display:block;border:2px solid #555;border-radius:24px;background:#f2f2f2}
+</style>
+</head>
+<body>
+<header><h1>Codex screens · six phone frames</h1><label>Route <select id="route"></select></label><span id="info"></span></header>
+<div class="frames" id="frames"></div>
+<script>
+const routes = ["launch","sign-in","create-account","chat","contacts","contacts/ada","steer-id","connections","connections/nina","chat/ada","chat/ada/info","spaces","spaces/team","spaces/team/members","calls","calls/ada","nearby","nearby/share","email","email/proposal","email/compose","email/setup","email/setup/google","care","care/ticket/1042","care/business","care/setup","care/staff","care/channels","care/channels/whatsapp","care/knowledge","care/knowledge/delivery","care/insights","me","me/profile","me/appearance","me/appearance/text","me/security","me/security/password","me/devices","me/ai","me/ai/keys","me/services","me/memory","me/notifications","me/quiet-hours","me/routines","me/night","me/sync","me/admin"];
+const sizes=[["Android compact",360,640,"android3"],["Android main",360,800,"android3"],["iPhone SE",375,667,"se"],["iPhone",390,844,"iphone"],["Android large",412,915,"android"],["iPhone large",430,932,"iphone"]];
+const sel=document.getElementById("route"), holder=document.getElementById("frames");
+sel.innerHTML=routes.map(r=>`<option value="${r}">${r}</option>`).join("");
+function show(){ const r=sel.value; history.replaceState(null,"",`#/${r}`); holder.innerHTML=sizes.map(([n,w,h,s])=>`<figure><figcaption>${n} · ${w} × ${h}</figcaption><iframe title="${n}" width="${w}" height="${h}" src="index.html?safe=${s}#/${r}"></iframe></figure>`).join(""); document.getElementById("info").textContent=`${routes.length} routes in this frame gallery`; }
+sel.value=routes.includes(location.hash.slice(2))?location.hash.slice(2):"me";sel.onchange=show;show();
+</script>
+</body>
+</html>

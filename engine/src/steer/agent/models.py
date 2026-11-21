@@ -19,7 +19,11 @@ class AgentRun(Base):
     goal: Mapped[str] = mapped_column(Text)
     mode: Mapped[str] = mapped_column(String(16))  # interactive | background
     trigger: Mapped[str | None] = mapped_column(String(64), nullable=True)  # e.g. "chat", "schedule:briefing"
-    status: Mapped[str] = mapped_column(String(16), default="running")  # running|completed|max_steps|failed
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running|completed|needs_input|answered|max_steps|failed
+    plan: Mapped[list | None] = mapped_column(JSON, nullable=True)  # STEER's own to-do list for this job (plan_update)
+    question: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # ask_user question waiting for an answer
+    activity: Mapped[list | None] = mapped_column(JSON, nullable=True)  # tool-call trail (agent/trail.py)
+    parent_run_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)  # set when answering
     output: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     steps: Mapped[int] = mapped_column(Integer, default=0)

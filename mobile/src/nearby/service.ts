@@ -24,6 +24,17 @@ export class NearbyService {
 
   assertActive(): void { if (!this.active()) throw new Error('The nearby account, activation or server changed'); }
   medium(device: string): 'wifi' | 'ble' | null { return this.links.get(device)?.medium ?? null; }
+  /** Find this paired user's currently reachable phone, preferring Wi-Fi over Bluetooth. */
+  async activeDeviceForUser(user: string): Promise<{ device_id: string; medium: 'wifi' | 'ble' } | null> {
+    const found: { device_id: string; medium: 'wifi' | 'ble' }[] = [];
+    for (const certificate of await this.store.peers()) {
+      let peer: Identity;
+      try { peer = verifyCertificate(certificate, this.authority); } catch { continue; }
+      const medium = this.medium(peer.device_id);
+      if (peer.user_id === user && medium) found.push({ device_id: peer.device_id, medium });
+    }
+    return found.find((peer) => peer.medium === 'wifi') ?? found[0] ?? null;
+  }
   private remember(device: string, link: NearbyLink): void {
     if (this.links.get(device)?.medium !== 'wifi' || link.medium === 'wifi') this.links.set(device, link);
   }

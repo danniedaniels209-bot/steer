@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from steer.db import utcnow
 
 from .models import AccountStatus, AdminAudit, AppVersionPolicy, Device, DeviceSession, UpdateAsset, UpdateRelease
+from .privacy import audit_detail
 
 PLATFORMS = ("android", "ios", "web")
 INSTALL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -57,7 +58,7 @@ async def is_admin(s: AsyncSession, settings, user_id: str) -> bool:
 
 
 async def audit(s: AsyncSession, admin_id: str, action: str, target_type: str = "", target_id: str = "", **detail: Any) -> None:
-    s.add(AdminAudit(admin_id=admin_id, action=action, target_type=target_type, target_id=target_id or "", detail=detail))
+    s.add(AdminAudit(admin_id=admin_id, action=action, target_type=target_type, target_id=target_id or "", detail=audit_detail(detail)))
     await s.flush()
 
 
@@ -209,8 +210,19 @@ async def users_page(s: AsyncSession, settings, *, q: str | None = None, status:
 
     stmt = select(User)
     if q:
-        like = f"%{q.strip().lower()}%"
-        stmt = stmt.where(or_(func.lower(User.email).like(like), func.lower(User.display_name).like(like), User.id == q.strip()))
+        raw_q = q.strip()
+        like = f"%{raw_q.lower()}%"
+        conds = [func.lower(User.email).like(like), func.lower(User.display_name).like(like), User.id == raw_q]
+        try:
+            from steer.people.models import PeopleProfile
+
+            handle_like = f"%{raw_q.lstrip('@').lower()}%"
+            matched_ids = (await s.scalars(select(PeopleProfile.user_id).where(func.lower(PeopleProfile.handle).like(handle_like)))).all()
+            if matched_ids:
+                conds.append(User.id.in_(list(matched_ids)))
+        except Exception:  # noqa: BLE001 - people engine optional
+            pass
+        stmt = stmt.where(or_(*conds))
     users = list((await s.scalars(stmt.order_by(User.created_at.desc()).limit(min(max(limit, 1), 200)).offset(max(offset, 0)))).all())
     ids = [u.id for u in users]
     if not ids:

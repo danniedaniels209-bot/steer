@@ -8,7 +8,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds: number | undefined;
   readonly needsConfirmation: boolean;
   constructor(public readonly status: number, details: ErrorDetails = {}) {
-    super(status === 404 ? 'Record not found' : `The server rejected the request (${status})`);
+    super(details.code === 'feature_disabled' ? 'This feature is switched off'
+      : status === 404 ? 'Record not found' : `The server rejected the request (${status})`);
     this.name = 'ApiError';
     this.code = details.code ?? statusCode(status);
     this.fieldErrors = details.fieldErrors ?? [];
@@ -30,7 +31,7 @@ const messages = new Map([
 ]);
 const codes = new Set(['invalid_input', 'conflict', 'not_found', 'rate_limited', 'confirmation_required',
   'unavailable', 'no_internet', 'usage_limit', 'keys_rejected', 'model_unavailable', 'provider_down',
-  'voice_unavailable', 'password_mismatch', 'suspended', 'device_signed_out', 'activation_required']);
+  'voice_unavailable', 'password_mismatch', 'suspended', 'device_signed_out', 'activation_required', 'feature_disabled']);
 
 function statusCode(status: number): string {
   return ({ 400: 'invalid_input', 404: 'not_found', 409: 'conflict', 422: 'invalid_input',
@@ -57,6 +58,7 @@ export async function responseError(response: Response): Promise<ApiError> {
     const metadata = object(detail);
     if (typeof metadata?.code === 'string' && codes.has(metadata.code)) code = metadata.code;
     if (response.status === 403 && detail === 'this account is suspended') code = 'suspended';
+    if (response.status === 403 && detail === 'This feature is switched off') code = 'feature_disabled';
     if (detail === 'passwords do not match') {
       code = 'password_mismatch';
       fieldErrors.push({ field: 'confirm_password', code, message: 'Passwords must match.' });

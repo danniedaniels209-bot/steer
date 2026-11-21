@@ -22,6 +22,8 @@ The group is the source package of the actual registered route handler, not a UR
 | `timeutil` | Registered time tools | Existing permissions apply. |
 | `files` | Registered file tools | Existing ownership checks apply. |
 | `imagegen` | Registered image tools | Current user's provider scope applies. |
+| `skills` | skill_list, skill_use, skill_create, skill_update | Creating or changing a skill needs approval (agent) or is the person's own action (`/v1/skills`); skill_use is agent-only. Slash commands (`/v1/agent/command`) live in `api/commands.py`. |
+| `webcode` | webcode_create, webcode_update, webcode_get, webcode_list, webcode_check, webcode_delete | HTML/CSS/JS only, self-contained, sealed sandbox (CSP blocks all network). Create/update auto with Undo history; delete needs approval. `/code` slash command. Person's routes: `/v1/webcode/projects` (+ bundle, preview, export, undo). |
 | `memory` | Registered memory tools | Existing ownership checks apply. |
 | `scheduler` | Registered scheduling tools | Use these for “remind me to call X”; ringing itself requires approval. |
 | `notifications` | Registered notification tools | Existing permissions apply. |

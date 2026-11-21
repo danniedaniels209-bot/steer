@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>STEER — Bottom Navigation & 43-Engine Reachability Demo (Antigravity UX)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-outer: #050505;
+    --bg-canvas: #000000;
+    --bg-elevated: #0A0A0A;
+    --bg-well: #080808;
+    --glass-card: #0D0D0D;
+    --glass-hero: linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.035) 100%);
+    --glass-dock: rgba(14,14,14,0.92);
+    --border-subtle: rgba(255,255,255,0.11);
+    --border-specular: rgba(255,255,255,0.24);
+    --border-focus: #F5F5F5;
+    --text-primary: #F5F5F5;
+    --text-secondary: #D4D4D4;
+    --text-muted: #A3A3A3;
+    --text-dim: #737373;
+    --silver-grad: linear-gradient(180deg, #FFFFFF 0%, #D9D9D9 100%);
+    --chrome-bg: #171717;
+    --chrome-border: #3D3D3D;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: radial-gradient(100% 60% at 30% 0%, #161616 0%, #050505 55%, #000000 100%);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .display { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+  .kicker {
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 0.08em;
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  .stage {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 24px 20px 36px;
+    display: grid;
+    grid-template-columns: 402px minmax(360px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  @media (max-width: 960px) {
+    .stage {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      padding: 14px 12px 32px;
+    }
+    .side-panel { width: 100%; max-width: 680px; }
+  }
+
+  /* ---- PHONE CHASSIS ---- */
+  .phone-wrap {
+    position: sticky;
+    top: 18px;
+  }
+
+  .phone {
+    width: 390px;
+    height: 820px;
+    border-radius: 44px;
+    background: var(--bg-canvas);
+    border: 2px solid #2E2E2E;
+    box-shadow:
+      0 0 0 6px #0C0C0C,
+      0 30px 90px rgba(0,0,0,0.9),
+      inset 0 1px 0 rgba(255,255,255,0.22);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .crown-glow {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 220px;
+    background: radial-gradient(120% 70% at 50% 0%, rgba(245,245,245,0.16) 0%, rgba(180,180,180,0.04) 55%, rgba(0,0,0,0) 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .status-bar {
+    position: relative;
+    z-index: 3;
+    height: 44px;
+    padding: 12px 24px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .notch {
+    width: 112px;
+    height: 24px;
+    background: #080808;
+    border: 1px solid #242424;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+  }
+
+  /* ---- APP HEADER ---- */
+  .app-header {
+    position: relative;
+    z-index: 3;
+    padding: 8px 16px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+    background: rgba(0,0,0,0.65);
+    backdrop-filter: blur(12px);
+  }
+
+  .header-row-1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border-specular);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .back-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--chrome-border);
+    background: var(--chrome-bg);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .back-btn:hover { border-color: #FFFFFF; }
+
+  .screen-title-wrap { min-width: 0; }
+  .screen-kicker { font-size: 11px; color: var(--text-muted); line-height: 1; }
+  .screen-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-hubs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .hub-pill {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--chrome-border);
+    background: #121212;
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .hub-pill:hover, .hub-pill.active {
+    background: #FFFFFF;
+    color: #000000;
+    border-color: #FFFFFF;
+  }
+  .hub-pill .pill-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.16);
+    color: inherit;
+  }
+  .hub-pill.active .pill-count, .hub-pill:hover .pill-count {
+    background: #000000;
+    color: #FFFFFF;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--chrome-border);
+    background: #121212;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+  }
+  .icon-btn:hover, .icon-btn.active {
+    background: #FFFFFF;
+    color: #000000;
+    border-color: #FFFFFF;
+  }
+  .mini-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #000000;
+    border: 1.5px solid #000000;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .route-breadcrumb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    gap: 8px;
+  }
+  .route-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-secondary);
+    background: #141414;
+    border: 1px solid var(--border-subtle);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  /* ---- SCROLL VIEWPORT ---- */
+  .viewport {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    scrollbar-width: thin;
+    scrollbar-color: #333333 #000000;
+  }
+
+  .offline-banner {
+    border: 1.5px dashed #D4D4D4;
+    background: #141414;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card {
+    background: var(--glass-card);
+    border: 1px solid var(--border-subtle);
+    border-top-color: var(--border-specular);
+    border-radius: 18px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card.hero {
+    background: var(--glass-hero);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-top-color: rgba(255,255,255,0.34);
+  }
+
+  .card.approval-locked {
+    border: 1.5px solid #F5F5F5;
+    box-shadow: inset 0 0 0 1px #383838;
+    background: #101010;
+  }
+
+  .card.dashed-warn {
+    border: 1.5px dashed #D4D4D4;
+    background: #111111;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-kicker {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .btn {
+    border: 1px solid var(--chrome-border);
+    background: var(--chrome-bg);
+    color: var(--text-primary);
+    border-radius: 11px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.08s ease, border-color 0.14s ease;
+  }
+  .btn:hover { border-color: #FFFFFF; }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-silver {
+    background: var(--silver-grad);
+    color: #050505;
+    border: 1px solid #FFFFFF;
+  }
+
+  .btn-sm {
+    padding: 5px 9px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+
+  .badge-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid #525252;
+    background: #171717;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .badge-pill.bright {
+    background: #FFFFFF;
+    color: #000000;
+    border-color: #FFFFFF;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .kpi-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    line-height: 0.95;
+    letter-spacing: 0.03em;
+    color: #FFFFFF;
+  }
+
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: #121212;
+    border: 1px solid #242424;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-primary);
+    width: 100%;
+  }
+  .list-row:hover { border-color: #A3A3A3; background: #161616; }
+
+  .list-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .list-row-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+  .list-row-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* ---- SEARCH / ENGINE CHIPS ---- */
+  .search-input {
+    width: 100%;
+    height: 36px;
+    border-radius: 11px;
+    border: 1px solid #2E2E2E;
+    background: var(--bg-well);
+    color: var(--text-primary);
+    padding: 0 11px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .search-input:focus { border-color: #FFFFFF; }
+
+  .chip-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .chip-scroll::-webkit-scrollbar { display: none; }
+
+  .filter-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #303030;
+    background: #101010;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .filter-chip.active {
+    background: #FFFFFF;
+    color: #000000;
+    border-color: #FFFFFF;
+  }
+
+  .engine-card {
+    padding: 10px;
+    border-radius: 13px;
+    border: 1px solid #262626;
+    background: #0F0F0F;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-primary);
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+  .engine-card:hover { border-color: #FFFFFF; background: #161616; }
+
+  /* ---- PERSISTENT ASK / VOICE DOCK & BOTTOM TAB BAR ---- */
+  .ask-bar {
+    position: relative;
+    z-index: 4;
+    margin: 0 12px 8px;
+    padding: 6px 8px;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(16,16,16,0.94);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .ask-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-size: 12.5px;
+    outline: none;
+    min-width: 0;
+  }
+  .ask-input::placeholder { color: var(--text-dim); }
+
+  .mic-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--silver-grad);
+    color: #000000;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .send-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #000000;
+    border: none;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .bottom-nav {
+    position: relative;
+    z-index: 5;
+    height: 68px;
+    padding: 6px 8px 12px;
+    background: rgba(10,10,10,0.97);
+    border-top: 1px solid rgba(255,255,255,0.16);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    position: relative;
+    font-size: 10.5px;
+    font-weight: 600;
+    transition: all 0.14s ease;
+  }
+  .tab-btn:hover { color: var(--text-primary); }
+  .tab-btn.active {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.22);
+    color: #FFFFFF;
+  }
+
+  .tab-badge {
+    position: absolute;
+    top: 3px;
+    right: 12px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #000000;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #000000;
+  }
+
+  /* ---- VOICE OVERLAY & DRAWER SIMULATION ---- */
+  .overlay-modal {
+    position: absolute;
+    inset: 44px 0 0 0;
+    z-index: 20;
+    background: rgba(0,0,0,0.96);
+    display: none;
+    flex-direction: column;
+    padding: 18px;
+  }
+  .overlay-modal.open { display: flex; }
+
+  .voice-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    text-align: center;
+  }
+
+  .silver-orb {
+    width: 124px;
+    height: 124px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #B8B8B8 38%, #363636 74%, #0A0A0A 100%);
+    box-shadow: 0 0 46px rgba(255,255,255,0.28), inset 0 2px 10px rgba(255,255,255,0.6);
+    animation: pulseOrb 2.1s ease-in-out infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  @keyframes pulseOrb {
+    0%, 100% { transform: scale(0.96); box-shadow: 0 0 32px rgba(255,255,255,0.22); }
+    50% { transform: scale(1.04); box-shadow: 0 0 60px rgba(255,255,255,0.42); }
+  }
+
+  .hamburger-drawer-sim {
+    position: absolute;
+    inset: 44px auto 68px 0;
+    width: 280px;
+    z-index: 19;
+    background: #0E0E0E;
+    border-right: 1px solid #383838;
+    padding: 14px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    box-shadow: 24px 0 60px rgba(0,0,0,0.9);
+  }
+  .hamburger-drawer-sim.open { display: flex; }
+
+  /* ---- CHAT BUBBLES ---- */
+  .bubble-user {
+    align-self: flex-end;
+    max-width: 82%;
+    background: #202020;
+    border: 1px solid #404040;
+    border-radius: 16px 16px 4px 16px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    color: #F5F5F5;
+  }
+  .bubble-steer {
+    align-self: flex-start;
+    width: 100%;
+    background: #0F0F0F;
+    border: 1px solid #2B2B2B;
+    border-left: 3px solid #E5E5E5;
+    border-radius: 4px 16px 16px 16px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* ---- RIGHT SIDE RATIONALE & CONTROLS PANEL ---- */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel-box {
+    background: #0B0B0B;
+    border: 1px solid #262626;
+    border-top-color: #404040;
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .panel-title { font-size: 22px; font-weight: 700; }
+
+  .metric-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 600px) {
+    .metric-strip { grid-template-columns: repeat(2, 1fr); }
+  }
+  .metric-cell {
+    background: #121212;
+    border: 1px solid #282828;
+    border-radius: 12px;
+    padding: 10px;
+  }
+
+  .verdict-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .verdict-table th, .verdict-table td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid #222222;
+    vertical-align: top;
+  }
+  .verdict-table th {
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .toggle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .switch-pill {
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid #333333;
+    background: #141414;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .switch-pill.on {
+    background: #FFFFFF;
+    color: #000000;
+    border-color: #FFFFFF;
+  }
+
+  .path-callout {
+    background: #131313;
+    border: 1px solid #343434;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <!-- LEFT: INTERACTIVE PHONE PROTOTYPE -->
+  <div class="phone-wrap">
+    <div class="phone" id="phone">
+      <div class="crown-glow"></div>
+
+      <!-- OS Status Bar -->
+      <div class="status-bar">
+        <span>06:42</span>
+        <div class="notch mono">STEER · LIVE</div>
+        <div class="status-icons mono" style="font-size:10.5px;">
+          <span id="connLabel">ONLINE</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <!-- App Persistent Header -->
+      <header class="app-header">
+        <div class="header-row-1">
+          <div class="brand-left">
+            <button class="back-btn" id="backBtn" title="Back" style="display:none;" onclick="goBack()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button class="back-btn" id="hamburgerBtn" title="Test Hamburger Comparison" style="display:none;" onclick="toggleDrawer()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <img class="brand-logo" src="data:image/png;base64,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" alt="STEER Silver Emblem" />
+            <div class="screen-title-wrap">
+              <div class="screen-kicker kicker" id="hdrKicker">DAILY BRIEF &amp; FOCUS</div>
+              <div class="screen-title display" id="hdrTitle">Today</div>
+            </div>
+          </div>
+
+          <div class="header-hubs">
+            <button class="hub-pill" id="hubToolsBtn" onclick="openModule('S63','All Tools (43 Engines)')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tools</span>
+              <span class="pill-count">43</span>
+            </button>
+            <button class="hub-pill" id="hubPeopleBtn" onclick="openModule('S50','People, Spaces & Care')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>People</span>
+              <span class="pill-count" id="peopleBadgeCount">3</span>
+            </button>
+            <button class="icon-btn" id="hubBellBtn" title="Notifications (S14)" onclick="openModule('S14','Notifications & Digest')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="mini-badge" id="notifBadgeCount">2</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="route-breadcrumb">
+          <span id="stackLabel" class="mono">Tab: Today · Root</span>
+          <span id="routeIdBadge" class="route-tag">S11</span>
+        </div>
+      </header>
+
+      <!-- Scrollable Screen Content -->
+      <main class="viewport" id="viewport"></main>
+
+      <!-- Persistent Ask & Voice Dock (visible on Today / Chat / Approvals / Shop / Tools) -->
+      <div class="ask-bar" id="askDock">
+        <button class="icon-btn" style="width:30px;height:30px;" title="Attachments & Scan (S18)" onclick="openModule('S18','Scan & Attachments')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <input class="ask-input" id="askInput" placeholder="Tell STEER anything or tap mic…" onkeydown="if(event.key==='Enter')submitAsk()" />
+        <button class="hub-pill" style="height:28px;font-size:10.5px;" onclick="openModule('S17','Dictate & Edit Transcript')" title="Dictate (S17)">S17</button>
+        <button class="send-btn" onclick="submitAsk()">Ask</button>
+        <button class="mic-btn" title="Live Voice Chat (S99)" onclick="openVoice()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+      </div>
+
+      <!-- 5-Tab Bottom Navigation Bar -->
+      <nav class="bottom-nav" id="bottomNav">
+        <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Today</span>
+        </button>
+        <button class="tab-btn" data-tab="chat" onclick="switchTab('chat')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+          <span>Chat</span>
+        </button>
+        <button class="tab-btn" data-tab="approvals" onclick="switchTab('approvals')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Approvals</span>
+          <span class="tab-badge" id="approvalsTabBadge">3</span>
+        </button>
+        <button class="tab-btn" data-tab="shop" id="tabShopBtn" onclick="switchTab('shop')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 9l2-5h14l2 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+          <span id="tabShopLabel">Shop</span>
+        </button>
+        <button class="tab-btn" data-tab="me" onclick="switchTab('me')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg>
+          <span>Me</span>
+        </button>
+      </nav>
+
+      <!-- Hamburger Comparison Drawer (only shown when user clicks "Compare Hamburger Mode" in side panel) -->
+      <aside class="hamburger-drawer-sim" id="hamburgerDrawer">
+        <div class="section-head">
+          <span class="section-kicker">HAMBURGER ANTI-PATTERN TEST</span>
+          <button class="btn btn-sm" onclick="toggleDrawer(false)">Close</button>
+        </div>
+        <p style="font-size:11.5px;color:#A3A3A3;line-height:1.45;">
+          Notice why a single hamburger drawer fails STEER: scrolling 43 engines in one left drawer hides waiting Approvals, fragments Shop/Tools/People, and forces top-left reach on 6.7" phones.
+        </p>
+        <div id="hamburgerList" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </aside>
+
+      <!-- Live Voice Overlay (S99) -->
+      <div class="overlay-modal" id="voiceModal">
+        <div class="section-head">
+          <span class="kicker" style="font-size:16px;color:#D4D4D4;">S99 // VOICE SESSION · LIVE</span>
+          <span class="badge-pill">Groq STT + OpenRouter</span>
+        </div>
+        <div class="voice-stage">
+          <div class="silver-orb">
+            <img src="data:image/png;base64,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" alt="STEER" style="width:52px;height:52px;border-radius:12px;opacity:0.92;" />
+          </div>
+          <div>
+            <div class="display" style="font-size:20px;font-weight:700;">Listening naturally…</div>
+            <div id="voiceTranscript" style="font-size:13px;color:#D4D4D4;margin-top:6px;max-width:290px;">
+              "Check who owes me in the shop, and draft a polite WhatsApp reminder for Mama Tobi."
+            </div>
+            <div class="mono" style="font-size:11px;color:#A3A3A3;margin-top:8px;">00:07 / 01:00 · 25 MiB limit</div>
+          </div>
+          <div class="btn-row" style="justify-content:center;">
+            <button class="btn btn-silver" onclick="finishVoice()">Finish &amp; send</button>
+            <button class="btn" onclick="openEditableVoice()">Edit transcript (S17)</button>
+            <button class="btn" onclick="closeVoice()">&#10005; Cancel / Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: ARCHITECTURAL RATIONALE, COMPARISON & INTERACTIVE COVERAGE -->
+  <section class="side-panel">
+    <div class="panel-box">
+      <div class="panel-header">
+        <img src="data:image/png;base64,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" alt="STEER Silver Mark" style="width:42px;height:42px;border-radius:11px;border:1px solid #404040;" />
+        <div>
+          <div class="kicker" style="font-size:14px;color:#A3A3A3;">ANTIGRAVITY UX/UI DECISION BRIEF</div>
+          <h1 class="panel-title display">Why a 5-Tab Bottom Bar + Header Hubs Beats a Hamburger Menu</h1>
+        </div>
+      </div>
+
+      <p style="font-size:13.5px;line-height:1.58;color:#D4D4D4;">
+        STEER is unusually broad: <strong style="color:#FFFFFF;">43 backend engines</strong>, <strong style="color:#FFFFFF;">~278 tools</strong>, <strong style="color:#FFFFFF;">111 active pages</strong>, plus offline mobile <strong style="color:#FFFFFF;">Nearby</strong> peer sync/calls. A hamburger drawer alone would bury 40+ features behind an invisible top-left icon and hide urgent Approvals. Instead, Antigravity UX uses a <strong style="color:#FFFFFF;">3-layer navigation architecture</strong> where every core loop stays under your thumb and every engine is reachable in <strong style="color:#FFFFFF;">1–2 taps</strong>.
+      </p>
+
+      <div class="metric-strip">
+        <div class="metric-cell">
+          <div class="kpi-num" id="statEngines">43</div>
+          <div style="font-size:11px;color:#A3A3A3;">Backend Engines Covered</div>
+        </div>
+        <div class="metric-cell">
+          <div class="kpi-num">278</div>
+          <div style="font-size:11px;color:#A3A3A3;">Agent &amp; Direct Tools</div>
+        </div>
+        <div class="metric-cell">
+          <div class="kpi-num">111</div>
+          <div style="font-size:11px;color:#A3A3A3;">Active Mobile Pages</div>
+        </div>
+        <div class="metric-cell">
+          <div class="kpi-num" id="statTaps">1–2</div>
+          <div style="font-size:11px;color:#A3A3A3;">Taps to Any Engine</div>
+        </div>
+      </div>
+
+      <div class="path-callout" id="lastPathBox">
+        <strong style="color:#FFFFFF;">Live Path Tracker:</strong> Tap any tab, <code class="mono">Tools 43</code>, <code class="mono">People 3</code>, or any engine card on the left phone to inspect its exact tap path, tools, and screen IDs.
+      </div>
+    </div>
+
+    <!-- Interactive Simulator Controls -->
+    <div class="panel-box">
+      <div class="section-head">
+        <span class="kicker" style="font-size:16px;color:#FFFFFF;">INTERACTIVE STATE SIMULATOR</span>
+        <button class="btn btn-sm" onclick="resetDemo()">Reset Demo</button>
+      </div>
+      <div class="toggle-row">
+        <button class="switch-pill" id="simOfflineBtn" onclick="toggleOffline()">Offline Sync Mode</button>
+        <button class="switch-pill" id="simAdminBtn" onclick="toggleAdmin()">Platform Admin Role (S92–S94)</button>
+        <button class="switch-pill" id="simHamburgerBtn" onclick="toggleHamburgerCompare()">Compare Hamburger Mode</button>
+        <button class="switch-pill" id="simMissingKeyBtn" onclick="triggerMissingKey()">Test "Add Your Own Key" Link (?provider=nim)</button>
+        <button class="switch-pill" onclick="addApproval()">+ Add Waiting Approval</button>
+      </div>
+    </div>
+
+    <!-- Architecture Comparison Table -->
+    <div class="panel-box">
+      <div class="kicker" style="font-size:16px;color:#FFFFFF;">BOTTOM NAV VS. HAMBURGER MENU — EVIDENCE TABLE</div>
+      <table class="verdict-table">
+        <thead>
+          <tr>
+            <th>Design Factor</th>
+            <th>5-Tab Bottom Bar + Header Hubs (Chosen)</th>
+            <th>Hamburger Menu (Rejected)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Approval Safety Badge</strong></td>
+            <td>Always visible on Tab #3 (<code class="mono">Approvals</code>) + <code class="mono">Today</code>. Nothing ships without consent.</td>
+            <td>Hidden inside closed drawer; users miss pending outbound emails/payments.</td>
+          </tr>
+          <tr>
+            <td><strong>Chat &amp; Voice Entry</strong></td>
+            <td>Dedicated <code class="mono">Chat</code> tab (<code class="mono">S16</code>) + persistent bottom Ask/Mic capsule (<code class="mono">S17</code> / <code class="mono">S99</code>).</td>
+            <td>Requires opening drawer or crowding top bar.</td>
+          </tr>
+          <tr>
+            <td><strong>43 Engines (~278 Tools)</strong></td>
+            <td>1-tap <code class="mono">Tools 43</code> header hub opens searchable <code class="mono">S63</code> grid grouped by 7 clear life/work domains.</td>
+            <td>Forces a 40-item vertical scroll list that feels overwhelming.</td>
+          </tr>
+          <tr>
+            <td><strong>People vs. AI Clarity</strong></td>
+            <td>Separate 1-tap <code class="mono">People 3</code> pill (<code class="mono">S50</code> Messages, Spaces, Support, Nearby) prevents messaging humans vs. AI confusion.</td>
+            <td>Conflates private AI chat with team/customer chats.</td>
+          </tr>
+          <tr>
+            <td><strong>Role Flexibility</strong></td>
+            <td><code class="mono">Shop</code> lives cleanly on Tab #4 for instant POS/stock access, while <code class="mono">Tools</code> &amp; <code class="mono">Me</code> keep all 43 engines unlocked for students/employees too (or swap Tab #4 to <code class="mono">Tools</code> when Shop is off).</td>
+            <td>Either hides Shop too deep for merchants or forces Shop links on students.</td>
+          </tr>
+          <tr>
+            <td><strong>Thumb Ergonomics</strong></td>
+            <td>Top-5 daily loops stay in the natural bottom thumb zone with preserved per-tab Back stacks.</td>
+            <td>Top-left menu demands two-handed reach on tall modern screens.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const ENGINES = [
+  // Daily / Today & Planning (6)
+  { id: "briefing", name: "Morning Briefing", cat: "Planning", screen: "S13 / N07", tools: 3, entry: "Today -> Card 01", desc: "Overnight summary & briefing history." },
+  { id: "watchers", name: "Reminders & Watches", cat: "Planning", screen: "N06", tools: 5, entry: "Today -> Reminders", desc: "Follow-ups, watches & due alerts." },
+  { id: "scheduler", name: "Routines & Cron", cat: "Account", screen: "S80", tools: 5, entry: "Me -> Routines", desc: "Recurring overnight jobs & timers." },
+  { id: "notifications", name: "Notifications & Quiet Hours", cat: "Account", screen: "S14 / S31", tools: 4, entry: "Header Bell / Me", desc: "Unread inbox, quiet window & digest." },
+  { id: "nightshift", name: "Nightshift Worker", cat: "Account", screen: "S81", tools: 3, entry: "Me -> Night work", desc: "Overnight autonomous activity logs." },
+  { id: "questions", name: "Agent Questions", cat: "Planning", screen: "S78", tools: 3, entry: "Today -> Questions chip", desc: "Clarifying questions STEER asked you." },
+
+  // AI, Chat, Voice & Approvals (5)
+  { id: "memory", name: "Memory (What STEER Knows)", cat: "Account", screen: "S29", tools: 6, entry: "Me -> Memory", desc: "Facts, routines & learned rejections." },
+  { id: "autonomy", name: "Approvals & Autonomy Rules", cat: "Account", screen: "S19–S22", tools: 5, entry: "Tab: Approvals", desc: "Approve, edit, reject & 5-level rules." },
+  { id: "voice", name: "Voice & Transcripts", cat: "Creation", screen: "S17 / S82 / S99", tools: 4, entry: "Bottom Mic / S17", desc: "Groq transcription & natural voice replies." },
+  { id: "ocr", name: "Scan & Receipt OCR", cat: "Creation", screen: "S18 / S82", tools: 3, entry: "Ask + -> Scan", desc: "Camera/photo extraction to expenses & notes." },
+  { id: "onboarding", name: "Onboarding Calibration", cat: "Account", screen: "S5–S10", tools: 3, entry: "Me -> Profile", desc: "10-step resumable role & quiet-hours setup." },
+
+  // Direct Tools, Creation & Files (9)
+  { id: "tools", name: "Direct Tool Runner", cat: "Creation", screen: "S63–S65", tools: 277, entry: "Header -> Tools 43", desc: "Deterministic look-ups, calculators & manual forms." },
+  { id: "search", name: "Web Search & Tavily Key", cat: "Creation", screen: "S64 / S76", tools: 4, entry: "Tools -> Search / S76", desc: "Free web search + inline Tavily key guide." },
+  { id: "imagegen", name: "Image Studio (FLUX / Recraft)", cat: "Creation", screen: "S73", tools: 3, entry: "Tools -> Images", desc: "Generate diagrams & art saved to Documents." },
+  { id: "files", name: "File Builder (PDF/Word/Excel)", cat: "Creation", screen: "S74", tools: 4, entry: "Tools -> Files", desc: "Worksheets, PDFs, spreadsheets & exports." },
+  { id: "documents", name: "Document Library", cat: "Creation", screen: "N10 / N11", tools: 6, entry: "Tools -> Documents", desc: "Uploaded files, scans & exports preview." },
+  { id: "templates", name: "Invoices & Templates", cat: "Creation", screen: "S40", tools: 4, entry: "Tools -> Templates", desc: "Editorial paper previews & letters." },
+  { id: "content", name: "Content Studio & Helpers", cat: "Creation", screen: "S41 / S70", tools: 6, entry: "Tools -> Content", desc: "Draft posts, captions & repurposing." },
+  { id: "coderun", name: "Code Runner", cat: "Creation", screen: "S63 Code", tools: 2, entry: "Tools -> Code", desc: "Sandboxed calculation & script execution." },
+  { id: "decide", name: "Decision Matrix", cat: "Creation", screen: "S63 Decide", tools: 3, entry: "Tools -> Decide", desc: "Structured option scoring & trade-offs." },
+  { id: "timeutil", name: "Time & World Clocks", cat: "Creation", screen: "S67", tools: 3, entry: "Tools -> Time", desc: "Timezones, countdowns & work hours." },
+
+  // Personal Organization & Comms (9)
+  { id: "finance", name: "Money, Budgets & Bills", cat: "Personal", screen: "S32 / S33", tools: 11, entry: "Tools -> Money", desc: "Offline-capable expenses, budgets & split bills." },
+  { id: "calendar", name: "Calendar & Leave-Now", cat: "Personal", screen: "S42 / S15", tools: 9, entry: "Today Focus / Tools", desc: "Events, external sync & commute alerts." },
+  { id: "contacts", name: "Contacts & Interactions", cat: "Personal", screen: "S46", tools: 7, entry: "Tools -> Contacts", desc: "People notes, CSV import & birthdays." },
+  { id: "habits", name: "Habits & Streaks", cat: "Personal", screen: "S44", tools: 6, entry: "Tools -> Habits", desc: "Daily cadence & streak tracking." },
+  { id: "email", name: "Email Inbox & IMAP Setup", cat: "Personal", screen: "S43 / N17 / N18", tools: 8, entry: "Tools -> Email", desc: "Threads, AI summaries & inline Gmail/Outlook guide." },
+  { id: "outbound", name: "Outbound Delivery & SMTP", cat: "Personal", screen: "S71 / N19 / N21", tools: 5, entry: "Composer -> SMTP", desc: "Safe send confirmation & delivery queue." },
+  { id: "inbound", name: "Forward-to-STEER Email", cat: "Personal", screen: "N20", tools: 4, entry: "Me -> Connected", desc: "Dedicated forwarding address & rules." },
+  { id: "travel", name: "Trips & Packing", cat: "Personal", screen: "S45", tools: 5, entry: "Tools -> Travel", desc: "Itineraries, checklists & trip prep." },
+  { id: "opportunities", name: "Opportunities & Jobs", cat: "Personal", screen: "S47", tools: 4, entry: "Tools -> Opportunities", desc: "Track grants, tenders & job deadlines." },
+
+  // Study & Classroom (2 engines covering 10 pages)
+  { id: "study", name: "Study Decks & Exam Plan", cat: "Learning", screen: "S34–S36 / S68", tools: 9, entry: "Today Bento / Tools", desc: "Flashcards, spaced review & exam countdowns." },
+  { id: "education", name: "Teacher Live Quiz & Gradebook", cat: "Learning", screen: "S37 / S83 / N25–N29", tools: 11, entry: "Tools -> Learning", desc: "Host classroom quizzes, rosters & release grades." },
+
+  // Shop Operations (1 deep engine covering 14 pages)
+  { id: "shop", name: "Shop POS, Stock & Debtors", cat: "Shop", screen: "S23–S26 / S84–S90 / N30–N33", tools: 28, entry: "Tab: Shop", desc: "Sales, held carts, inventory batches, suppliers, profit." },
+
+  // People, Spaces, Support & Transport (5)
+  { id: "people", name: "People Chat & Calls", cat: "People", screen: "S48–S53 / N22", tools: 10, entry: "Header -> People 3", desc: "Human messages, invites & WebRTC calls." },
+  { id: "spaces", name: "Shared Spaces", cat: "People", screen: "S54 / N23 / N24", tools: 8, entry: "People -> Spaces", desc: "Family, shop or team shared tasks & expenses." },
+  { id: "chatbridge", name: "@steer Chat Bridge", cat: "People", screen: "S51 + SH13", tools: 3, entry: "People -> @steer", desc: "Quote-safe @steer answers in group threads." },
+  { id: "support", name: "Customer Care Desk", cat: "Support", screen: "S55–S59 / S91 / N34", tools: 14, entry: "People / Me -> Care", desc: "Ticket inbox, KB, staff roles & web widget." },
+  { id: "support_channels", name: "Business Channels", cat: "Support", screen: "N35", tools: 5, entry: "Care -> Setup", desc: "WhatsApp Business, Telegram & escalations." },
+
+  // Account, Sync, Security & Admin (6)
+  { id: "auth", name: "Account, Password & API Keys", cat: "Account", screen: "S2 / S3 / N01–N03 / N13", tools: 6, entry: "Me -> Security", desc: "Reset tokens, email verification & device keys." },
+  { id: "connectors", name: "Connected Services Hub", cat: "Account", screen: "N14", tools: 4, entry: "Me -> Connected", desc: "Gmail/Outlook IMAP, SMTP, Calendar, Telegram." },
+  { id: "telegram", name: "Personal Telegram Link", cat: "Account", screen: "N15", tools: 4, entry: "Me -> Connected", desc: "Link code pairing & morning briefings on Telegram." },
+  { id: "sync", name: "Offline 13-Table Sync & Recovery", cat: "Account", screen: "N16 / SH20", tools: 5, entry: "Me -> Sync / Banner", desc: "Conflicts archive & non-destructive copy restore." },
+  { id: "admin", name: "Platform Admin (Role-Gated)", cat: "Admin", screen: "S92–S94", tools: 8, entry: "Me -> Admin", desc: "Fleet metrics, user suspension & phone lease revokes." },
+];
+
+const state = {
+  tab: "today",
+  stack: [], // [{ id, title, kicker, params }]
+  approvals: [
+    { id: "a1", type: "Email Reply", title: "Send quote reply to Amara", to: "amara@client.com", reason: "Prepared overnight after her 21:14 inquiry.", consequence: "Sends real SMTP email from your address." },
+    { id: "a2", type: "Bill Payment Record", title: "Log electricity bill (14,500)", to: "Home Budget · Utility", reason: "Detected due date Monday from forwarded bill.", consequence: "Adds expense entry and alerts due reminder." },
+    { id: "a3", type: "Supplier PO", title: "Reorder 10 Blue Banners", to: "Kano Print Supply", reason: "Stock dropped to 4 left after yesterday's rush.", consequence: "Emails purchase order draft to supplier." }
+  ],
+  chatHistory: [
+    { role: "steer", text: "Good morning, Dan. Overnight I drafted a reply to Amara, flagged low stock on Blue Banners (4 left), and synced 18 due flashcards." }
+  ],
+  offline: false,
+  isAdmin: false,
+  hamburgerMode: false,
+  toolsCat: "All",
+  toolsQuery: "",
+  selectedProvider: "nim",
+  emailProvider: "gmail"
+};
+
+const KEY_GUIDES = {
+  nim: { name: "NVIDIA", cost: "Free credits to start", prefix: "nvapi-", url: "build.nvidia.com", needed: "AI chat, FLUX images, doc search", steps: ["Open build.nvidia.com and sign in.", "Open any model page (e.g. Llama).", "Tap 'Get API Key' -> 'Generate Key'.", "Copy nvapi-... key and paste here -> Save & Test."] },
+  openrouter: { name: "OpenRouter", cost: "Free models available", prefix: "sk-or-v1-", url: "openrouter.ai/keys", needed: "Multi-model chat, Recraft images, natural voice", steps: ["Open openrouter.ai and sign in.", "Go to Keys -> 'Create Key' (name: STEER).", "Copy sk-or-v1-... (shown once) and paste here."] },
+  groq: { name: "Groq", cost: "Free plan", prefix: "gsk_", url: "console.groq.com/keys", needed: "Voice recording -> text + fast AI chat", steps: ["Sign in at console.groq.com.", "Go to API Keys -> 'Create API Key'.", "Copy gsk_... key, paste here -> Save & Test."] },
+  gemini: { name: "Google Gemini", cost: "Free daily tier", prefix: "AIza", url: "aistudio.google.com/apikey", needed: "Gemini chat & reasoning", steps: ["Sign in at aistudio.google.com/apikey.", "Tap 'Create API key'.", "Copy AIza... key, paste here -> Save & Test."] },
+  tavily: { name: "Tavily", cost: "Free 1,000 searches/mo", prefix: "tvly-", url: "app.tavily.com", needed: "Deep web search (free public search works without it)", steps: ["Sign up at app.tavily.com (no card).", "Copy tvly-... key from API Keys.", "Paste here -> Save and test."] },
+  gmail: { name: "Gmail App Password", cost: "Free", prefix: "16 letters", url: "myaccount.google.com/apppasswords", needed: "IMAP inbox + SMTP sending", steps: ["Turn on Google 2-Step Verification.", "Open myaccount.google.com/apppasswords.", "Create password named STEER & paste 16 letters."] },
+  outlook: { name: "Outlook / Microsoft", cost: "Free", prefix: "App pass", url: "account.microsoft.com/security", needed: "Outlook.com / Hotmail IMAP & SMTP", steps: ["Enable 2-step verification at account.microsoft.com.", "Advanced security -> Create new app password.", "Paste here (work/school accounts may require admin)."] }
+};
+
+function currentView() {
+  if (state.stack.length > 0) return state.stack[state.stack.length - 1];
+  const map = {
+    today: { id: "S11", title: "Today", kicker: "01 // WHILE YOU SLEPT" },
+    chat: { id: "S16", title: "Ask STEER", kicker: "CONVERSATIONAL AGENT" },
+    approvals: { id: "S19", title: "Approvals", kicker: "NOTHING HAPPENS UNTIL YOU SAY YES" },
+    shop: { id: "S23", title: "Shop", kicker: "POS · STOCK · DEBTORS" },
+    me: { id: "S27", title: "Me", kicker: "KEYS · SERVICES · SYNC" }
+  };
+  return map[state.tab];
+}
+
+function updatePathBox(note) {
+  const view = currentView();
+  const depth = state.stack.length;
+  const tabName = state.tab.toUpperCase();
+  document.getElementById("lastPathBox").innerHTML =
+    `<strong style="color:#FFFFFF;">Active Route:</strong> <code class="mono">${view.id}</code> — ${view.title} &nbsp;|&nbsp; <strong style="color:#FFFFFF;">Depth:</strong> Tab <code class="mono">${tabName}</code>${depth ? " -> " + state.stack.map(s => s.id).join(" -> ") : " (Root, 1 tap)"}` +
+    (note ? `<div style="margin-top:4px;color:#A3A3A3;">${note}</div>` : "");
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  state.stack = [];
+  toggleDrawer(false);
+  render();
+  updatePathBox(`Switched cleanly to ${tab} root tab.`);
+}
+
+function openModule(id, title, params = {}) {
+  toggleDrawer(false);
+  const kickerMap = {
+    S63: "ALL 43 ENGINES · 278 TOOLS",
+    S50: "HUMAN CHAT · SPACES · CARE · NEARBY",
+    S28: "MY AI KEYS · INLINE GUIDES",
+    S76: "WEB SEARCH · TAVILY GUIDE",
+    N18: "EMAIL INBOX (IMAP) SETUP",
+    N19: "EMAIL SENDING (SMTP) SETUP",
+    S14: "NOTIFICATIONS INBOX",
+    S17: "DICTATE TO COMPOSER",
+    S18: "CAMERA SCAN & ATTACHMENTS",
+    S92: "PLATFORM ADMIN CONSOLE"
+  };
+  state.stack.push({ id, title, kicker: kickerMap[id] || "ENGINE DESTINATION", params });
+  if (params.provider && KEY_GUIDES[params.provider]) {
+    if (params.provider === "gmail" || params.provider === "outlook") state.emailProvider = params.provider;
+    else if (params.provider !== "tavily") state.selectedProvider = params.provider;
+  }
+  render();
+  updatePathBox(`Opened ${id} directly from ${state.tab} stack (1–2 taps). Tap Back to return.`);
+}
+
+function goBack() {
+  if (state.stack.length > 0) state.stack.pop();
+  render();
+  updatePathBox("Returned cleanly along preserved tab stack.");
+}
+
+function approveItem(idx) {
+  const item = state.approvals[idx];
+  state.approvals.splice(idx, 1);
+  render();
+  updatePathBox(`Approved "${item.title}". Badge updated live to ${state.approvals.length}.`);
+}
+
+function rejectItem(idx) {
+  const item = state.approvals[idx];
+  state.approvals.splice(idx, 1);
+  render();
+  updatePathBox(`Rejected "${item.title}". Saved preference to Memory (S29).`);
+}
+
+function addApproval() {
+  const n = state.approvals.length + 1;
+  state.approvals.unshift({
+    id: "sim" + Date.now(),
+    type: "WhatsApp Reminder",
+    title: `Send polite balance note to Debtor #${n}`,
+    to: "Mama Tobi · +234 803...",
+    reason: "Triggered from Shop Debtors follow-up rule.",
+    consequence: "Queues outbound WhatsApp message."
+  });
+  render();
+  updatePathBox(`Added waiting approval #${n} — notice Approvals badge updated across all tabs!`);
+}
+
+function submitAsk(preset) {
+  const inp = document.getElementById("askInput");
+  const text = (preset || inp.value || "").trim();
+  if (!text) return;
+  inp.value = "";
+  state.tab = "chat";
+  state.stack = [];
+  state.chatHistory.push({ role: "user", text });
+  state.chatHistory.push({
+    role: "steer",
+    text: `Ran tools via AgentRuntime: checked your ${text.toLowerCase().includes("shop") ? "shop sales & debtors" : "schedule, tasks & memory"}. Ready to review or approve.`,
+    toolsUsed: 2
+  });
+  render();
+  updatePathBox("Submitted Ask bar directly into Chat (S16).");
+}
+
+function openVoice() {
+  document.getElementById("voiceModal").classList.add("open");
+  updatePathBox("Opened S99 Live Voice Overlay from persistent Mic button.");
+}
+function closeVoice() {
+  document.getElementById("voiceModal").classList.remove("open");
+}
+function finishVoice() {
+  closeVoice();
+  submitAsk("Check who owes me in the shop and draft a polite WhatsApp reminder for Mama Tobi.");
+}
+function openEditableVoice() {
+  closeVoice();
+  openModule("S17", "Edit Voice Transcript");
+}
+
+function toggleOffline() {
+  state.offline = !state.offline;
+  document.getElementById("simOfflineBtn").classList.toggle("on", state.offline);
+  document.getElementById("connLabel").textContent = state.offline ? "OFFLINE" : "ONLINE";
+  render();
+}
+
+function toggleAdmin() {
+  state.isAdmin = !state.isAdmin;
+  document.getElementById("simAdminBtn").classList.toggle("on", state.isAdmin);
+  render();
+}
+
+function toggleHamburgerCompare() {
+  state.hamburgerMode = !state.hamburgerMode;
+  document.getElementById("simHamburgerBtn").classList.toggle("on", state.hamburgerMode);
+  if (!state.hamburgerMode) toggleDrawer(false);
+  else toggleDrawer(true);
+  render();
+}
+
+function toggleDrawer(force) {
+  const drawer = document.getElementById("hamburgerDrawer");
+  const open = typeof force === "boolean" ? force : !drawer.classList.contains("open");
+  drawer.classList.toggle("open", open);
+  if (open) {
+    document.getElementById("hamburgerList").innerHTML = ENGINES.map(e =>
+      `<button class="list-row" style="padding:6px 8px;" onclick="openModule('${e.screen.split(' ')[0]}','${e.name}',{engine:'${e.id}'})">
+        <span class="list-row-title" style="font-size:11.5px;">${e.name}</span>
+        <span class="badge-pill">${e.tools}</span>
+      </button>`
+    ).join("");
+  }
+}
+
+function triggerMissingKey() {
+  openModule("S28", "My AI Keys (NVIDIA Guide)", { provider: "nim", fromError: true });
+}
+
+function resetDemo() {
+  state.tab = "today";
+  state.stack = [];
+  state.offline = false;
+  state.isAdmin = false;
+  state.hamburgerMode = false;
+  state.toolsCat = "All";
+  state.toolsQuery = "";
+  state.approvals = [
+    { id: "a1", type: "Email Reply", title: "Send quote reply to Amara", to: "amara@client.com", reason: "Prepared overnight after her 21:14 inquiry.", consequence: "Sends real SMTP email from your address." },
+    { id: "a2", type: "Bill Payment Record", title: "Log electricity bill (14,500)", to: "Home Budget · Utility", reason: "Detected due date Monday from forwarded bill.", consequence: "Adds expense entry and alerts due reminder." },
+    { id: "a3", type: "Supplier PO", title: "Reorder 10 Blue Banners", to: "Kano Print Supply", reason: "Stock dropped to 4 left after yesterday's rush.", consequence: "Emails purchase order draft to supplier." }
+  ];
+  document.getElementById("simOfflineBtn").classList.remove("on");
+  document.getElementById("simAdminBtn").classList.remove("on");
+  document.getElementById("simHamburgerBtn").classList.remove("on");
+  toggleDrawer(false);
+  render();
+}
+
+function renderKeyGuideCard(providerId) {
+  const g = KEY_GUIDES[providerId] || KEY_GUIDES.nim;
+  return `
+    <div class="card" style="background:#121212;border-color:#444444;padding:11px;">
+      <div class="section-head">
+        <span class="badge-pill bright">INLINE GUIDE · ?provider=${providerId}</span>
+        <span class="mono" style="font-size:10px;color:#D4D4D4;">${g.cost}</span>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:#FFFFFF;">How to get your ${g.name} key</div>
+      <div style="font-size:11px;color:#A3A3A3;">Unlocks: ${g.needed} · Starts with: <code class="mono">${g.prefix}</code></div>
+      <ol style="padding-left:16px;font-size:11px;color:#D4D4D4;line-height:1.45;display:flex;flex-direction:column;gap:3px;">
+        ${g.steps.map(s => `<li>${s}</li>`).join("")}
+      </ol>
+      <div class="btn-row">
+        <button class="btn btn-sm btn-silver" onclick="updatePathBox('Simulated opening https://${g.url} in external browser')">Open ${g.url}</button>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const view = currentView();
+  document.getElementById("hdrTitle").textContent = view.title;
+  document.getElementById("hdrKicker").textContent = view.kicker;
+  document.getElementById("routeIdBadge").textContent = view.id;
+  document.getElementById("stackLabel").textContent =
+    state.stack.length === 0 ? `Tab: ${state.tab} · Root` : `Tab: ${state.tab} -> ${state.stack.map(s => s.id).join(" -> ")}`;
+
+  document.getElementById("backBtn").style.display = state.stack.length > 0 ? "inline-flex" : "none";
+  document.getElementById("hamburgerBtn").style.display = (state.hamburgerMode && state.stack.length === 0) ? "inline-flex" : "none";
+  document.getElementById("bottomNav").style.display = state.hamburgerMode ? "none" : "grid";
+
+  const badgeEl = document.getElementById("approvalsTabBadge");
+  badgeEl.textContent = state.approvals.length;
+  badgeEl.style.display = state.approvals.length > 0 ? "flex" : "none";
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.classList.toggle("active", state.stack.length === 0 && btn.dataset.tab === state.tab);
+  });
+  document.getElementById("hubToolsBtn").classList.toggle("active", view.id === "S63");
+  document.getElementById("hubPeopleBtn").classList.toggle("active", view.id === "S50");
+
+  const vp = document.getElementById("viewport");
+  let html = "";
+
+  if (state.offline) {
+    html += `
+      <div class="offline-banner">
+        <span>! Offline · 13 SQLite tables active (syncs when online)</span>
+        <button class="btn btn-sm" onclick="openModule('N16','Offline Sync & Conflicts')">N16</button>
+      </div>
+    `;
+  }
+
+  // STACKED SUB-VIEWS
+  if (state.stack.length > 0) {
+    if (view.id === "S63") {
+      const cats = ["All", "Planning", "Creation", "Personal", "Learning", "Shop", "People", "Support", "Account"];
+      if (state.isAdmin) cats.push("Admin");
+      const q = state.toolsQuery.trim().toLowerCase();
+      const filtered = ENGINES.filter(e => {
+        if (e.id === "admin" && !state.isAdmin) return false;
+        const catOk = state.toolsCat === "All" || e.cat === state.toolsCat;
+        const qOk = !q || e.name.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q) || e.screen.toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      html += `
+        <div class="card hero">
+          <div class="section-head">
+            <span class="section-kicker">1-TAP ENGINE HUB · NO HAMBURGER SCROLL</span>
+            <span class="badge-pill bright">${filtered.length} / ${state.isAdmin ? 43 : 42} shown</span>
+          </div>
+          <p style="font-size:11.5px;color:#D4D4D4;">Every STEER engine and manual tool lives in this searchable hub, reachable in 1 tap from Today, Chat, or Me.</p>
+          <input class="search-input" value="${state.toolsQuery.replace(/"/g,'&quot;')}" placeholder="Search 43 engines, 278 tools, e.g. shop, quiz, ocr…" oninput="state.toolsQuery=this.value;render()" />
+          <div class="chip-scroll">
+            ${cats.map(c => `<button class="filter-chip ${state.toolsCat===c?'active':''}" onclick="state.toolsCat='${c}';render()">${c}</button>`).join("")}
+          </div>
+        </div>
+        <div class="grid-2">
+          ${filtered.map(e => `
+            <button class="engine-card" onclick="openModule('${e.screen.split(' ')[0]}','${e.name.replace(/'/g,"\\'")}',{engine:'${e.id}'})">
+              <div class="section-head">
+                <span class="mono" style="font-size:10px;color:#A3A3A3;">${e.screen.split(' ')[0]}</span>
+                <span class="badge-pill">${e.tools}t</span>
+              </div>
+              <div style="font-size:12px;font-weight:700;">${e.name}</div>
+              <div style="font-size:10.5px;color:#A3A3A3;line-height:1.35;">${e.desc}</div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    } else if (view.id === "S50") {
+      html += `
+        <div class="card hero">
+          <span class="section-kicker">HUMAN COMMS SEPARATE FROM AI CHAT</span>
+          <p style="font-size:12px;color:#D4D4D4;">People, Shared Spaces, Customer Care, and Offline Nearby live in their own 1-tap hub so users never confuse messaging people with talking to STEER.</p>
+        </div>
+        <button class="list-row" onclick="openModule('S51','Conversation + @steer',{engine:'people'})">
+          <div class="list-row-left">
+            <span class="list-row-title">Amara Okafor · Direct Chat</span>
+            <span class="list-row-sub">People + ChatBridge (@steer) · 2 unread</span>
+          </div>
+          <span class="badge-pill bright">2</span>
+        </button>
+        <button class="list-row" onclick="openModule('S54','Musa Prints Team Space',{engine:'spaces'})">
+          <div class="list-row-left">
+            <span class="list-row-title">Musa Prints · Shared Space</span>
+            <span class="list-row-sub">Spaces engine · Shared tasks &amp; split bills</span>
+          </div>
+          <span class="badge-pill">S54</span>
+        </button>
+        <button class="list-row" onclick="openModule('S55','Customer Care Inbox',{engine:'support'})">
+          <div class="list-row-left">
+            <span class="list-row-title">Customer Care Workspaces</span>
+            <span class="list-row-sub">Support &amp; Support Channels (Web/WhatsApp)</span>
+          </div>
+          <span class="badge-pill bright">1</span>
+        </button>
+        <button class="list-row" onclick="openModule('S97','Nearby Offline Pair & Share')">
+          <div class="list-row-left">
+            <span class="list-row-title">Nearby Pairing, Files &amp; Local Calls</span>
+            <span class="list-row-sub">Encrypted Wi-Fi/BLE · Offline WebRTC</span>
+          </div>
+          <span class="badge-pill">S97–S98</span>
+        </button>
+      `;
+    } else if (view.id === "S28") {
+      const provs = ["nim", "openrouter", "groq", "gemini"];
+      html += `
+        ${view.params.fromError ? `<div class="card dashed-warn"><div style="font-size:12px;font-weight:700;">! Missing NVIDIA Key for Image Generation</div><div style="font-size:11px;color:#D4D4D4;">Opened directly to <code class="mono">?provider=nim</code> so the guide sits right beside your paste field. Your prompt stays saved.</div></div>` : ""}
+        <div class="card">
+          <div class="section-head">
+            <span class="section-kicker">CHOOSE AI PROVIDER (10 SUPPORTED)</span>
+            <span class="badge-pill">GET /v1/ai/key-guides</span>
+          </div>
+          <div class="chip-scroll">
+            ${provs.map(p => `<button class="filter-chip ${state.selectedProvider===p?'active':''}" onclick="state.selectedProvider='${p}';render()">${KEY_GUIDES[p].name}</button>`).join("")}
+          </div>
+          <input class="search-input mono" placeholder="Paste ${KEY_GUIDES[state.selectedProvider].prefix}... key here" />
+          <div class="btn-row">
+            <button class="btn btn-silver" onclick="updatePathBox('Key saved & tested for ${state.selectedProvider}!')">Save &amp; Test Key</button>
+            <button class="btn" onclick="goBack()">Back to Saved Task</button>
+          </div>
+        </div>
+        ${renderKeyGuideCard(state.selectedProvider)}
+      `;
+    } else if (view.id === "S76") {
+      html += `
+        <div class="card">
+          <span class="section-kicker">WEB SEARCH KEY (TAVILY)</span>
+          <input class="search-input mono" placeholder="Paste tvly-... key here" />
+          <button class="btn btn-silver">Save and test</button>
+        </div>
+        ${renderKeyGuideCard("tavily")}
+      `;
+    } else if (view.id === "N18" || view.id === "N19") {
+      html += `
+        <div class="card">
+          <span class="section-kicker">${view.id === 'N18' ? 'IMAP INBOX' : 'SMTP SENDING'} · PROVIDER PRESET</span>
+          <div class="chip-scroll">
+            <button class="filter-chip ${state.emailProvider==='gmail'?'active':''}" onclick="state.emailProvider='gmail';render()">Gmail</button>
+            <button class="filter-chip ${state.emailProvider==='outlook'?'active':''}" onclick="state.emailProvider='outlook';render()">Outlook / Microsoft</button>
+          </div>
+          <input class="search-input" placeholder="Email address (e.g. dan@gmail.com)" />
+          <input class="search-input mono" placeholder="Paste 16-letter App Password here" />
+          <button class="btn btn-silver">Save &amp; Test ${view.id === 'N18' ? 'IMAP' : 'SMTP'}</button>
+        </div>
+        ${renderKeyGuideCard(state.emailProvider)}
+      `;
+    } else {
+      const eng = view.params.engine ? ENGINES.find(e => e.id === view.params.engine) : null;
+      html += `
+        <div class="card hero">
+          <div class="section-head">
+            <span class="section-kicker">${view.id} // ACTIVE DESTINATION</span>
+            <span class="badge-pill bright">${eng ? eng.cat : 'Module'}</span>
+          </div>
+          <div class="display" style="font-size:18px;font-weight:700;">${view.title}</div>
+          <p style="font-size:12px;color:#D4D4D4;line-height:1.45;">
+            ${eng ? eng.desc : "Interactive preview of this route within STEER's preserved tab navigation stack."}
+          </p>
+          ${eng ? `<div class="mono" style="font-size:11px;color:#A3A3A3;">Engine: ${eng.id} · Tools: ${eng.tools} · Primary path: ${eng.entry}</div>` : ""}
+        </div>
+        <div class="card">
+          <span class="section-kicker">NO-ORCHESTRATION DIRECT CONTROLS + AI HELP</span>
+          <p style="font-size:11.5px;color:#A3A3A3;">Every STEER screen works manually without waiting on the AI agent, and links smoothly back into Chat, Approvals, or key setup if needed.</p>
+          <div class="btn-row">
+            <button class="btn btn-silver" onclick="goBack()">Done / Back</button>
+            <button class="btn" onclick="openModule('S28','AI Key Setup',{provider:'nim',fromError:true})">Test Missing-Key Link</button>
+          </div>
+        </div>
+      `;
+    }
+    vp.innerHTML = html;
+    return;
+  }
+
+  // ROOT TABS (5 CORE DESTINATIONS)
+  if (state.tab === "today") {
+    html += `
+      <div class="card hero">
+        <div class="section-head">
+          <span class="section-kicker">01 // WHILE YOU SLEPT (BRIEFING)</span>
+          <span class="badge-pill">06:30</span>
+        </div>
+        <p style="font-size:12.5px;line-height:1.45;color:#F5F5F5;">
+          Rent is due Monday and your balance covers it. Drafted a reply to Amara, flagged Blue Banners (4 left), and queued 18 study flashcards.
+        </p>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="openModule('S13','Full Morning Briefing',{engine:'briefing'})">Full briefing -></button>
+          <button class="btn btn-sm" onclick="openModule('S78','2 Agent Questions',{engine:'questions'})">2 Questions</button>
+        </div>
+      </div>
+
+      <div class="card approval-locked">
+        <div class="section-head">
+          <span class="section-kicker">02 // NEEDS YOUR APPROVAL</span>
+          <span class="badge-pill bright">${state.approvals.length} WAITING</span>
+        </div>
+        ${state.approvals.length === 0 ? `<div style="font-size:12px;color:#A3A3A3;">All caught up. Nothing waiting on you.</div>` : `
+          <div style="font-size:12.5px;font-weight:600;">${state.approvals[0].title}</div>
+          <div style="font-size:11px;color:#A3A3A3;">To: ${state.approvals[0].to} · ${state.approvals[0].reason}</div>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-silver" onclick="switchTab('approvals')">Review &amp; Decide in Approvals -></button>
+          </div>
+        `}
+      </div>
+
+      <div class="grid-2">
+        <button class="card" style="text-align:left;cursor:pointer;" onclick="openModule('S42','Calendar & Events',{engine:'calendar'})">
+          <span class="section-kicker">SCHEDULE</span>
+          <div style="font-size:13px;font-weight:700;">11:30 Client Call</div>
+          <div style="font-size:11px;color:#A3A3A3;">Leave by 11:05 -> S15</div>
+        </button>
+        <button class="card" style="text-align:left;cursor:pointer;" onclick="openModule('S34','Study Decks',{engine:'study'})">
+          <span class="section-kicker">STUDY</span>
+          <div style="font-size:13px;font-weight:700;">18 Cards Due</div>
+          <div style="font-size:11px;color:#A3A3A3;">Exam in 6 days -> S35</div>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span class="section-kicker">03 // QUICK ENGINE SHORTCUTS</span>
+          <button class="btn btn-sm" onclick="openModule('S63','All 43 Engines')">All 43 -></button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="openModule('N04','Tasks & Lists',{engine:'watchers'})">Tasks &amp; Reminders</button>
+          <button class="btn btn-sm" onclick="openModule('S32','Money & Bills',{engine:'finance'})">Money</button>
+          <button class="btn btn-sm" onclick="openModule('S43','Email Inbox',{engine:'email'})">Email</button>
+          <button class="btn btn-sm" onclick="openModule('S73','Image Studio',{engine:'imagegen'})">Images</button>
+          <button class="btn btn-sm" onclick="openModule('S74','File Builder',{engine:'files'})">PDF / Excel</button>
+        </div>
+      </div>
+    `;
+  } else if (state.tab === "chat") {
+    html += `
+      <div class="card" style="padding:9px 11px;">
+        <div class="section-head">
+          <button class="hub-pill" onclick="openModule('S28','My AI Keys',{provider:'nim'})">✓ Your key · NVIDIA (Guide)</button>
+          <div class="btn-row">
+            <button class="btn btn-sm" onclick="openModule('N08','Run History')">History</button>
+            <button class="btn btn-sm" onclick="openVoice()">Voice S99</button>
+          </div>
+        </div>
+      </div>
+      ${state.chatHistory.map(m => m.role === "user"
+        ? `<div class="bubble-user">${m.text}</div>`
+        : `<div class="bubble-steer">
+            <div class="section-head"><span class="kicker" style="font-size:12px;color:#FFFFFF;">✦ STEER AGENT</span><span class="badge-pill">${m.toolsUsed || 3} tools</span></div>
+            <div>${m.text}</div>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="switchTab('approvals')">Open Approvals (${state.approvals.length})</button>
+              <button class="btn btn-sm" onclick="openModule('S73','Create Image (FLUX)',{engine:'imagegen'})">Generate Image</button>
+              <button class="btn btn-sm" onclick="openModule('N09','Run Detail')">Inspect Run</button>
+            </div>
+          </div>`
+      ).join("")}
+      <div class="chip-scroll">
+        <button class="filter-chip" onclick="submitAsk('Who owes me in the shop today?')">Who owes me?</button>
+        <button class="filter-chip" onclick="submitAsk('Summarize unread client emails')">Summarize emails</button>
+        <button class="filter-chip" onclick="openModule('S28','Missing Key Prompt',{provider:'nim',fromError:true})">Test key-guide link</button>
+      </div>
+    `;
+  } else if (state.tab === "approvals") {
+    html += `
+      <div class="card hero" style="padding:10px 12px;">
+        <div class="section-head">
+          <div class="btn-row">
+            <span class="badge-pill bright">WAITING · ${state.approvals.length}</span>
+            <button class="btn btn-sm" onclick="openModule('S21','Recent Decisions',{engine:'autonomy'})">Recent (50)</button>
+            <button class="btn btn-sm" onclick="openModule('S22','5-Level Autonomy Rules',{engine:'autonomy'})">Rules (S22)</button>
+          </div>
+        </div>
+      </div>
+    `;
+    if (state.approvals.length === 0) {
+      html += `<div class="card"><div style="font-size:13px;font-weight:700;">Queue Empty</div><p style="font-size:12px;color:#A3A3A3;">Use "+ Add Waiting Approval" on the right panel to test live badge updates.</p></div>`;
+    } else {
+      html += state.approvals.map((a, idx) => `
+        <div class="card approval-locked">
+          <div class="section-head">
+            <span class="badge-pill bright">🔒 ${a.type}</span>
+            <span class="mono" style="font-size:10px;color:#A3A3A3;">${a.to}</span>
+          </div>
+          <div style="font-size:13px;font-weight:700;">${a.title}</div>
+          <div style="font-size:11.5px;color:#D4D4D4;"><strong>Why:</strong> ${a.reason}</div>
+          <div style="font-size:11px;color:#A3A3A3;"><strong>Consequence:</strong> ${a.consequence}</div>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-silver" onclick="approveItem(${idx})">Approve</button>
+            <button class="btn btn-sm" onclick="openModule('S20','Edit Approval Draft',{engine:'autonomy'})">Edit (S20)</button>
+            <button class="btn btn-sm" onclick="rejectItem(${idx})">&#10005; Reject</button>
+          </div>
+        </div>
+      `).join("");
+    }
+  } else if (state.tab === "shop") {
+    html += `
+      <div class="card hero">
+        <div class="section-head">
+          <span class="section-kicker">MUSA PRINTS · SALES TODAY</span>
+          <span class="badge-pill bright">NGN</span>
+        </div>
+        <div class="kpi-num">84,250</div>
+        <div style="font-size:11.5px;color:#D4D4D4;">12 sales · 21,000 owed by debtors · 4 low stock</div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-silver" onclick="openModule('S24','New POS Sale',{engine:'shop'})">+ Record Sale (S24)</button>
+          <button class="btn btn-sm" onclick="openModule('S88','Held Carts',{engine:'shop'})">Held Carts</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <button class="list-row" onclick="openModule('S25','Stock & Batches',{engine:'shop'})">
+          <div class="list-row-left"><span class="list-row-title">Stock &amp; Batches</span><span class="list-row-sub">S25 / S85 · 4 low</span></div>
+        </button>
+        <button class="list-row" onclick="openModule('S26','Debtors & Credit',{engine:'shop'})">
+          <div class="list-row-left"><span class="list-row-title">Debtors</span><span class="list-row-sub">S26 · 3 owing</span></div>
+        </button>
+        <button class="list-row" onclick="openModule('S90','Profit & Reports',{engine:'shop'})">
+          <div class="list-row-left"><span class="list-row-title">Reports</span><span class="list-row-sub">S90 · Margin</span></div>
+        </button>
+        <button class="list-row" onclick="openModule('S84','More Shop Tools',{engine:'shop'})">
+          <div class="list-row-left"><span class="list-row-title">Suppliers &amp; POS</span><span class="list-row-sub">S84 / N32–N33</span></div>
+        </button>
+      </div>
+    `;
+  } else if (state.tab === "me") {
+    html += `
+      <div class="card hero">
+        <div class="section-head">
+          <span class="section-kicker">DAN MUSA · WORKSPACE &amp; KEYS</span>
+          <span class="badge-pill">VERIFIED</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-silver" onclick="openModule('S28','My AI Keys',{provider:'nim'})">My AI Keys (10)</button>
+          <button class="btn btn-sm" onclick="openModule('S76','Web Search Key (Tavily)',{provider:'tavily'})">Tavily Key</button>
+          <button class="btn btn-sm" onclick="openModule('N18','Gmail / Outlook IMAP',{provider:'gmail'})">Email IMAP</button>
+          <button class="btn btn-sm" onclick="openModule('N19','Email SMTP Setup',{provider:'gmail'})">Email SMTP</button>
+        </div>
+      </div>
+      <button class="list-row" onclick="openModule('S63','All 43 Engines & 278 Tools')">
+        <div class="list-row-left"><span class="list-row-title">All Tools &amp; Modules Directory</span><span class="list-row-sub">Reach every one of 43 engines in 1 tap</span></div>
+        <span class="badge-pill bright">43</span>
+      </button>
+      <button class="list-row" onclick="openModule('N14','Connected Services Hub',{engine:'connectors'})">
+        <div class="list-row-left"><span class="list-row-title">Connected Services (Telegram, Forwarding, Calendar)</span><span class="list-row-sub">N14 · N15 · N20</span></div>
+        <span class="badge-pill">N14</span>
+      </button>
+      <button class="list-row" onclick="openModule('S29','What STEER Knows (Memory)',{engine:'memory'})">
+        <div class="list-row-left"><span class="list-row-title">Memory, Quiet Hours &amp; Routines</span><span class="list-row-sub">S29 · S31 · S80 · S81</span></div>
+        <span class="badge-pill">4</span>
+      </button>
+      <button class="list-row" onclick="openModule('S77','My Phones & Security',{engine:'auth'})">
+        <div class="list-row-left"><span class="list-row-title">My Phones, Sync &amp; Security</span><span class="list-row-sub">S77 · N13 · N16</span></div>
+        <span class="badge-pill">S77</span>
+      </button>
+      ${state.isAdmin ? `
+      <button class="list-row" style="border-color:#F5F5F5;" onclick="openModule('S92','Platform Admin Overview',{engine:'admin'})">
+        <div class="list-row-left"><span class="list-row-title">Platform Admin Console (Role-Gated)</span><span class="list-row-sub">S92 · S93 Users · S94 Fleet Phones</span></div>
+        <span class="badge-pill bright">ADMIN</span>
+      </button>` : ""}
+    `;
+  }
+
+  vp.innerHTML = html;
+}
+
+render();
+updatePathBox();
+</script>
+</body>
+</html>

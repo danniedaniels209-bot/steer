@@ -4,14 +4,26 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from steer.db import Base, new_id, utcnow
+from .privacy import audit_detail
 
 
 def _iso(d: datetime | None) -> str | None:
     return d.isoformat() if d else None
+
+
+class FeatureSwitch(Base):
+    """An empty scope is global. A user scope explicitly overrides the global switch for that account."""
+
+    __tablename__ = "admin_feature_switches"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(64), primary_key=True, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class AccountStatus(Base):
@@ -39,7 +51,7 @@ class AdminAudit(Base):
 
     def to_dict(self) -> dict:
         return {"id": self.id, "admin_id": self.admin_id, "action": self.action, "target_type": self.target_type,
-                "target_id": self.target_id, "detail": self.detail or {}, "at": _iso(self.at)}
+                "target_id": self.target_id, "detail": audit_detail(self.detail), "at": _iso(self.at)}
 
 
 class Device(Base):

@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>STEER — White &amp; Black Editorial Ink Demo (Antigravity UX)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #FFFFFF;
+    --paper-soft: #F6F6F7;
+    --paper-well: #EFEFF1;
+    --ink: #0A0A0A;
+    --ink-2: #2E2E32;
+    --ink-muted: #5C5C64;
+    --line: #E2E2E6;
+    --line-strong: #18181B;
+    --card-shadow: 0 2px 10px rgba(10, 10, 10, 0.04);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: #F0F0F2;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .display { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.025em; }
+  .kicker { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 400; }
+
+  .stage {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 24px 20px 36px;
+    display: grid;
+    grid-template-columns: 406px minmax(360px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; padding: 14px 10px 30px; }
+    .side-panel { width: 100%; max-width: 720px; }
+  }
+
+  /* ---- WHITE & BLACK PHONE CHASSIS ---- */
+  .phone-wrap { position: sticky; top: 16px; }
+  .phone {
+    width: 394px;
+    height: 836px;
+    border-radius: 46px;
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    box-shadow:
+      0 26px 70px rgba(0, 0, 0, 0.14),
+      0 0 0 1px rgba(0, 0, 0, 0.08);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* OS Status Bar */
+  .status-bar {
+    height: 42px;
+    padding: 12px 22px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--paper);
+    flex-shrink: 0;
+  }
+
+  .living-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 7px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 1px solid var(--ink);
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  /* Living 3-Blade STEER SVG Mark */
+  .steer-living { width: 14px; height: 14px; display: inline-block; transition: transform 0.28s ease; }
+  .steer-living.thinking { animation: spinSlow 2.6s linear infinite; }
+  .steer-living.listening { animation: breathe 1.3s ease-in-out infinite; }
+  .steer-living.needs-you { animation: pulseTilt 1.6s ease-in-out infinite; }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+  @keyframes breathe { 0%,100% { transform: scale(0.92); } 50% { transform: scale(1.18); } }
+  @keyframes pulseTilt { 0%,100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) {
+    .steer-living.thinking, .steer-living.listening, .steer-living.needs-you { animation: none; }
+  }
+
+  /* Header */
+  .app-header {
+    padding: 6px 14px 10px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1.5px solid var(--ink);
+    background: #000000;
+    flex-shrink: 0;
+  }
+  .back-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .back-btn:hover { background: var(--ink); color: var(--paper); }
+
+  .hdr-kicker { font-size: 11px; color: var(--ink-muted); line-height: 1; }
+  .hdr-title { font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .hub-btn {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .hub-btn:hover, .hub-btn.active { background: var(--ink); color: var(--paper); }
+
+  /* Viewport */
+  .viewport {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--paper-soft);
+    scrollbar-width: thin;
+    scrollbar-color: #BDBDC4 var(--paper-soft);
+  }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 12px 13px;
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card.ink-hero {
+    background: var(--ink);
+    color: var(--paper);
+    border: 1.5px solid var(--ink);
+  }
+  .card.approval {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+  .card.warn {
+    border: 1.5px dashed var(--ink);
+    background: var(--paper);
+  }
+
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sec-kicker { font-family: 'Bebas Neue', sans-serif; font-size: 14px; letter-spacing: 0.08em; color: var(--ink-muted); }
+  .card.ink-hero .sec-kicker { color: #D4D4D8; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    border: 1.5px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 11px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .btn:hover { background: var(--paper-well); }
+  .btn-ink {
+    background: var(--ink);
+    color: var(--paper);
+    border: 1.5px solid var(--ink);
+  }
+  .btn-ink:hover { background: #262629; }
+  .card.ink-hero .btn-white {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1.5px solid var(--paper);
+  }
+  .card.ink-hero .btn-ghost-light {
+    background: rgba(255,255,255,0.12);
+    color: var(--paper);
+    border: 1px solid rgba(255,255,255,0.34);
+  }
+  .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 9px; }
+
+  .pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--paper-soft);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pill.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .card.ink-hero .pill.on-dark { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+
+  /* Top-8 Grid */
+  .top8-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .top8-tile {
+    background: var(--paper-soft);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 9px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--ink);
+    min-height: 64px;
+    position: relative;
+  }
+  .top8-tile:hover { border-color: var(--ink); background: var(--paper); }
+  .top8-pin { position: absolute; top: 4px; right: 5px; color: var(--ink); }
+  .top8-label { font-size: 10.5px; font-weight: 600; line-height: 1.15; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .list-row {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .list-row:hover { border-color: var(--ink); }
+
+  .chip-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chip-scroll::-webkit-scrollbar { display: none; }
+  .chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .chip.active { background: var(--ink); color: var(--paper); }
+
+  .field-input {
+    width: 100%;
+    height: 36px;
+    border-radius: 11px;
+    border: 1.5px solid var(--line);
+    background: var(--paper-well);
+    color: var(--ink);
+    padding: 0 11px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .field-input:focus { border-color: var(--ink); background: var(--paper); }
+
+  /* ---- ASK BAR + INSTANT TOOL FINDER ABOVE KEYBOARD ---- */
+  .ask-zone {
+    position: relative;
+    z-index: 8;
+    padding: 6px 10px 6px;
+    background: var(--paper-soft);
+    flex-shrink: 0;
+  }
+  .tool-finder-pop {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 54px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    padding: 9px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.16);
+    max-height: 230px;
+    overflow-y: auto;
+  }
+  .tool-finder-pop.open { display: flex; }
+
+  .ask-bar {
+    padding: 5px 7px;
+    border-radius: 18px;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ask-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--ink);
+    font-size: 12.5px;
+    outline: none;
+    min-width: 0;
+  }
+  .ask-input::placeholder { color: var(--ink-muted); }
+
+  .mic-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* ---- BLACK FLOATING BOTTOM NAV ON WHITE SHELL (>=48dp targets + gesture clearance) ---- */
+  .bottom-dock-wrap {
+    padding: 2px 10px 14px;
+    background: var(--paper-soft);
+    position: relative;
+    z-index: 6;
+    flex-shrink: 0;
+  }
+  .bottom-nav {
+    height: 60px;
+    padding: 4px;
+    border-radius: 22px;
+    background: var(--ink);
+    border: 1.5px solid var(--ink);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+  .tab-btn {
+    min-height: 50px;
+    border: 1px solid transparent;
+    border-radius: 17px;
+    background: transparent;
+    color: #B4B4BC;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    position: relative;
+    font-size: 10.5px;
+    font-weight: 600;
+    user-select: none;
+  }
+  .tab-btn.active {
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .tab-badge {
+    position: absolute;
+    top: 3px;
+    right: 11px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tab-btn.active .tab-badge {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--paper);
+  }
+  .tab-btn.quiet { opacity: 0.65; }
+  .tab-dot {
+    position: absolute;
+    top: 6px;
+    right: 17px;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+  }
+  .tab-btn.active .tab-dot { background: var(--ink); border-color: var(--paper); }
+
+  .gesture-pill {
+    width: 108px;
+    height: 4px;
+    border-radius: 999px;
+    background: #B8B8C0;
+    margin: 7px auto 0;
+  }
+
+  /* ---- FULLSCREEN OVERLAYS ---- */
+  .fullscreen-sheet {
+    position: absolute;
+    inset: 42px 0 0 0;
+    z-index: 30;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 16px 15px 18px;
+    display: none;
+    flex-direction: column;
+    gap: 11px;
+    overflow-y: auto;
+  }
+  .fullscreen-sheet.open { display: flex; }
+
+  .goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .goal-card {
+    text-align: left;
+    padding: 11px 10px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: var(--paper-soft);
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .goal-card.selected {
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .goal-card.selected .goal-sub { color: #D4D4D8; }
+  .goal-sub { font-size: 10.5px; color: var(--ink-muted); }
+
+  .voice-stage {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* ---- RIGHT SIDE PANEL ---- */
+  .side-panel { display: flex; flex-direction: column; gap: 15px; }
+  .panel-box {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--ink);
+    border-radius: 20px;
+    padding: 18px 20px;
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 620px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  .kpi-cell {
+    background: var(--paper-soft);
+    border: 1.5px solid var(--ink);
+    border-radius: 13px;
+    padding: 10px;
+  }
+  .kpi-big { font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 0.95; color: var(--ink); }
+
+  .sw-pill {
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sw-pill.on { background: var(--ink); color: var(--paper); }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <!-- LEFT: WHITE & BLACK PHONE PROTOTYPE -->
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="status-bar">
+        <span>06:45</span>
+        <button class="living-pill mono" id="livingPill" onclick="cycleSteerState()" title="Living STEER 3-blade state signal">
+          <svg class="steer-living idle" id="steerLivingSvg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.8 10.2L12 11.4L9.2 10.2L12 2Z"/>
+            <path d="M21 17.5L12.7 14.5L12.4 11.7L15.1 10.4L21 17.5Z"/>
+            <path d="M3 17.5L8.9 10.4L11.6 11.7L11.3 14.5L3 17.5Z"/>
+          </svg>
+          <span id="livingText">READY</span>
+        </button>
+        <span class="mono" style="font-size:10.5px;">ONLINE</span>
+      </div>
+
+      <header class="app-header">
+        <div class="header-row">
+          <div class="brand-left">
+            <button class="back-btn" id="backBtn" style="display:none;" onclick="goBack()" aria-label="Back">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <img class="brand-logo" src="data:image/png;base64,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" alt="STEER Silver Mark" />
+            <div style="min-width:0;">
+              <div class="hdr-kicker kicker" id="hdrKicker">WHITE &amp; INK · CALIBRATED</div>
+              <div class="hdr-title display" id="hdrTitle">Today</div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="flex-wrap:nowrap;">
+            <button class="hub-btn" onclick="openScan()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+              <span>Scan</span>
+            </button>
+            <button class="hub-btn" id="allToolsHubBtn" onclick="openRoute('ALL_TOOLS','All Tools')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>All tools</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="viewport" id="viewport"></main>
+
+      <!-- Ask Bar + Instant Tool Finder Above Keyboard -->
+      <div class="ask-zone">
+        <div class="tool-finder-pop" id="toolFinderPop"></div>
+        <div class="ask-bar">
+          <button class="back-btn" style="width:30px;height:30px;border-radius:9px;" title="Quick Scan / Attach" onclick="openScan()" aria-label="Scan or attach">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <input class="ask-input" id="askInput" placeholder='Type a tool ("inv", "quiz") or ask STEER…' oninput="onAskInput(this.value)" onkeydown="if(event.key==='Enter')submitAsk()" />
+          <button class="btn btn-sm btn-ink" onclick="submitAsk()">Go</button>
+          <button class="mic-btn" title="Live Voice" onclick="openVoice()" aria-label="Open voice">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Black Floating Bottom Nav Bar on White Canvas -->
+      <div class="bottom-dock-wrap">
+        <nav class="bottom-nav">
+          <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Today</span>
+          </button>
+          <button class="tab-btn" id="tabChatBtn" data-tab="chat" onclick="switchTab('chat')" onpointerdown="startChatHold()" onpointerup="cancelChatHold()" onpointerleave="cancelChatHold()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Chat</span>
+            <span class="tab-dot" id="peopleUnreadDot" title="Unread People messages"></span>
+          </button>
+          <button class="tab-btn" id="tabApprovalsBtn" data-tab="approvals" onclick="switchTab('approvals')">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Approvals</span>
+            <span class="tab-badge" id="approvalsBadge">3</span>
+          </button>
+          <button class="tab-btn" id="tabWorkspaceBtn" data-tab="workspace" onclick="switchTab('workspace')">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span id="workspaceTabLabel">Shop</span>
+          </button>
+          <button class="tab-btn" data-tab="me" onclick="switchTab('me')">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg>
+            <span>Me</span>
+          </button>
+        </nav>
+        <div class="gesture-pill" title="Android / iOS Home Gesture Clearance"></div>
+      </div>
+
+      <!-- FIRST-OPEN CUSTOMIZATION GATE -->
+      <div class="fullscreen-sheet open" id="onboardingSheet">
+        <div class="sec-head">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAIAAAC2BqGFAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktHRAD/AP8A/6C9p5MAAAAHdElNRQfqCxAPAiKwyJCRAAATEklEQVR42u1ce3AU1Z7+nXO6ZzKTTEImELA04ZkACY9ICAQDVLE8jCgGYoEBdIUtWAUF5FXqFWtR0HtFVq3CUlxXpbwiCIKve3moBb4Q0AsRERAikWcyM0lmJvOefpyzf5yZTieA3tVMMuz290cy093Tffqbr7/z+/3OOQNgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwZiQAgRQvRbMMYIoc5u1/8bGFy3GziVOTk5kyZN0m8ZXVY2YMAAMLhuR6SlpR385htZlvr27cu3WK3WCxcu1Nae7d69O1wPXOPObsBvgPvy4kWLRowY4XF7unbtyrfb7XZFUXrm9ly1ahUYRP9xqKpqtVpnzJjh8/tFk4lSlW9XFAUh5PP7Kysre/bMpZQmOddJTTSX89SpU/sPGBAKBjHGCMUazIMQSZKysrJmz74HADBO6ntJ6sapqgoAc+fOpaqKEAbGGGPaXsYYRigcDs+ePdtms/GDkxbJSzRX6ITx40eVlvr8fkIwINTGHxDG4XC4b9++d911F8SfgORE8hLNxXv//Q9gQoAxAKRtBP6G3wBCsiTPmzePEJLMok5SojHGjLGRI0dOnDjB7/MRQgBx54gRTeOvEcaBYGB4cfGdU6ZAEjt1kjaLY+GCBSkpKZRSQDE5K4rCdymKQlWVGwkCpKrqAw88AACU0s5u9dWRjERjjCmlw4YNm3Lnnc2+ZkIIFy9jTDMHRVEUVcUIAwAm2O8PjBk7try8HJJV1MnYJo6HHnww1WqlNG7KCKmqKkkSf6soiqIoCMe9GgFjbNGiRZCsok46ormci4uLp1VWNjc3E4y5b2CEFVmORqP8MEmSIpEIAgQACBDGOOD3jxs3rvzWWyEpRZ10DeJYvGiRxWJR49rkdCqKIssyACCEJEkKBoMkFpAwBMAAGKXLli+HpBR1chHN5Txq1KhplZVer5dgjDAGAAZACIlEoqFQCOKVjVAohDDS4hCCsT8QGDNmTEVFBSSfqJOrNZy1FcuXi4IAjCGEGGPchjHGoXAoHA5pB/t8Powwp1nLFxVFWblyJSEk2USdRETz2Lm8vHzy5MnNvmZMCNPtJZg0NzdHIlGIK7qhoQETAgA8mWEABONgIFhSUnLvPfdAkiWKSUQ0pZQQ8thjjymqCoCQLv1jlBKBuN1u0FVEG1wujDG0zhURQpFIZPmKFenpyVX9SBaiufrmzpkzqrQ04PcTzD0BAe/lADDGTqcTdOZbX+/g2SGKH8MAMEahYLB///5LFi+BZBJ1UhDNY+Tu2d0fefSRQDDIqUQADBiKk40xvnTpov5T58+fU2QZI8Ran40Q4vP5FixcmJ+fp6pqktSpk4JozuyfHv9Tz9yekUhY0yzS9XKMstra2thrxgDg4sVLoXBY7x7A/RohWZaz7PbV/7EakmbwpfOJxhirqjpm9Og5c+Z4PB5BEJnOCoAbAsHhSPjnn88CtJSWLl2+5Ha7BVHkh+k9XSDE4/FMmzatcto0bv2dfZdJQDSl1GQyPfPnPxOM9XV9Dl5MEgWhqbGJK1oj2uv1nj9/3mQyMUqR7osBrmuMo5L01Jo1drs9GQykk4nmWnv00UdLR470+f1XSo8BUMbMZvMvv9Q2NDRA3Df4kd9Xf28SxZbiKa898RtDKBQK5efnP7l6NSRB/tKZl+emMXr06GVLl7o9HqF14BwDA0apyWw+cvQoXBFFHP72Wwbcyxm0tmMGIAiCu6lp3rx506ZOVVW1cw2k04hGCFFKu3TJeGnDBoQxixedY3s1ulAsJjlw4ID+4zzxO3r0iNvtFogArXvOlvNgHIlG1z237qabblJVFXeegXQm0QDw0oaXCgoKgoEAJkTvsvH+DQFjoig6nY5vv/0WdNUi7ha1tbXfV1dbrBbKKLvaVfjo7U035WzcuBFdEQh2JDqHaF6LWL58+Yy7ZzQ1NQmiCKALGuJ8MwBKqTU19dChw/X19bh1b8mt4NPPPrNYLJQyiGc4etEyxkRB8Hg85eXla9euYYx1loF0AtGCIKiqWlFRsWbNGrfbw+sVMXZi0UMrygkhH3zwAVwREXN179q1y93kFgjRPsb0n0eIX7GhoWHZ0mVz585RVVUQOoHrjvYsPlZdMnz4Rx99ZDKbFFnBsWz7aibLmGgyOZ3O0tJSr9fLi3n6/Rghyti7W9+tmHqn1+PFhMS5bnV7PCAkhAgCubOi4ssvv+z4IfMOVTQPM3r16vXOlnesqalSVLpW1IXieXlaWtp7773n9Xq1kcNWhyEEAH99+6/AgMFVYxZgjAFCmGBVVShlm99+e9CgQlVVOzjg6zhFc/V1zcravWfPwAED/H6/IAi8JtRSpYvrWit7RqLRsrKyc+fOXSlnPfbt2zeipCQQCGiihpYeNXZCAFBUNd2Wfvbsz+Xl5XX19XycoYNuv2MugxCijFksls2bNw8eNMjn8xFBiIXA0PYfn0OgKEpGly5vvfXWuXPnrirn2A1gDADr16/nJ0S6xF1jPB5ngyAIzb7mvLz8re++m5qa2pFTIzuoW+D3s+nNN6dMmdLQ2GgymQAAGOM7NOlpoIylpKTUXb48b/58Pnx1LTDGEEI1NTVDhgwpGjo0FAqRePEPdHLmDeBPSSgUys/Lz+vXb8eOHf+niObB3FNPPbVg4cIGl0s0mWICi7OsxWSakaiUZmRkLFmy5PDhw785LsXJOnbsWFVVldlsVqnKQ+arUogAMMb+gH9kaakoivv27fuVx+V6Ipr37/fMnv3sunVNjY2CKMZtQtNyK04QQpIsZ3fr9vbmzWvXrv0nbZQQ0tjY6HG776qsDAVDCONrsQzxkDEYDI4fP/7nmprjx493ANeJJZrTNGTIkM2bN8uyzLRYGLWYMtKNWmml5CNHj86cOUubLvObYIxhjI9WV9uzsiZMmNDsbSaEsNb5C4K2Kb6qKBMnTdq9e7fL5cJXqx1eN0QzxiwWy9atW3NzcsLhsMCnYeh8Ua87BEhW5HSb7eKlS5WVlU6n83918/zIzz77rLCwcPjwYr/fT+JVqlbDj/HnByGkKEp6enpRUdGWLVu0WX3XH9H8eXxy9eqqmVVNbrcYr9C3IVrjQlaUjIwMp8NRMXXqmTNnfkfsxQtVH//tb8OGDRtaNNTn8xNC9PEigL5yBQTjYChUWFAIjH3++ecJNZBE9bmcprKysl1//3s4EsYI65/dKwNnRZG7de32w/Hj06dPr62t/d2ZGw+3zWbzG6+/PnPWLKfTiRHSks+2iF2eCYJwa3n5d999l7jIOlGK5tL479de6927dyQaxVhXoWSAUIuQeZKWnd39/fffnz59ev0fziN4Srnz/fcFQZg4YYJKqSxJ5KrdIwIAUCm12Ww9c3PfeeedxCk6IQkLr5DNmjVr3Lhx3uZmIT7NhbMMKB5nMCYrii09XTSZVq5cOWPGDK/X+8c1xeKDAE888cSMu+/2+/18rRxlVzstA4EQr8f7L+PH8/UZCUrNE6JoxpggCBs3bsyy2/k6tZZ98QhLVRVBFLtmZR08dGjmzJk7d+7kFnlVTSGE+MpvrAO6YklLmzYQQk6dOrVjx46evXoVFxcriipJEm6dzmguJopibm7upk2bEiTq9v/2uJyn3DHl5qKiQCBwpUAopSpV7Xa7LMvLli2fOGFCdXU1N2X9TfIFbvxsjDFKKaVU1YFv0YYQCSFteOfDVxcvXpwxY8acOfd5PJ5uXbvys7SasccAYxzwB0qGD0/cVPZEefSaNWvy8/Ii0UirRjOmqGqq1ZqWlrZjx47Zs2ft2bsX4tGCnl+Ij3ZzHrt06dKrV6+CgoGDBg0eOnTowIED+/Tp06NHj7S0NFVVI5GIxnj8m45FGTxBJ4QcO/bD1q1bbTbbiJISk8nEJ4QghHi4CQCUUavVKgjCzp07f72A9fvQzlEHb2Lv3r0PfH1AFAXKmJaacH3ZMzOP/fDDqlWrdu/eDfG8USNI4wsh1LtXrxEjR44aNaqwsDA3J6dLZmZKSgohhGACCKiqqpRGIpFmr/fS5cunTp48dPjwwYMHa2pqtDPwqmybk48dO+Yvf3l2REmJ2+1W+ZSPeOyBMQkGA7eU3XL5cl27c93ORHPi/m3u3Fc2bmxqahIIAYSAMUVVumR0CYXDzz///AsvvBAOx6YjcSHr6c7Py7vjjjtumzx5UGFhpt2OACRZliVZURSVr09mwIDxIAZjLAiCaDKJoogQavZ6j//44+7duz/88MOampo2dGuvU1LMS5cuW7lihcls9jU3C6LIT6qqqt2ede+/3rtt27YkX0wXc7fXXnstEonU19W5XC6Hw+FwOBRF+fSTTwoKCvgxmp9oxmo2mysqKrZv3+5yuaSoFPAHXC5XfX19fV2do97hdDicTqfL5XLF/rpicDqdTqfD4aivq6urq2twuQJ+vyxJLqdz+/btt99+uyAKGsVaC/nrm4uKvvrqK0WW6+vr+cnr6+okSXrh+echAbMj2z9hQQAHDhwYPHhwMBSilKaYzSazee3atc899xx3D/4Ia4pOtVpnzpo5f/6/Dx0ylFI1EAwqioIRwpi0NDDupABtw3Cm38sYZYxSKhAhLS0VY/zdP7575eVXtr/3nizL2hURAowJl/ZTTz61ePFifyBAVRUA0my2L774YvLkyUltHbxxWXb7ocOHs+z2cCSckdGlqalpzpw5+/fv59Ebr7XzR1gQhKqqux9+eGnR0KHBUCgYDPIsDq4VtOnKfFedxaE7kqmqygBsaWmiyXTkyJGnn356165doLMpjfeZVVUvv/wywjgUDFpTUy9cuDBy5MhwONyOzEAiwjuL1Wq1WKKSlJ6ecfbs2YkTJ+7fv5+PfFNK+e2pqlpWdsvu3bs2vbkpPy/P6XKFw2FREDAm12aZtWH5GpWpWMmICIIgCIFg0N3UNGTIkO3bt2/b9m7//vmqqhKCeVrE4/0tW7dOnjzZ43ZbU62KLKemplosFmjvaajtTzRjLBqN2u32kydP3nrrpDNnzhBCeG2M+0Z6evr69ev37Nl7yy1lLpcrHA6bRDFWjkAtZKHWVTf+BegHueNVUNQyQMPik3DiE9gJxoIoBgIBX7OvomLqF198+fDDSwAQn2LKl+IKgnDw0KE7pkxxN7nT0tKikUgicpb2tw6bzXbixIlgMDhhwvjLl+v4o6rZxdixYzds2FBYUNDQ2AgA+vl2bZrCWvuDXsX6oS89Ja38RH80AgQgy7JoMmVmZu7ds+fBhx7iQ5HcRgRBUBRl0KBBn376aVNjU9HNRe1eNW3/hEWSpDFjxq5Ysfynn37id6K54SOPPPJfr76anp7u8XoFgbRJwHS0XAOMMd0PHDD9wVc85m1r3oxxCfv8/oKCgplVVWfOnDl9+rTWcwiC4HA4fvnll+zu2du2bWv3scSElEmzsrL4wh4eXVBK09LSXn311aqquxsaGnkVAl0hxhb6tJyQjxLwEgfCGKOWn+xgQBmNJeaMMsri5WZ+XIvV6KbzxbYoimI2my0Wy+onVz/77Do+vMC/P0EQMjMz+fzg64BoiNsIZ7lHjx7bt20rLS11uVyCKKJWI9+IacRSBggIIaIgmHgOgjFjTJGVqBSNRCLRaFSKRnk4gTEWRTHFbE5JSTGZzaIo8jUWiqJIsixLkqKqfKUiwoh/PwxabIRSBsC6ZWdv2LBhyZIlWjCXiOQ7gUTHFmIixBjr0aPHxx99PHjwoKamJpHPMuBgjDGmUooREk0mHm4zSoPBoNPlunjxYu3Z2nPnz124cMHhdDY2NPh8vlAoFOVEM4YxMZlEq9Vqs9mysrKys7Nzc3J69urVp0/vnrk9b7jhBpvNxn90KRKJyLJMGcMI8ek1sbYBKIrSo3v31994Y/78+W0af30QrUEgZO8ne0ePHtPQ0GAymSAmXAaMiSYxJcViNplUVXW6XKdPn66urq6urj558uS58+d8zb7ffVGLxZKTk1NYUHDzsGElJSUDBw7I7pYtCEI0Go1Eo7Isa0VXAJAk6cYbb3zmmWcef/zxhE5cShTRvBtcuGDBiy++WO9wmESRP+8pZnOKxYIx9ng8J3488c2hg19/9fX331c7HI4rz8BfaD/WoX+rdVb8hfZWX8bj6N49u6jo5nHjxo0uK+uXl2fPzKSUhkKhqCTx9c98ZvDk2247eOhQR04SazeiAeA/169njAWDwWg0Ksuy3+8/eeLkpk2b7rvvvj59+rTp2XlNuV1+2lWrZetPhTHOz8+///77t2zZcubMmVAwKEtSNBIJ+AOMsblz50AiF4AmtjPs2rXrw0uW5OTk+vy+mpqaI0f+cezYD4FAQE8uXE2G7dsSLR3VNmZmZhYXFxcXF/fr1y89Pf3UqZPr1j3363PP/mgzEnfqa4FrNqHkXvvSCCHMA+cOvnRiieZq4r08xEekOvgOr9kwhPkPBEF84LyzG2XAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMNDx+B+mv//Y/oOaAQAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMS0xNlQxNTowMjozMiswMDowMIUasVkAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTEtMTZUMTU6MDI6MzIrMDA6MDD0RwnlAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTExLTE2VDE1OjAyOjM0KzAwOjAwwIIdAAAAAABJRU5ErkJggg==" alt="STEER" style="width:32px;height:32px;border-radius:9px;border:1.5px solid var(--ink);background:#000;" />
+            <div>
+              <div class="kicker" style="font-size:12px;color:var(--ink-muted);">FIRST OPEN · ONBOARDING</div>
+              <div class="display" style="font-size:18px;font-weight:700;">Set up your STEER</div>
+            </div>
+          </div>
+          <button class="btn btn-sm" onclick="finishOnboarding(true)">Skip</button>
+        </div>
+
+        <div>
+          <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:5px;">Your name</label>
+          <input class="field-input" id="userNameInput" value="Dan" placeholder="Enter your name" />
+        </div>
+
+        <div>
+          <div class="sec-head" style="margin-bottom:6px;">
+            <label style="font-size:12px;font-weight:700;">What do you want to use STEER for?</label>
+            <span class="pill solid">Pick 1 or more</span>
+          </div>
+          <div class="goal-grid" id="goalGrid"></div>
+        </div>
+
+        <p style="font-size:11px;color:var(--ink-muted);line-height:1.4;">
+          Customizes your 4th bottom tab, Today shortcuts, and All Tools order via <code class="mono">POST /v1/onboarding</code>. Change anytime in <strong>Me</strong>.
+        </p>
+
+        <button class="btn btn-ink" style="width:100%;height:42px;" onclick="finishOnboarding(false)">Launch My Customized STEER</button>
+      </div>
+
+      <!-- ONE SMART SCAN SHEET -->
+      <div class="fullscreen-sheet" id="scanSheet">
+        <div class="sec-head">
+          <div>
+            <div class="kicker" style="font-size:12px;color:var(--ink-muted);">ONE SMART SCAN BUTTON</div>
+            <div class="display" style="font-size:18px;font-weight:700;">Point camera or pick photo</div>
+          </div>
+          <button class="btn btn-sm" onclick="closeSheet('scanSheet')">Close</button>
+        </div>
+        <p style="font-size:12px;color:var(--ink-2);line-height:1.45;">
+          Routes what you scan straight into the matching tool without navigating menus:
+        </p>
+        <button class="list-row" onclick="triggerScanType('receipt')">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;">Receipt / Bill Photo -&gt; Log Expense</div>
+            <div style="font-size:11px;color:var(--ink-muted);">Extracts merchant, total &amp; date</div>
+          </div>
+          <span class="pill solid">POST /v1/ocr/scan</span>
+        </button>
+        <button class="list-row" onclick="triggerScanType('barcode')">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;">Barcode -&gt; Product &amp; Stock Lookup</div>
+            <div style="font-size:11px;color:var(--ink-muted);">Checks stock level &amp; selling price</div>
+          </div>
+          <span class="pill solid">/shop/products/lookup</span>
+        </button>
+        <button class="list-row" onclick="triggerScanType('notes')">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;">Lecture / Textbook Notes -&gt; Flashcards</div>
+            <div style="font-size:11px;color:var(--ink-muted);">OCR extract -&gt; Study deck builder</div>
+          </div>
+          <span class="pill">OCR Live · UI route</span>
+        </button>
+        <button class="list-row" onclick="triggerScanType('doc')">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;">Contract / Form -&gt; Save &amp; Summarize</div>
+            <div style="font-size:11px;color:var(--ink-muted);">Saves to Documents + key summary</div>
+          </div>
+          <span class="pill">OCR Live · UI route</span>
+        </button>
+      </div>
+
+      <!-- SHORTCUT PIN EDITOR -->
+      <div class="fullscreen-sheet" id="pinSheet">
+        <div class="sec-head">
+          <div>
+            <div class="kicker" style="font-size:12px;color:var(--ink-muted);">PERSONALIZE TODAY</div>
+            <div class="display" style="font-size:18px;font-weight:700;">Edit Top-8 Shortcuts</div>
+          </div>
+          <button class="btn btn-sm btn-ink" onclick="closeSheet('pinSheet');render()">Done</button>
+        </div>
+        <p style="font-size:11.5px;color:var(--ink-2);">Pin favorite tools so they stay 1 tap from Today alongside adaptive role and time-of-day shortcuts.</p>
+        <div id="pinEditorList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <!-- OUTSIDE-THE-APP SHORTCUTS -->
+      <div class="fullscreen-sheet" id="externalSheet">
+        <div class="sec-head">
+          <div>
+            <div class="kicker" style="font-size:12px;color:var(--ink-muted);">OUTSIDE-THE-APP ENTRY</div>
+            <div class="display" style="font-size:18px;font-weight:700;">Home Quick Actions &amp; Share</div>
+          </div>
+          <button class="btn btn-sm" onclick="closeSheet('externalSheet')">Close</button>
+        </div>
+        <div class="card ink-hero">
+          <div class="sec-kicker">HOME ICON LONG-PRESS SHORTCUTS</div>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-white" onclick="closeSheet('externalSheet');openTool('sale')">New Sale</button>
+            <button class="btn btn-sm btn-ghost-light" onclick="closeSheet('externalSheet');openScan()">Smart Scan</button>
+            <button class="btn btn-sm btn-ghost-light" onclick="closeSheet('externalSheet');openVoice()">Voice</button>
+            <button class="btn btn-sm btn-ghost-light" onclick="closeSheet('externalSheet');openTool('task')">New Task</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-kicker">SHARE-TO-STEER (FROM WHATSAPP / GALLERY)</div>
+          <button class="list-row" onclick="closeSheet('externalSheet');openRecord('pdf')">
+            <div><div style="font-size:12px;font-weight:700;">Shared: Biology_Ch4_Notes.pdf</div><div style="font-size:11px;color:var(--ink-muted);">Flashcards · Quiz me · Summarize · Make file</div></div>
+            <span class="pill solid">Open</span>
+          </button>
+          <button class="list-row" onclick="closeSheet('externalSheet');openRecord('receipt')">
+            <div><div style="font-size:12px;font-weight:700;">Shared: Fuel_Receipt_Photo.jpg</div><div style="font-size:11px;color:var(--ink-muted);">Add expense · Split bill · Save PDF</div></div>
+            <span class="pill solid">Open</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- VOICE SESSION SHEET (S99) -->
+      <div class="fullscreen-sheet voice-stage" id="voiceSheet" style="justify-content:center;align-items:center;text-align:center;">
+        <div class="sec-head" style="width:100%;">
+          <span class="kicker" style="font-size:15px;color:#FFFFFF;">S99 // LIVE VOICE SESSION</span>
+          <span class="pill" style="background:#262629;color:#FFFFFF;border-color:#52525B;">Auto-sends on 2s pause</span>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;">
+          <img src="data:image/png;base64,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" alt="STEER" style="width:104px;height:104px;border-radius:26px;border:2px solid #FFFFFF;" />
+          <div>
+            <div class="display" style="font-size:20px;font-weight:700;color:#FFFFFF;">Listening naturally…</div>
+            <div style="font-size:12.5px;color:#D4D4D8;max-width:280px;margin-top:6px;">
+              "Log 4,500 expense for packaging supplies and check stock."
+            </div>
+            <div class="mono" style="font-size:11px;color:#A1A1AA;margin-top:8px;">00:05 / 01:00 · Pause 2s auto-sends</div>
+          </div>
+          <div class="btn-row" style="justify-content:center;">
+            <button class="btn" style="background:#FFFFFF;color:#0A0A0A;border-color:#FFFFFF;" onclick="finishVoice()">Finish &amp; send</button>
+            <button class="btn" style="background:#18181B;color:#FFFFFF;border-color:#52525B;" onclick="closeSheet('voiceSheet');openRoute('S17','Edit Voice Transcript')">Edit Text (S17)</button>
+            <button class="btn" style="background:#18181B;color:#FFFFFF;border-color:#52525B;" onclick="closeSheet('voiceSheet')">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: DESIGN RATIONALE & SIMULATOR -->
+  <section class="side-panel">
+    <div class="panel-box">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="data:image/png;base64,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" alt="STEER Silver Emblem" style="width:42px;height:42px;border-radius:11px;border:1.5px solid var(--ink);background:#000;" />
+        <div>
+          <div class="kicker" style="font-size:13px;color:var(--ink-muted);">ANTIGRAVITY UX · CHOSEN DIRECTION</div>
+          <h1 class="display" style="font-size:23px;font-weight:700;">White Canvas &amp; Black UI Elements (Zero Color Clutter, Zero Emoji)</h1>
+        </div>
+      </div>
+
+      <p style="font-size:13px;line-height:1.58;color:var(--ink-2);">
+        Building directly on your suggestion, STEER looks strongest on a <strong style="color:var(--ink);">crisp pure-white daylight canvas</strong> (<code class="mono">#FFFFFF</code> / <code class="mono">#F6F6F7</code>) anchored by <strong style="color:var(--ink);">solid black UI elements</strong> (<code class="mono">#0A0A0A</code> floating bottom dock, primary buttons, hero focus card, and approval borders). Why? Shop owners in bright daylight, students reading notes, and everyday invoice/receipt checks get <strong style="color:var(--ink);">19.9:1 ink contrast</strong> with zero rainbow distraction—while the <strong style="color:var(--ink);">STEER Silver Mark</strong> sits inside black header squircles with unmistakable authority.
+      </p>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <div class="kpi-big">1 TAP</div>
+          <div style="font-size:11px;color:var(--ink-muted);">Top-8 Shortcuts on Today</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-big">&lt;= 2</div>
+          <div style="font-size:11px;color:var(--ink-muted);">Max Taps to Any Engine</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-big">0 EMOJI</div>
+          <div style="font-size:11px;color:var(--ink-muted);">Crisp SVG Line Icons Only</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-big">19.9:1</div>
+          <div style="font-size:11px;color:var(--ink-muted);">Black Ink on White Canvas</div>
+        </div>
+      </div>
+
+      <div id="liveTracker" style="padding:10px 12px;border-radius:12px;background:var(--paper-soft);border:1.5px solid var(--ink);font-size:12px;color:var(--ink-2);">
+        Pick goals in First-Open Setup on the phone (or tap <strong>Skip</strong>) to test live customization and tool discovery.
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="sec-head">
+        <span class="kicker" style="font-size:16px;color:var(--ink);">INTERACTIVE TEST ACTIONS</span>
+        <button class="btn btn-sm" onclick="reopenOnboarding()">Restart First-Open Gate</button>
+      </div>
+      <div class="btn-row">
+        <button class="sw-pill" onclick="testPrefill('invoice Ada 20,000')">Test Ask Finder: "invoice Ada 20,000"</button>
+        <button class="sw-pill" onclick="testPrefill('inv')">Test Partial Match: "inv"</button>
+        <button class="sw-pill" onclick="document.getElementById('externalSheet').classList.add('open')">Home Quick Actions &amp; Share</button>
+        <button class="sw-pill" id="emptyToggleBtn" onclick="toggleEmptyStates()">Simulate Empty States</button>
+        <button class="sw-pill" onclick="openMissingKeyGuide()">Test "Add Your Own Key" (?provider=nim)</button>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="kicker" style="font-size:16px;color:var(--ink);">STRICT CONSTRAINTS MET</div>
+      <ul style="padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;">
+        <li><strong style="color:var(--ink);">White Background + Black UI Elements + Zero Colors/Emoji:</strong> Pure white/light-paper surfaces, solid black controls, and crisp vector SVG line icons + explicit text labels across every badge and state.</li>
+        <li><strong style="color:var(--ink);">Role-Adaptive Bottom Nav (No Hamburger):</strong> <code class="mono">Today · Chat · Approvals · [Shop/Study/Class/Care/Tools] · Me</code> with readable active badges, quiet zero state, and press-and-hold Chat voice trigger.</li>
+        <li><strong style="color:var(--ink);">Tap Budget Proven Live:</strong> Top-8 personalized shortcuts 1 tap from Today; all 42 tools across 7 verb groups within 2 taps; typing in the Ask bar immediately filters or prefills before any AI call.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+const SVG_LOCK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const SVG_PIN = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3l5 5-4 4 1 7-6-4-6 4 1-7-4-4 5-5z"/></svg>';
+const SVG_CHECK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const SVG_PLUS = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+const SVG_BOLT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+const SVG_ALERT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+const GOALS = [
+  { id: "shop", title: "Run my shop", sub: "POS, stock, debtors", tabLabel: "Shop", tools: ["sale", "stock", "debtor", "invoice"] },
+  { id: "study", title: "Study", sub: "Flashcards, quiz, exams", tabLabel: "Study", tools: ["decks", "quiz", "exam", "summarize"] },
+  { id: "teach", title: "Teach", sub: "Live quiz, gradebook", tabLabel: "Class", tools: ["livequiz", "gradebook", "worksheet", "attendance"] },
+  { id: "care", title: "Customer care", sub: "Tickets, KB, channels", tabLabel: "Care", tools: ["tickets", "kb", "channels", "reply"] },
+  { id: "money", title: "Money & bills", sub: "Expenses, budgets, split", tabLabel: "Tools", tools: ["expense", "bills", "budget", "split"] },
+  { id: "plan", title: "Plan my day", sub: "Tasks, calendar, remind", tabLabel: "Tools", tools: ["task", "calendar", "remind", "briefing"] },
+  { id: "create", title: "Create content", sub: "Images, PDFs, posts", tabLabel: "Tools", tools: ["image", "file", "content", "invoice"] },
+  { id: "family", title: "Family & friends", sub: "Chats, spaces, nearby", tabLabel: "Tools", tools: ["peoplechat", "space", "nearby", "call"] }
+];
+
+const TOOLS = [
+  { id: "task", name: "New Task", verb: "Plan", sub: "Offline-synced to-do", goals: ["plan","family"] },
+  { id: "calendar", name: "Calendar Event", verb: "Plan", sub: "Events & leave-by alerts", goals: ["plan","teach"] },
+  { id: "remind", name: "Remind Me", verb: "Plan", sub: "Watches & follow-ups", goals: ["plan","shop"] },
+  { id: "briefing", name: "Morning Briefing", verb: "Plan", sub: "Daily summary & questions", goals: ["plan"] },
+  { id: "habits", name: "Habits & Streaks", verb: "Plan", sub: "Daily routine tracker", goals: ["plan","study"] },
+  { id: "trips", name: "Trip Planner", verb: "Plan", sub: "Itineraries & packing", goals: ["plan","family"] },
+
+  { id: "expense", name: "Add Expense", verb: "Track money", sub: "Log spend offline or online", goals: ["money","shop"] },
+  { id: "bills", name: "Bills & Due Dates", verb: "Track money", sub: "Recurring bill alerts", goals: ["money","plan"] },
+  { id: "budget", name: "Monthly Budget", verb: "Track money", sub: "Category spend caps", goals: ["money"] },
+  { id: "split", name: "Split a Bill", verb: "Track money", sub: "Fair shared split", goals: ["money","family"] },
+  { id: "quote", name: "Price Quotation", verb: "Track money", sub: "Calculate quote or shift pay", goals: ["money","shop"] },
+  { id: "debtor", name: "Record Payment", verb: "Track money", sub: "Settle customer credit", goals: ["shop","money"] },
+
+  { id: "decks", name: "Flashcards", verb: "Learn", sub: "Spaced repetition decks", goals: ["study","teach"] },
+  { id: "quiz", name: "Quiz Me", verb: "Learn", sub: "Practice test from notes", goals: ["study"] },
+  { id: "exam", name: "Exam Plan", verb: "Learn", sub: "Day-by-day countdown", goals: ["study"] },
+  { id: "livequiz", name: "Host Live Quiz", verb: "Learn", sub: "Classroom & offline Wi-Fi", goals: ["teach"] },
+  { id: "gradebook", name: "Gradebook", verb: "Learn", sub: "Scores & released results", goals: ["teach"] },
+  { id: "worksheet", name: "Make Worksheet", verb: "Learn", sub: "Printable class tasks", goals: ["teach"] },
+
+  { id: "invoice", name: "Invoice & Letter", verb: "Make", sub: "Print PDF template", goals: ["shop","create","money"] },
+  { id: "image", name: "Create Image", verb: "Make", sub: "FLUX / Recraft artwork", goals: ["create","teach","shop"] },
+  { id: "file", name: "Make PDF / Excel", verb: "Make", sub: "Reports, docs & sheets", goals: ["create","plan","teach"] },
+  { id: "content", name: "Content Drafts", verb: "Make", sub: "Posts & social captions", goals: ["create","shop"] },
+  { id: "summarize", name: "Summarize Notes", verb: "Make", sub: "PDF, email or web digest", goals: ["study","plan"] },
+  { id: "coderun", name: "Quick Code / Math", verb: "Make", sub: "Formula & script run", goals: ["study","create"] },
+
+  { id: "websearch", name: "Web Search", verb: "Find", sub: "Free search or Tavily key", goals: ["study","plan","create"] },
+  { id: "docs", name: "Document Library", verb: "Find", sub: "Scans, PDFs & exports", goals: ["study","money","shop"] },
+  { id: "contacts", name: "Contacts", verb: "Find", sub: "People notes & call log", goals: ["family","shop","plan"] },
+  { id: "opps", name: "Opportunities", verb: "Find", sub: "Jobs, grants & deadlines", goals: ["study","plan"] },
+  { id: "memory", name: "What STEER Knows", verb: "Find", sub: "Saved facts & preferences", goals: ["plan"] },
+  { id: "time", name: "World Clocks", verb: "Find", sub: "Timezones & timers", goals: ["plan","family"] },
+
+  { id: "emailinbox", name: "Email Inbox", verb: "Talk", sub: "IMAP read & summaries", goals: ["plan","care","shop"] },
+  { id: "reply", name: "Write / Reply", verb: "Talk", sub: "Email, SMS or WhatsApp", goals: ["plan","care","shop"] },
+  { id: "peoplechat", name: "People Chat & Call", verb: "Talk", sub: "Messages, @steer & voice", goals: ["family","care"] },
+  { id: "space", name: "Shared Spaces", verb: "Talk", sub: "Family or shop team list", goals: ["family","shop"] },
+  { id: "tickets", name: "Ticket Inbox", verb: "Talk", sub: "Customer support replies", goals: ["care"] },
+  { id: "nearby", name: "Nearby Share", verb: "Talk", sub: "Offline Wi-Fi / BLE transfer", goals: ["family","teach","study"] },
+
+  { id: "sale", name: "Record Sale (POS)", verb: "Sell", sub: "Cash, transfer or credit", goals: ["shop"] },
+  { id: "stock", name: "Stock & Batches", verb: "Sell", sub: "Barcode, counts & expiry", goals: ["shop"] },
+  { id: "suppliers", name: "Suppliers & POs", verb: "Sell", sub: "Reorder low-stock items", goals: ["shop"] },
+  { id: "shopreport", name: "Profit & Reports", verb: "Sell", sub: "Daily margin & cash shifts", goals: ["shop"] },
+  { id: "kb", name: "Business Knowledge", verb: "Sell", sub: "Support FAQ & policies", goals: ["care"] },
+  { id: "channels", name: "Support Channels", verb: "Sell", sub: "Web widget & WhatsApp", goals: ["care"] }
+];
+
+const VERBS = ["Plan", "Track money", "Learn", "Make", "Find", "Talk", "Sell"];
+
+const state = {
+  userName: "Dan",
+  selectedGoals: new Set(["shop", "money", "plan"]),
+  pins: new Set(["sale", "invoice", "expense"]),
+  tab: "today",
+  chatSegment: "steer",
+  stack: [],
+  emptySim: false,
+  steerSignal: "idle",
+  approvals: [
+    { id: "a1", title: "Send quote email to Ada", to: "ada@client.com", kind: "Email Reply", consequence: "Sends real SMTP email now.", why: "Drafted overnight from Ada's request." },
+    { id: "a2", title: "Log electricity bill (14,500)", to: "Bills · Home", kind: "Money Entry", consequence: "Records due bill & schedules reminder.", why: "Extracted from forwarded bill." },
+    { id: "a3", title: "Send PO for 10 Blue Banners", to: "Kano Print Supply", kind: "Supplier Order", consequence: "Emails purchase order to supplier.", why: "Stock fell to 4 left." }
+  ],
+  peopleUnread: 3,
+  selectedVerb: "All",
+  providerId: "nim"
+};
+
+let holdTimer = null;
+function startChatHold() { holdTimer = setTimeout(() => { openVoice(); holdTimer = null; }, 450); }
+function cancelChatHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+
+function renderOnboardingGoals() {
+  document.getElementById("goalGrid").innerHTML = GOALS.map(g => {
+    const sel = state.selectedGoals.has(g.id);
+    return `
+      <button class="goal-card ${sel ? 'selected' : ''}" onclick="toggleGoal('${g.id}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;font-weight:700;">${g.title}</span>
+          <span class="pill ${sel?'solid':''}" style="${sel?'background:#FFFFFF;color:#0A0A0A;border-color:#FFFFFF;':''}">${sel ? SVG_CHECK : SVG_PLUS}</span>
+        </div>
+        <span class="goal-sub">${g.sub}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function toggleGoal(id) {
+  if (state.selectedGoals.has(id)) {
+    if (state.selectedGoals.size > 1) state.selectedGoals.delete(id);
+  } else {
+    state.selectedGoals.add(id);
+  }
+  renderOnboardingGoals();
+}
+
+function workspaceConfig() {
+  const order = ["shop", "study", "teach", "care"];
+  const picked = order.find(id => state.selectedGoals.has(id));
+  if (!picked) return { id: "tools", label: "Tools", title: "My Workspace Tools" };
+  const goal = GOALS.find(g => g.id === picked);
+  return { id: picked, label: goal.tabLabel, title: goal.title };
+}
+
+function finishOnboarding(skipped) {
+  const nameVal = document.getElementById("userNameInput").value.trim();
+  if (nameVal) state.userName = nameVal;
+  if (skipped && state.selectedGoals.size === 0) state.selectedGoals = new Set(["plan", "money"]);
+  document.getElementById("onboardingSheet").classList.remove("open");
+  state.tab = "today";
+  state.stack = [];
+  render();
+  setTracker(`Customized for <strong>${state.userName}</strong> (${Array.from(state.selectedGoals).join(", ")}). 4th bottom tab: <strong>${workspaceConfig().label}</strong>.`);
+}
+
+function reopenOnboarding() {
+  renderOnboardingGoals();
+  document.getElementById("onboardingSheet").classList.add("open");
+}
+
+function top8Tools() {
+  const result = [];
+  const addUnique = (id) => {
+    const t = TOOLS.find(x => x.id === id);
+    if (t && !result.some(r => r.id === id)) result.push(t);
+  };
+  state.pins.forEach(addUnique);
+  state.selectedGoals.forEach(gid => {
+    const g = GOALS.find(x => x.id === gid);
+    if (g) g.tools.forEach(addUnique);
+  });
+  TOOLS.forEach(t => addUnique(t.id));
+  return result.slice(0, 8);
+}
+
+function setTracker(html) { document.getElementById("liveTracker").innerHTML = html; }
+
+function cycleSteerState() {
+  const order = ["idle", "thinking", "listening", "needs-you", "done"];
+  const labels = { idle: "READY", thinking: "THINKING", listening: "LISTENING", "needs-you": "NEEDS YOU", done: "DONE" };
+  state.steerSignal = order[(order.indexOf(state.steerSignal) + 1) % order.length];
+  document.getElementById("steerLivingSvg").setAttribute("class", `steer-living ${state.steerSignal}`);
+  document.getElementById("livingText").textContent = labels[state.steerSignal];
+  setTracker(`Living STEER 3-blade signal: <strong>${labels[state.steerSignal]}</strong> (single animated mark per screen; reduced-motion friendly).`);
+}
+
+function switchTab(t) {
+  state.tab = t;
+  state.stack = [];
+  hideFinder();
+  render();
+  setTracker(`Switched to <strong>${t === 'workspace' ? workspaceConfig().label : t}</strong> tab (1 tap). Press-and-hold Chat tab opens Voice.`);
+}
+
+function openRoute(id, title, params = {}) {
+  hideFinder();
+  state.stack.push({ id, title, params });
+  render();
+}
+
+function openTool(toolId, prefill = null) {
+  const t = TOOLS.find(x => x.id === toolId) || TOOLS[0];
+  openRoute("TOOL", t.name, { tool: t, prefill });
+  setTracker(`Opened <strong>${t.name}</strong>${prefill ? ` prefilled from Ask bar (<code class="mono">${prefill}</code> — no AI wait)` : ""}.`);
+}
+
+function openRecord(kind) {
+  const map = {
+    receipt: { title: "Receipt #1042 · Fuel & Supplies (14,500)", next: [["Add expense", "expense"], ["Split bill", "split"], ["Save PDF", "file"]] },
+    email: { title: "Email from Ada Okafor · Quote Inquiry", next: [["Draft reply", "reply"], ["Make tasks", "task"], ["Summarize", "summarize"]] },
+    event: { title: "11:30 Client Call · Victoria Island", next: [["Leave-by alert", "remind"], ["Remind me", "remind"], ["Make notes", "file"]] },
+    pdf: { title: "Biology_Ch4_Notes.pdf (14 pages)", next: [["Flashcards", "decks"], ["Quiz me", "quiz"], ["Summarize", "summarize"], ["Make file", "file"]] },
+    debtor: { title: "Mama Tobi · Owes 21,000 NGN", next: [["Send reminder", "reply"], ["Record payment", "debtor"]] }
+  };
+  openRoute("RECORD", map[kind].title, { recordKind: kind, info: map[kind] });
+}
+
+function goBack() { state.stack.pop(); render(); }
+function openScan() { document.getElementById("scanSheet").classList.add("open"); }
+function openVoice() {
+  state.steerSignal = "listening";
+  document.getElementById("steerLivingSvg").setAttribute("class", "steer-living listening");
+  document.getElementById("livingText").textContent = "LISTENING";
+  document.getElementById("voiceSheet").classList.add("open");
+}
+function closeSheet(id) {
+  document.getElementById(id).classList.remove("open");
+  if (id === "voiceSheet") {
+    state.steerSignal = "idle";
+    document.getElementById("steerLivingSvg").setAttribute("class", "steer-living idle");
+    document.getElementById("livingText").textContent = "READY";
+  }
+}
+
+function triggerScanType(type) {
+  closeSheet("scanSheet");
+  if (type === "receipt") openTool("expense", "Merchant: TotalEnergies · Amount: 14,500 (LIVE POST /v1/ocr/scan)");
+  else if (type === "barcode") openTool("stock", "Barcode: 615400012 · Blue Banner Pack (LIVE /v1/shop/products/lookup)");
+  else if (type === "notes") openTool("decks", "OCR notes extracted -> 12 draft cards (OCR live; UI-only route)");
+  else openTool("summarize", "Contract PDF OCR saved -> Key obligations (OCR live; UI-only route)");
+}
+
+function parseIntent(q) {
+  const s = q.trim();
+  const lower = s.toLowerCase();
+  if (!s) return null;
+  if (/invoice\s+([a-z]+)\s+([\d,]+)/i.test(s)) {
+    const m = s.match(/invoice\s+([a-z]+)\s+([\d,]+)/i);
+    return { tool: "invoice", summary: `Customer: ${m[1]} · Amount: ${m[2]}` };
+  }
+  if (/expense|spent|fuel|paid/.test(lower) && /\d/.test(lower)) return { tool: "expense", summary: `Prefilled from: "${s}"` };
+  if (/remind|call\s+/.test(lower) && s.split(/\s+/).length >= 3) return { tool: "remind", summary: `Prefilled reminder: "${s}"` };
+  if (/quiz|flashcard/.test(lower) && s.split(/\s+/).length >= 3) return { tool: "quiz", summary: `Topic: "${s}"` };
+  return null;
+}
+
+function onAskInput(val) {
+  const pop = document.getElementById("toolFinderPop");
+  const q = val.trim().toLowerCase();
+  if (!q) { hideFinder(); return; }
+  const intent = parseIntent(val);
+  const matches = TOOLS.filter(t => t.name.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q) || t.verb.toLowerCase().includes(q)).slice(0, 5);
+  let html = `<div class="sec-head"><span class="kicker" style="font-size:12px;color:var(--ink);">INSTANT TOOL FINDER (NO AI WAIT)</span><button class="btn btn-sm" onclick="hideFinder()">Close</button></div>`;
+  if (intent) {
+    const t = TOOLS.find(x => x.id === intent.tool);
+    html += `
+      <button class="list-row" style="border:2px solid var(--ink);background:var(--ink);color:var(--paper);" onclick="document.getElementById('askInput').value='';openTool('${t.id}','${intent.summary.replace(/'/g,"\\'")}')">
+        <div>
+          <div style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;">${SVG_BOLT} Open Prefilled: ${t.name}</div>
+          <div style="font-size:10.5px;color:#D4D4D8;">${intent.summary} · Intent routing</div>
+        </div>
+        <span class="pill" style="background:#FFFFFF;color:#0A0A0A;">1 tap</span>
+      </button>
+    `;
+  }
+  matches.forEach(t => {
+    html += `
+      <button class="list-row" style="padding:7px 9px;" onclick="document.getElementById('askInput').value='';openTool('${t.id}')">
+        <div><div style="font-size:12px;font-weight:700;">${t.name}</div><div style="font-size:10.5px;color:var(--ink-muted);">${t.verb} · ${t.sub}</div></div>
+        <span class="pill">Open</span>
+      </button>
+    `;
+  });
+  if (!intent && matches.length === 0) html += `<div style="font-size:11.5px;color:var(--ink-muted);">Press Go to ask STEER AI directly.</div>`;
+  pop.innerHTML = html;
+  pop.classList.add("open");
+}
+
+function hideFinder() { document.getElementById("toolFinderPop").classList.remove("open"); }
+
+function testPrefill(str) {
+  document.getElementById("onboardingSheet").classList.remove("open");
+  const inp = document.getElementById("askInput");
+  inp.value = str;
+  onAskInput(str);
+  inp.focus();
+}
+
+function submitAsk() {
+  const inp = document.getElementById("askInput");
+  const val = inp.value.trim();
+  if (!val) return;
+  const intent = parseIntent(val);
+  inp.value = "";
+  hideFinder();
+  if (intent) openTool(intent.tool, intent.summary);
+  else { state.tab = "chat"; state.chatSegment = "steer"; state.stack = []; render(); }
+}
+
+function finishVoice() {
+  closeSheet("voiceSheet");
+  openTool("expense", "Voice transcript: 4,500 packaging supplies (via Groq voice)");
+}
+
+function openPinEditor() {
+  const box = document.getElementById("pinEditorList");
+  box.innerHTML = TOOLS.slice(0, 16).map(t => {
+    const pinned = state.pins.has(t.id);
+    return `
+      <button class="list-row" onclick="if(state.pins.has('${t.id}'))state.pins.delete('${t.id}');else state.pins.add('${t.id}');openPinEditor();">
+        <div><div style="font-size:12px;font-weight:700;">${t.name}</div><div style="font-size:10.5px;color:var(--ink-muted);">${t.verb} · ${t.sub}</div></div>
+        <span class="pill ${pinned?'solid':''}">${pinned ? 'PINNED' : 'PIN'}</span>
+      </button>
+    `;
+  }).join("");
+  document.getElementById("pinSheet").classList.add("open");
+}
+
+function toggleEmptyStates() {
+  state.emptySim = !state.emptySim;
+  document.getElementById("emptyToggleBtn").classList.toggle("on", state.emptySim);
+  render();
+}
+
+function openMissingKeyGuide() {
+  document.getElementById("onboardingSheet").classList.remove("open");
+  state.providerId = "nim";
+  openRoute("KEY_GUIDE", "My AI Keys (NVIDIA)", { provider: "nim" });
+}
+
+function approveOne(i) { state.approvals.splice(i, 1); render(); }
+
+function render() {
+  const ws = workspaceConfig();
+  document.getElementById("workspaceTabLabel").textContent = ws.label;
+
+  const badge = document.getElementById("approvalsBadge");
+  badge.textContent = state.approvals.length;
+  badge.style.display = state.approvals.length > 0 ? "flex" : "none";
+  document.getElementById("tabApprovalsBtn").classList.toggle("quiet", state.approvals.length === 0);
+  document.getElementById("peopleUnreadDot").style.display = state.peopleUnread > 0 ? "block" : "none";
+
+  document.getElementById("backBtn").style.display = state.stack.length > 0 ? "inline-flex" : "none";
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", state.stack.length === 0 && b.dataset.tab === state.tab));
+
+  const view = state.stack.length > 0 ? state.stack[state.stack.length - 1] : null;
+  const tabTitles = { today: `Good morning, ${state.userName}`, chat: "Chat", approvals: "Approvals", workspace: ws.title, me: `${state.userName} · Settings` };
+  document.getElementById("hdrTitle").textContent = view ? view.title : tabTitles[state.tab];
+  document.getElementById("hdrKicker").textContent = view ? `PAPER & INK · ${view.id}` : "PAPER & INK · CALIBRATED";
+
+  const vp = document.getElementById("viewport");
+  let html = "";
+
+  if (view) {
+    if (view.id === "ALL_TOOLS") {
+      const q = (view.params.q || "").toLowerCase();
+      html += `
+        <div class="card ink-hero">
+          <div class="sec-head"><span class="sec-kicker">ALL TOOLS BY EVERYDAY VERBS</span><span class="pill on-dark">&lt;= 2 taps</span></div>
+          <input class="field-input" style="background:#FFFFFF;border-color:#FFFFFF;" placeholder="Filter any tool…" value="${view.params.q || ""}" oninput="state.stack[state.stack.length-1].params.q=this.value;render()" />
+          <div class="chip-scroll">
+            ${["All", ...VERBS].map(v => `<button class="chip ${state.selectedVerb===v?'active':''}" onclick="state.selectedVerb='${v}';render()">${v}</button>`).join("")}
+          </div>
+        </div>
+      `;
+      const groups = state.selectedVerb === "All" ? VERBS : [state.selectedVerb];
+      groups.forEach(verb => {
+        const list = TOOLS.filter(t => t.verb === verb && (!q || t.name.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q)))
+          .sort((a,b) => (b.goals.some(g=>state.selectedGoals.has(g))?1:0) - (a.goals.some(g=>state.selectedGoals.has(g))?1:0))
+          .slice(0, 6);
+        if (list.length === 0) return;
+        html += `
+          <div class="card">
+            <div class="sec-head"><span class="sec-kicker">${verb}</span><span class="pill">${list.length} tools</span></div>
+            <div class="grid-2">
+              ${list.map(t => `
+                <button class="list-row" style="padding:8px;" onclick="openTool('${t.id}')">
+                  <div><div style="font-size:11.5px;font-weight:700;">${t.name}</div><div style="font-size:10px;color:var(--ink-muted);">${t.sub}</div></div>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      });
+    } else if (view.id === "TOOL") {
+      const t = view.params.tool;
+      html += `
+        <div class="card">
+          <div class="sec-head"><span class="sec-kicker">${t.verb}</span><span class="pill solid">${view.params.prefill ? 'PREFILLED INTENT' : 'MANUAL TOOL'}</span></div>
+          <div class="display" style="font-size:19px;font-weight:700;">${t.name}</div>
+          <p style="font-size:12px;color:var(--ink-2);">${t.sub}</p>
+          ${view.params.prefill ? `<div class="card" style="background:var(--ink);color:var(--paper);padding:9px;"><div class="mono" style="font-size:11px;">${view.params.prefill}</div></div>` : ""}
+          <input class="field-input" placeholder="${t.name} details…" value="${view.params.prefill || ""}" />
+          <div class="btn-row">
+            <button class="btn btn-ink" onclick="goBack()">Save &amp; Return</button>
+            <button class="btn" onclick="openMissingKeyGuide()">Need AI key? (?provider=nim)</button>
+          </div>
+        </div>
+      `;
+    } else if (view.id === "RECORD") {
+      const info = view.params.info;
+      html += `
+        <div class="card">
+          <div class="sec-kicker">CONTEXTUAL NEXT ACTIONS</div>
+          <div class="display" style="font-size:16px;font-weight:700;">${info.title}</div>
+          <p style="font-size:12px;color:var(--ink-2);">Jump straight from this record into the next logical tool:</p>
+          <div class="btn-row">
+            ${info.next.map(([lbl, tid]) => `<button class="btn btn-ink" onclick="openTool('${tid}','From: ${info.title.replace(/'/g,"\\'")}')">${lbl}</button>`).join("")}
+          </div>
+        </div>
+      `;
+    } else if (view.id === "KEY_GUIDE") {
+      html += `
+        <div class="card warn">
+          <div class="sec-kicker">INLINE KEY GUIDE · ?provider=${state.providerId}</div>
+          <p style="font-size:11.5px;color:var(--ink-2);">Steps appear right beside the paste box so users always find how to get keys.</p>
+          <div class="chip-scroll">
+            ${["nim","openrouter","groq","tavily","gmail"].map(p => `<button class="chip ${state.providerId===p?'active':''}" onclick="state.providerId='${p}';render()">${p.toUpperCase()}</button>`).join("")}
+          </div>
+          <input class="field-input mono" placeholder="Paste ${state.providerId} key here…" />
+          <div style="font-size:11.5px;line-height:1.5;background:var(--paper-soft);padding:9px;border-radius:11px;border:1px solid var(--line);">
+            <strong>Steps (${state.providerId}):</strong> 1. Open provider key console · 2. Create free key · 3. Paste above &amp; tap Save + Test.
+          </div>
+          <button class="btn btn-ink" onclick="goBack()">Save Key &amp; Return to Draft</button>
+        </div>
+      `;
+    } else if (view.id === "S17") {
+      html += `
+        <div class="card">
+          <div class="sec-kicker">S17 // EDIT VOICE TRANSCRIPT</div>
+          <textarea class="field-input" style="height:84px;padding:9px;">Log 4,500 expense for packaging supplies</textarea>
+          <div class="btn-row"><button class="btn btn-ink" onclick="goBack()">Send to Chat</button></div>
+        </div>
+      `;
+    }
+    vp.innerHTML = html;
+    return;
+  }
+
+  if (state.tab === "today") {
+    const t8 = top8Tools();
+    html += `
+      <div class="card ink-hero">
+        <div class="sec-head">
+          <span class="sec-kicker">WHAT CAN I HELP WITH?</span>
+          <button class="btn btn-sm btn-white" onclick="openVoice()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+            Voice
+          </button>
+        </div>
+        ${state.emptySim ? `
+          <div style="font-size:12px;color:#E4E4E7;">No morning briefing yet. Start immediately:</div>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-white" onclick="openTool('briefing')">Make Briefing</button>
+            <button class="btn btn-sm btn-ghost-light" onclick="openTool('task')">New Task</button>
+            <button class="btn btn-sm btn-ghost-light" onclick="openMissingKeyGuide()">Add AI Key</button>
+          </div>
+        ` : `
+          <div style="font-size:12.5px;color:#F4F4F5;line-height:1.45;">
+            Overnight signals — tap straight into the matching tool:
+          </div>
+          <div class="chip-scroll">
+            <button class="chip active" style="background:#FFFFFF;color:#0A0A0A;border-color:#FFFFFF;" onclick="openTool('bills','Electricity bill · 14,500 due Mon')">${SVG_ALERT} Bill due Mon (14,500)</button>
+            <button class="chip" style="background:#262629;color:#FFFFFF;border-color:#52525B;" onclick="openTool('quiz','Chapter 4 Exam Prep')">Exam in 6d · Quiz</button>
+            <button class="chip" style="background:#262629;color:#FFFFFF;border-color:#52525B;" onclick="openTool('suppliers','Reorder Blue Banners (4 left)')">Low stock · Reorder</button>
+          </div>
+        `}
+      </div>
+
+      <div class="card ${state.approvals.length ? 'approval' : ''}">
+        <div class="sec-head">
+          <span class="sec-kicker">${state.approvals.length ? `${state.approvals.length} THINGS NEED YOUR SAY` : 'APPROVALS CLEAR'}</span>
+          <button class="btn btn-sm" onclick="switchTab('approvals')">Open queue</button>
+        </div>
+        ${state.approvals.length ? `
+          <div style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:5px;">${SVG_LOCK} ${state.approvals[0].title} · <span style="text-decoration:underline;">Review</span></div>
+          <div style="font-size:11px;color:var(--ink-muted);">${state.approvals[0].consequence}${state.approvals.length > 1 ? ` · +${state.approvals.length - 1} more waiting` : ""}</div>
+        ` : `<div style="font-size:11.5px;color:var(--ink-muted);">Nothing pending. Every automated action asks first.</div>`}
+      </div>
+
+      <div class="card">
+        <div class="sec-head">
+          <span class="sec-kicker">FOR YOU · TOP 8 (1 TAP)</span>
+          <button class="btn btn-sm" onclick="openPinEditor()">Edit shortcuts</button>
+        </div>
+        <div class="top8-grid">
+          ${t8.map(t => `
+            <button class="top8-tile" onclick="openTool('${t.id}')">
+              ${state.pins.has(t.id) ? `<span class="top8-pin" title="Pinned">${SVG_PIN}</span>` : ""}
+              <span class="pill" style="font-size:9px;padding:1px 5px;">${t.verb.split(' ')[0]}</span>
+              <span class="top8-label">${t.name}</span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="sec-kicker">RECENT RECORDS (TAP FOR NEXT ACTIONS)</span>
+        <div class="btn-row">
+          <button class="btn btn-sm" onclick="openRecord('receipt')">Receipt 14,500</button>
+          <button class="btn btn-sm" onclick="openRecord('email')">Email: Ada</button>
+          <button class="btn btn-sm" onclick="openRecord('pdf')">Notes PDF</button>
+          <button class="btn btn-sm" onclick="openRecord('debtor')">Debtor: Mama Tobi</button>
+          <button class="btn btn-sm" onclick="openRecord('event')">Event 11:30</button>
+        </div>
+      </div>
+    `;
+  } else if (state.tab === "chat") {
+    html += `
+      <div class="card" style="padding:8px 10px;">
+        <div class="grid-2">
+          <button class="btn btn-sm ${state.chatSegment==='steer'?'btn-ink':''}" onclick="state.chatSegment='steer';render()">STEER AI</button>
+          <button class="btn btn-sm ${state.chatSegment==='people'?'btn-ink':''}" onclick="state.chatSegment='people';state.peopleUnread=0;render()">People · ${state.peopleUnread} unread</button>
+        </div>
+      </div>
+    `;
+    if (state.chatSegment === "steer") {
+      html += `
+        <div class="card">
+          <div class="sec-head"><span class="sec-kicker">STEER ASSISTANT</span><button class="btn btn-sm" onclick="openMissingKeyGuide()">Key · NVIDIA</button></div>
+          <p style="font-size:12.5px;color:var(--ink-2);line-height:1.45;">Ask below, tap Voice, or press-and-hold the Chat tab for hands-free capture.</p>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-ink" onclick="openVoice()">Start Voice (S99)</button>
+            <button class="btn btn-sm" onclick="openRoute('ALL_TOOLS','All Tools')">Browse 7 Verb Groups</button>
+          </div>
+        </div>
+      `;
+    } else {
+      html += `
+        <button class="list-row" onclick="openRecord('debtor')"><div><div style="font-size:12.5px;font-weight:700;">Amara Okafor · Direct</div><div style="font-size:11px;color:var(--ink-muted);">@steer quote-safe · 2 unread</div></div><span class="pill solid">2</span></button>
+        <button class="list-row" onclick="openTool('space')"><div><div style="font-size:12.5px;font-weight:700;">Musa Prints Team Space</div><div style="font-size:11px;color:var(--ink-muted);">Shared tasks &amp; split bills · 1 unread</div></div><span class="pill solid">1</span></button>
+        <button class="list-row" onclick="openTool('nearby')"><div><div style="font-size:12.5px;font-weight:700;">Nearby Offline Pair &amp; Share</div><div style="font-size:11px;color:var(--ink-muted);">Encrypted Wi-Fi/BLE</div></div><span class="pill">Offline OK</span></button>
+      `;
+    }
+  } else if (state.tab === "approvals") {
+    if (state.approvals.length === 0) {
+      html += `
+        <div class="card">
+          <span class="sec-kicker">NOTHING WAITING ON YOU</span>
+          <p style="font-size:12px;color:var(--ink-2);">All prepared actions have been reviewed. Try creating a draft or setting a reminder:</p>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-ink" onclick="openTool('reply')">Draft a Message</button>
+            <button class="btn btn-sm" onclick="openTool('remind')">Set a Watch</button>
+          </div>
+        </div>
+      `;
+    } else {
+      html += state.approvals.map((a, idx) => `
+        <div class="card approval">
+          <div class="sec-head"><span class="pill solid">${SVG_LOCK} ${a.kind}</span><span class="mono" style="font-size:10px;color:var(--ink-muted);">${a.to}</span></div>
+          <div style="font-size:13px;font-weight:700;">${a.title}</div>
+          <div style="font-size:11.5px;color:var(--ink-2);">${a.consequence}</div>
+          <div class="btn-row">
+            <button class="btn btn-sm btn-ink" onclick="approveOne(${idx})">Approve</button>
+            <button class="btn btn-sm" onclick="approveOne(${idx})">Reject</button>
+          </div>
+        </div>
+      `).join("");
+    }
+  } else if (state.tab === "workspace") {
+    const toolsForWs = TOOLS.filter(t => t.goals.includes(ws.id) || (ws.id === "tools" && t.goals.includes("plan"))).slice(0, 6);
+    html += `
+      <div class="card ink-hero">
+        <div class="sec-head"><span class="sec-kicker">ADAPTIVE 4TH TAB · ${ws.label.toUpperCase()}</span><button class="btn btn-sm btn-white" onclick="reopenOnboarding()">Change focus</button></div>
+        <div class="display" style="font-size:18px;font-weight:700;">${ws.title}</div>
+        <p style="font-size:11.5px;color:#E4E4E7;">Automatically adapts to your onboarding choices without locking out any other tool.</p>
+      </div>
+      <div class="grid-2">
+        ${toolsForWs.map(t => `
+          <button class="list-row" style="padding:10px;" onclick="openTool('${t.id}')">
+            <div><div style="font-size:12px;font-weight:700;">${t.name}</div><div style="font-size:10px;color:var(--ink-muted);">${t.sub}</div></div>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  } else if (state.tab === "me") {
+    html += `
+      <div class="card ink-hero">
+        <div class="sec-head"><span class="sec-kicker">${state.userName} · PERSONALIZATION &amp; KEYS</span><button class="btn btn-sm btn-white" onclick="reopenOnboarding()">Edit Role &amp; Goals</button></div>
+        <p style="font-size:11.5px;color:#E4E4E7;">Every key screen displays its step-by-step guide beside the paste field.</p>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-white" onclick="openMissingKeyGuide()">My AI Keys (Inline Guides)</button>
+          <button class="btn btn-sm btn-ghost-light" onclick="state.providerId='tavily';openRoute('KEY_GUIDE','Tavily Search Key')">Tavily Key</button>
+          <button class="btn btn-sm btn-ghost-light" onclick="state.providerId='gmail';openRoute('KEY_GUIDE','Email App Password')">Gmail / Outlook</button>
+        </div>
+      </div>
+      <button class="list-row" onclick="openPinEditor()"><div><div style="font-size:12.5px;font-weight:700;">Pinned Shortcuts (${state.pins.size})</div><div style="font-size:11px;color:var(--ink-muted);">Customize Today's 1-tap Top 8 tools</div></div><span class="pill">Edit</span></button>
+      <button class="list-row" onclick="openRoute('ALL_TOOLS','All Tools')"><div><div style="font-size:12.5px;font-weight:700;">All Tools (7 Everyday Verb Groups)</div><div style="font-size:11px;color:var(--ink-muted);">Plan · Money · Learn · Make · Find · Talk · Sell</div></div><span class="pill solid">Open</span></button>
+    `;
+  }
+
+  vp.innerHTML = html;
+}
+
+renderOnboardingGoals();
+render();
+</script>
+</body>
+</html>

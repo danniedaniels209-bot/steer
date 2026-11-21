@@ -46,7 +46,7 @@ async def transcribe_audio(
         ]
     )
 
-    last_error: Exception | None = None
+    first_error: Exception | None = None  # the main backend's reason (e.g. "no Groq key") is the useful one, not the last fallback's
     result = None
     for backend in backends:
         try:
@@ -58,11 +58,11 @@ async def transcribe_audio(
             )
             break
         except BackendUnavailableError as exc:
-            last_error = exc
+            first_error = first_error or exc
             continue
 
     if result is None:
-        raise BackendUnavailableError(str(last_error or "No STT backend available"))
+        raise BackendUnavailableError(str(first_error or "No STT backend available"))
 
     record = VoiceTranscript(
         user_id=user_id,

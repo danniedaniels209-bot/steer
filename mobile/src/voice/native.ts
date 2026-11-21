@@ -2,6 +2,13 @@ import type { ApiClient } from '../api/client';
 import { SpeechTypingUnavailable, VoiceSession, type AudioRecorder, type Speaker, type SpeechRecognizer } from './session';
 import { ReplySpeaker, type AudioPlayback } from './reply-speaker';
 
+/** Live microphone loudness for the voice screen's orb (0..1). Only read while listening; never stored or sent. */
+const levelListeners = new Set<(v: number) => void>();
+export const voiceLevel = {
+  emit(v: number) { const c = Math.max(0, Math.min(1, v)); levelListeners.forEach((f) => f(c)); },
+  subscribe(f: (v: number) => void) { levelListeners.add(f); return () => { levelListeners.delete(f); }; },
+};
+
 type RecognitionModule = typeof import('expo-speech-recognition').ExpoSpeechRecognitionModule;
 type Audio = typeof import('expo-audio');
 type Speech = typeof import('expo-speech');
@@ -47,8 +54,10 @@ export class NativeRecognizer implements SpeechRecognizer {
       listeners.push(module.addListener('error', (event) => finish(
         ['language-not-supported', 'language-unavailable', 'service-not-allowed'].includes(event.error)
           ? new SpeechTypingUnavailable() : new Error('Speech typing could not finish'))));
-      listeners.push(module.addListener('end', () => finish()));
-      try { module.start({ lang: language, interimResults: false, continuous: false, requiresOnDeviceRecognition: true }); }
+      listeners.push(module.addListener('end', () => { voiceLevel.emit(0); finish(); }));
+      // the speech engine reports loudness from about -2 (silent) to 10 (loud)
+      listeners.push(module.addListener('volumechange', (event) => voiceLevel.emit((event.value + 2) / 12)));
+      try { module.start({ lang: language, interimResults: false, continuous: false, requiresOnDeviceRecognition: true, volumeChangeEventOptions: { enabled: true, intervalMillis: 100 } }); }
       catch { finish(new Error('Speech typing could not start')); }
     });
   }
@@ -159,7 +168,11 @@ export class NativeRecorder implements AudioRecorder {
     if (signal.aborted) throw cancelled();
     if (!permission.granted) throw new Error('Microphone permission is required');
     await this.audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    const recorder = new this.audio.AudioModule.AudioRecorder(this.audio.RecordingPresets.HIGH_QUALITY);
+    const recorder = new this.audio.AudioModule.AudioRecorder({ ...this.audio.RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+    // recorder loudness is in decibels: about -60 (quiet room) to 0 (loud)
+    const meter = setInterval(() => {
+      try { const db = recorder.getStatus().metering; if (typeof db === 'number') voiceLevel.emit((db + 60) / 60); } catch { /* not recording yet */ }
+    }, 100);
     let keepRecording = false;
     try {
       await recorder.prepareToRecordAsync();
@@ -191,6 +204,8 @@ export class NativeRecorder implements AudioRecorder {
       keepRecording = true;
       return uri;
     } finally {
+      clearInterval(meter);
+      voiceLevel.emit(0);
       const uri = recorder.uri;
       recorder.release();
       await this.audio.setAudioModeAsync({ allowsRecording: false }).catch(() => {});

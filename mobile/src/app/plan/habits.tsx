@@ -1,0 +1,166 @@
+// matches screens-final/S44-Habits.jpg
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import type { Habit, HabitStats } from '@/api/plan';
+import {
+  AgCard,
+  AgRow,
+  AgScreen,
+  FormSheetBody,
+  PillTray,
+  describeDataError,
+  useOverlay,
+  useSteerApis,
+} from '@/lib/ag-ui';
+import { DrawTick, RowIn, color as C, font, haptic } from '@/ui';
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export default function HabitsScreen() {
+  const { plan } = useSteerApis();
+  const o = useOverlay();
+
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [stats, setStats] = useState<HabitStats | null>(null);
+  const [month, setMonth] = useState<'this' | 'prev'>('this');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([
+      plan.listHabits().catch(() => []),
+      plan.habitStats().catch(() => null),
+    ]).then(([hList, st]) => {
+      if (cancelled) return;
+      setHabits(hList);
+      setStats(st);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [plan, reloadKey]);
+
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const checkIn = async (habitId: string) => {
+    if (checked[habitId]) return;
+    try {
+      await plan.logHabit(habitId);
+      setChecked((m) => ({ ...m, [habitId]: true }));
+      haptic.success();
+      const next = (habits.find((x) => x.id === habitId)?.current_streak ?? 0) + 1;
+      o.toast([7, 30, 100, 365].includes(next) ? `${next}-day streak. Well done` : 'Checked in');
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      o.toast(describeDataError(e).message);
+    }
+  };
+
+  const openCreate = () => {
+    o.sheet('Create habit', (close) => (
+      <FormSheetBody
+        close={close}
+        submitLabel="Create habit"
+        fields={[
+          { name: 'title', label: 'Habit name', required: true, placeholder: 'Routine to track' },
+          { name: 'cadence', label: 'Cadence', placeholder: 'daily or weekly' },
+        ]}
+        onSubmit={async (vals) => {
+          const cad = vals.cadence?.trim().toLowerCase() === 'weekly' ? 'weekly' : 'daily';
+          await plan.createHabit({ title: (vals.title ?? '').trim(), cadence: cad });
+          o.toast('Habit created');
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    ));
+  };
+
+  const completed = stats?.completed_this_period ?? 0;
+
+  return (
+    <AgScreen
+      bg="plan-habits-water"
+      backTo="/dayplan"
+      headline={['Habits', 'and streaks.']}
+      ctaLabel="Create habit"
+      onCtaPress={openCreate}
+      onRefresh={() => setReloadKey((k) => k + 1)}
+    >
+      <AgCard title="Habits">
+        {habits.length > 0 ? (
+          habits.map((h, idx) => (
+            <RowIn key={h.id} index={idx}><AgRow
+              key={h.id}
+              first={idx === 0}
+              icon="checkc"
+              title={h.title}
+              sub={`${h.cadence || 'Daily'} · ${h.current_streak ?? 0}-day streak`}
+              right={
+                <Pressable
+                  onPress={() => void checkIn(h.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ checked: !!checked[h.id] }}
+                  accessibilityLabel={checked[h.id] ? `${h.title}, checked in today` : `Check in ${h.title}`}
+                  style={{
+                    minHeight: 40,
+                    paddingHorizontal: 10,
+                    borderRadius: 12,
+                    flexDirection: 'row',
+                    gap: 4,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: checked[h.id] ? C.orange : 'rgba(255,255,255,0.78)',
+                    borderWidth: 1,
+                    borderColor: checked[h.id] ? C.orange : 'rgba(0,0,0,0.1)',
+                  }}
+                >
+                  {checked[h.id] ? <DrawTick size={16} color="#fff" /> : null}
+                  <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: checked[h.id] ? '#fff' : C.ink }}>{checked[h.id] ? 'Done today' : 'Check in today'}</Text>
+                </Pressable>
+              }
+            /></RowIn>
+          ))
+        ) : (
+          <AgRow first icon="checkc" title="Habit" sub="Daily · 0-day streak" value="Check in today" />
+        )}
+      </AgCard>
+
+      <AgCard title="Streak calendar">
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          {DAYS.map((d) => (
+            <View
+              key={d}
+              style={{
+                flex: 1,
+                borderRadius: 10,
+                paddingVertical: 8,
+                alignItems: 'center',
+                backgroundColor: 'rgba(255,255,255,0.68)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.9)',
+              }}
+            >
+              <Text style={{ fontFamily: font.bodyMedium, fontSize: 11, color: C.ink3 }}>{d}</Text>
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: C.ink, marginTop: 4 }}>—</Text>
+            </View>
+          ))}
+        </View>
+      </AgCard>
+
+      <AgCard>
+        <AgRow
+          first
+          icon="cal"
+          title={completed > 0 ? `${completed} check-in(s) this period` : 'No check-ins yet'}
+          sub={completed > 0 ? `Best streak: ${stats?.best_current_streak ?? 0} days` : '0 days'}
+        />
+      </AgCard>
+
+      <PillTray
+        items={[
+          { label: 'This month', selected: month === 'this', onPress: () => setMonth('this') },
+          { label: 'Previous month', selected: month === 'prev', onPress: () => setMonth('prev') },
+        ]}
+      />
+    </AgScreen>
+  );
+}

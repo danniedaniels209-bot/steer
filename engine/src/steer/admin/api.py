@@ -1,6 +1,6 @@
 """Admin, devices and app updates API. No UI: these are the endpoints an admin console and the phone use.
 
-Platform admin (only emails in STEER_ADMIN_EMAILS; everyone else gets 403; every action is audited):
+Platform admin (only user IDs in STEER_ADMIN_USER_IDS; everyone else gets 403; every action is audited):
   GET  /v1/admin/me                         am I admin?
   GET  /v1/admin/stats                      users, devices, online now, active today/7d/30d, versions, outdated
   GET  /v1/admin/users?q=&status=           users with ID, @handle, email, last active, device count, status
@@ -66,7 +66,7 @@ async def require_admin(request: Request, app=Depends(get_app), s: AsyncSession 
     if not await svc.is_admin(s, app.settings, user):
         raise HTTPException(403, "admins only")
     if request.method == "GET" and not request.url.path.endswith(("/admin/me", "/admin/stats")):  # polled; not worth a row each time
-        await svc.audit(s, user, "admin.view", "route", request.url.path[:64], query=str(request.url.query)[:200])
+        await svc.audit(s, user, "admin.view", "route", request.url.path[:64])
         await s.commit()
     return user
 
@@ -213,6 +213,14 @@ async def admin_audit(limit: int = 100, action: str | None = None, s: AsyncSessi
     if action:
         q = q.where(AdminAudit.action == action)
     return [a.to_dict() for a in (await s.scalars(q)).all()]
+
+
+@admin.get("/app-versions")
+async def admin_policies_list(s: AsyncSession = Depends(get_session), who: str = Depends(require_admin)):
+    from .models import AppVersionPolicy
+
+    rows = (await s.scalars(select(AppVersionPolicy).order_by(AppVersionPolicy.key))).all()
+    return [row.to_dict() for row in rows]
 
 
 @admin.put("/app-versions")
@@ -383,5 +391,11 @@ async def expo_asset(asset_hash: str, s: AsyncSession = Depends(get_session)):
 router.include_router(admin)
 router.include_router(devices)
 router.include_router(public)
+
+from .dashboard import router as dashboard_router
+from .features import router as features_router
+
+router.include_router(features_router)
+router.include_router(dashboard_router)
 
 __all__: list[Any] = ["router"]

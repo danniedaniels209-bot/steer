@@ -68,9 +68,10 @@ export class NearbyShares {
       CREATE TABLE IF NOT EXISTS nearby_removed_shares(scope TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(scope,id));`);
     // Recover a received manifest even if the process stopped after journal commit but before the file worker ran.
     for (const row of await this.journal.pending()) if (!row.outgoing && row.kind === 'share' && !await this.get(row.id)) {
-      await this.incoming(JSON.parse(row.body) as Content);
+      await this.incoming(JSON.parse(row.body) as Content).catch(() => {});
     }
-    for (const row of await this.list()) if (!row.outgoing && !row.complete) await this.request(row);
+    // One damaged or unreceivable transfer must not stop Nearby from starting; it stays incomplete until removed.
+    for (const row of await this.list()) if (!row.outgoing && !row.complete) await this.request(row).catch(() => {});
   }
   private async get(id: string): Promise<Transfer | null> {
     const row = await this.db.getFirstAsync<TransferRow>('SELECT * FROM nearby_transfers WHERE scope=? AND id=?', this.scope, id);
@@ -210,12 +211,14 @@ export class NearbyShares {
     await this.mutex.run(async () => {
       for (const row of await this.list()) {
         if (!this.canSend(row)) continue;
-        if (!row.outgoing && !row.complete) await this.request(row);
-        else if (!row.outgoing && row.complete) await this.service.send(row.peer, 'share_done', { transfer: row.id });
-        else if (row.outgoing && !row.complete) {
-          if (!await this.journal.get(row.id)) await this.service.send(row.peer, 'share', { manifest: row.manifest }, row.id);
-          else await this.service.flush(row.peer);
-        }
+        try { // a failing transfer (e.g. checksum) must not stall the others or stop the 10 s retry
+          if (!row.outgoing && !row.complete) await this.request(row);
+          else if (!row.outgoing && row.complete) await this.service.send(row.peer, 'share_done', { transfer: row.id });
+          else if (row.outgoing && !row.complete) {
+            if (!await this.journal.get(row.id)) await this.service.send(row.peer, 'share', { manifest: row.manifest }, row.id);
+            else await this.service.flush(row.peer);
+          }
+        } catch { /* durable state remains for the next resume */ }
       }
     });
     if (!this.paused) { if (this.retry) clearTimeout(this.retry); this.retry = setTimeout(() => { void this.resume().catch(() => {}); }, 10_000); }

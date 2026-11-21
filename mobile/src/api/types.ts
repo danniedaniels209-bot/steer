@@ -26,6 +26,29 @@ export interface AIPreferences {
   own_keys_only: boolean;
   natural_voice: boolean;
 }
+/** Setup instructions returned by the server; provider IDs remain open for new services. */
+export interface KeyGuide {
+  provider: string;
+  kind: 'ai_key' | 'search_key' | 'email_password';
+  name: string;
+  recommended: boolean;
+  needed_for: string;
+  cost: string;
+  url: string;
+  key_starts_with: string;
+  where: string;
+  steps: string[];
+}
+export interface KeyGuidesResponse {
+  rule: string;
+  start_with: string[];
+  guides: KeyGuide[];
+  uses_owner_keys: boolean;
+}
+export interface KeyGuideResponse {
+  guide: KeyGuide;
+  uses_owner_keys: boolean;
+}
 export interface RegisterInput {
   email: string;
   password: string;
@@ -80,7 +103,149 @@ export interface AgentResult {
   steps: number;
   tool_calls: JsonObject[];
   approvals: string[];
+  images: JsonObject[];
   error: string | null;
+  error_code: string | null;
+  needs_input: boolean;
+  question: AgentQuestion | null;
+  plan: AgentPlanItem[];
+  parent_run_id: string | null;
+}
+
+export interface AgentQuestion {
+  question: string;
+  options: string[];
+  multi: boolean;
+  allow_other: boolean;
+  why: string;
+}
+
+export interface AgentPlanItem {
+  text: string;
+  status: 'pending' | 'in_progress' | 'done' | 'skipped';
+}
+
+export interface AgentCommandEntry {
+  name: string;
+  usage: string;
+  description: string;
+}
+
+export interface AgentSkillSummary {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  created_by: 'user' | 'steer';
+  uses: number;
+  command: string;
+  tools: string[];
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface AgentSkill extends AgentSkillSummary {
+  instructions: string;
+}
+
+export interface AgentSkillInput {
+  name: string;
+  title?: string | null;
+  description: string;
+  instructions: string;
+  tools?: string[] | null;
+  enabled?: boolean;
+}
+
+export interface AgentSkillPatch {
+  name?: string;
+  title?: string | null;
+  description?: string;
+  instructions?: string;
+  tools?: string[] | null;
+  enabled?: boolean;
+}
+
+export interface AgentCommands {
+  built_in: AgentCommandEntry[];
+  skills: AgentCommandEntry[];
+}
+
+export interface AgentCommandInput {
+  text: string;
+  history?: ChatMessage[];
+  model?: string;
+}
+
+export interface AgentSavedModel {
+  id: string;
+  label: string;
+  source: 'built-in' | 'your key' | 'server' | string;
+}
+
+export interface AgentCommandHelpResult {
+  kind: 'help';
+  commands: AgentCommandEntry[];
+  skills: AgentSkillSummary[];
+}
+
+export interface AgentCommandModelsResult {
+  kind: 'models';
+  saved: AgentSavedModel[];
+  default: { smart: string | null; fast: string | null };
+  chat_model: string | null;
+}
+
+export interface AgentCommandModelSetResult {
+  kind: 'model_set';
+  model: string;
+  label: string;
+  scope: 'chat' | 'default';
+}
+
+export interface AgentCommandToolsResult {
+  kind: 'tools';
+  count: number;
+  tools: { name: string; engine: string; description: string; needs_approval: boolean }[];
+}
+
+export interface AgentCommandSkillsResult {
+  kind: 'skills';
+  skills: AgentSkillSummary[];
+}
+
+export interface AgentCommandRunResult {
+  kind: 'run';
+  command: string;
+  result: AgentResult;
+}
+
+export type AgentCommandResult = AgentCommandHelpResult | AgentCommandModelsResult
+  | AgentCommandModelSetResult | AgentCommandToolsResult | AgentCommandSkillsResult
+  | { kind: 'new_chat' } | { kind: 'open_voice' } | AgentCommandRunResult;
+
+export interface PeopleCall {
+  id: string;
+  conversation_id: string;
+  user_id: string | null;
+  media: 'audio' | 'video';
+  status: 'ringing' | 'active' | 'ended' | 'missed';
+  created_at: string;
+  expires_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
+  participants: { user_id: string; state: 'invited' | 'accepted' | 'declined' | 'missed' | 'left' }[];
+}
+
+export interface PeopleCallClientAction {
+  type: 'people.call.start';
+  route: 'auto' | 'internet' | 'nearby';
+  conversation_id: string;
+  media: 'audio' | 'video';
+  /** The other STEER users. The signed-in caller is deliberately omitted. */
+  participant_ids: string[];
 }
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }

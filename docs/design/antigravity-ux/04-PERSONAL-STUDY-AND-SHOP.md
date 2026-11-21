@@ -65,22 +65,24 @@
 ---
 
 ### `N18` — Inbox Account Setup (IMAP) *(Full Page — Active #45)*
-- **Purpose:** Connect, sync, or disconnect the user's personal inbound IMAP mailbox (`GET /v1/email/accounts`, `POST /v1/email/accounts`, `DELETE /v1/email/accounts/{account_id}`).
+- **Purpose:** Connect, sync, or disconnect the user's personal inbound IMAP mailbox (`GET /v1/email/accounts`, `POST /v1/email/accounts`, `DELETE /v1/email/accounts/{account_id}`), with an inline app-password guide (`GET /v1/ai/key-guides?provider=gmail` or `outlook`) directly next to the password paste field.
 - **Every Control, Exact Action & Destination:**
   1. `Back` / `Cancel` button: Returns to `N14 Connected services` or `S43 Email inbox`.
-  2. Fields (`AccountCreateIn`): `Label` (`Primary Inbox`), `Email address`, `IMAP host` (`imap.gmail.com`), `Port` (`993`), `Use SSL` (`true`), `Username`, `Password / App password` (stored encrypted on server; never echoed back), `Store message bodies` switch (`store_body`).
-  3. `Save & Sync IMAP` primary button: Calls `POST /v1/email/accounts` followed by `POST /v1/email/sync`, and navigates to `S43 Email inbox`.
-  4. `Disconnect inbox` destructive button: Confirms and calls `DELETE /v1/email/accounts/{account_id}`.
+  2. **Provider Quick-Select (`Gmail` · `Outlook / Microsoft` · `Other`):** Pre-fills IMAP host/port/SSL defaults (`imap.gmail.com:993`, `outlook.office365.com:993`) and switches the inline guide (`GET /v1/ai/key-guides?provider=gmail|outlook`); supports `?provider=gmail|outlook` entry from missing-email prompts.
+  3. Fields (`AccountCreateIn`): `Label` (`Primary Inbox`), `Email address`, `IMAP host`, `Port` (`993`), `Use SSL` (`true`), `Username`, `Password / App password` (stored encrypted on server; never echoed back), **Inline App-Password Guide Card next to the password field** (`needed_for`, `cost`, external `url` link to Google/Microsoft security page, numbered `steps[]` including 2-Step Verification and Outlook work/school account note), and `Store message bodies` switch (`store_body`).
+  4. `Save & Sync IMAP` primary button: Calls `POST /v1/email/accounts` followed by `POST /v1/email/sync`, and navigates to `S43 Email inbox`.
+  5. `Disconnect inbox` destructive button: Confirms and calls `DELETE /v1/email/accounts/{account_id}`.
 
 ---
 
 ### `N19` — Email Sending Setup (SMTP) *(Full Page — Active #46)*
-- **Purpose:** Configure, test, and manage the user's personal outbound SMTP sender (`GET /v1/outbound/smtp`, `PUT /v1/outbound/smtp`, `POST /v1/outbound/smtp/test`, `DELETE /v1/outbound/smtp`).
+- **Purpose:** Configure, test, and manage the user's personal outbound SMTP sender (`GET /v1/outbound/smtp`, `PUT /v1/outbound/smtp`, `POST /v1/outbound/smtp/test`, `DELETE /v1/outbound/smtp`), showing the matching Gmail/Outlook app-password guide (`GET /v1/ai/key-guides?provider=gmail|outlook`) inline right next to the app-password paste field.
 - **Every Control, Exact Action & Destination:**
   1. `Back` / `Cancel` button: Returns to `N14` or **`S71 Message composer` with the user's draft intact**.
-  2. Fields (`SMTPIn`): `From email`, `SMTP host`, `Port` (`465` for `tls_mode: 'ssl'` or `587` for `tls_mode: 'starttls'` — plaintext fallback prohibited per `docs/OUTBOUND-MESSAGES.md`), `Username`, `App password`.
-  3. `Save & Test SMTP` primary button: Calls `PUT /v1/outbound/smtp` and `POST /v1/outbound/smtp/test`; if entered from `S71`, returns directly to `S71` so the user can finish sending their preserved draft!
-  4. `Disconnect sender` destructive button: Calls `DELETE /v1/outbound/smtp` and shows link to `N21` for any existing outbound deliveries.
+  2. **Provider Quick-Select (`Gmail` · `Outlook / Microsoft` · `Other`):** Pre-fills SMTP host/port/TLS defaults and binds the inline `email_password` guide (`GET /v1/ai/key-guides?provider=gmail|outlook`); supports `?provider=gmail|outlook` links.
+  3. Fields (`SMTPIn`): `From email`, `SMTP host`, `Port` (`465` for `tls_mode: 'ssl'` or `587` for `tls_mode: 'starttls'` — plaintext fallback prohibited per `docs/OUTBOUND-MESSAGES.md`), `Username`, `App password` + **Inline App-Password Guide Card directly beside the paste field** (`url` link button, `steps[]`, 2-Step Verification steps, and work/school account note for Outlook).
+  4. `Save & Test SMTP` primary button: Calls `PUT /v1/outbound/smtp` and `POST /v1/outbound/smtp/test`; if entered from `S71`, returns directly to `S71` so the user can finish sending their preserved draft!
+  5. `Disconnect sender` destructive button: Calls `DELETE /v1/outbound/smtp` and shows link to `N21` for any existing outbound deliveries.
 
 ---
 

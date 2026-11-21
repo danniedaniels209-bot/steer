@@ -37,17 +37,20 @@ Admins are set by **account ID, not email**. Sign-up doesn't prove you own an em
 
 | What | Call |
 |---|---|
+| Desktop Admin Dashboard (browser UI, same admin bearer auth) | `GET /admin` |
 | Am I admin? | `GET /v1/admin/me` |
 | Totals: users, devices, online now, active today / 7 days / 30 days, app versions, outdated phones | `GET /v1/admin/stats` |
 | Every user: ID, @handle, email, last active, number of phones, status | `GET /v1/admin/users?q=<search>&status=active|suspended` |
 | One user, their phones, and what admins did to them | `GET /v1/admin/users/{user_id}` |
-| Every phone (device ID, model, OS, app version, last seen) | `GET /v1/admin/devices?platform=&app_version=&active_days=&outdated=true` |
+| Every phone (device ID, install ID, model, OS, app version, last seen) | `GET /v1/admin/devices?platform=&app_version=&active_days=&outdated=true` |
 | Sign one phone out (immediately) | `POST /v1/admin/devices/{device_id}/sign-out` |
 | Sign a user out everywhere | `POST /v1/admin/users/{user_id}/sign-out-all` |
 | Suspend / unsuspend a user | `POST /v1/admin/users/{user_id}/suspend {"reason": "..."}` · `POST .../unsuspend` |
+| Feature switches (global and per user, audited) | `GET /v1/admin/features?user_id=` · `PUT /v1/admin/features` · signed-in app read: `GET /v1/features` |
+| Platform native version policies | `GET /v1/admin/app-versions` · `PUT /v1/admin/app-versions` |
 | Everything admins did | `GET /v1/admin/audit` |
 
-Privacy: the admin sees account and device details only, never anyone's messages, memories, documents or keys.
+Privacy (hard rule): the admin sees account and device metadata only — never anyone's API keys, provider keys, private keys, tokens, passwords, messages, memories, or documents. Enforced and regression-tested in `engine/tests/test_admin_dashboard_and_features.py`.
 
 A suspended user can't sign in, refresh, or use any part of the app, and all their phones are signed out. You can't suspend yourself or another admin.
 
@@ -62,20 +65,18 @@ There are two kinds of change:
 - **App code and screens (JavaScript, images, fonts):** these go **over the air**. You publish and phones download it on their next start. No app store review is needed.
 - **Native changes** (new native libraries, permissions, an Expo SDK upgrade): these need a **new build** from the Play Store or App Store (or your own APK on Android, which the user still has to confirm installing). You can force old builds to update (step 4d).
 
-### 4a. One-time setup
+### 4a. One-time setup & release build environment
 
-1. In `steer/mobile`, create the signing keys:
+1. In `steer/mobile`, create the signing keys (keep `keys/private-key.pem` **secret and off the server**; never commit or upload it; back it up safely):
    ```
    npx expo-updates codesigning:generate --key-output-directory keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "STEER"
    ```
-   Keep `keys/private-key.pem` **secret and off the server**; never commit it. Back it up.
-2. In `app.json`, under `expo.updates`, set:
-   - `url`: `https://<your-server>/v1/updates/manifest`
-   - `codeSigningCertificate`: `./certs/certificate.pem`
-   - `codeSigningMetadata`: `{"keyid": "main", "alg": "rsa-v1_5-sha256"}`
-   - a `runtimeVersion`.
-3. On the server, set `STEER_UPDATES_PUBLIC_KEY_FILE` to a copy of `certs/certificate.pem`. Until this is set, the server refuses every release.
-4. Build and ship the app once from the store or as an APK. From then on, code changes can go over the air.
+   The public certificate lives at `mobile/certs/certificate.pem` (`keyid: "main"`, `alg: "rsa-v1_5-sha256"`).
+2. **One build-time value to set at release:** `mobile/app.config.js` reads `EXPO_PUBLIC_API_URL` (or explicit `STEER_UPDATES_URL`) at build time and sets `expo.updates.url = "${EXPO_PUBLIC_API_URL}/v1/updates/manifest"` with `enabled: true` only when it is a public **HTTPS** URL (for example `EXPO_PUBLIC_API_URL=https://steer-engine.onrender.com`).
+   - When `EXPO_PUBLIC_API_URL` is unset or a local `http://` address (dev builds), `expo.updates.enabled` stays `false` so dev builds keep working with zero setup.
+   - Release builds (`EAS_BUILD=true` or `STEER_RELEASE_BUILD=1`) refuse to build without a valid public HTTPS URL.
+3. On the server, set `STEER_UPDATES_PUBLIC_KEY_FILE` (or `STEER_UPDATES_PUBLIC_KEY`) to a copy of `certs/certificate.pem`. Until this is set, the server refuses every release.
+4. Build and ship the app once from the store or as an APK (on Colab for Android; do not run Gradle locally on low-RAM PCs). From then on, JS/asset changes go over the air.
 
 ### 4b. Publish an update
 
@@ -118,7 +119,10 @@ These are small, marked `[admin hook]` in `auth/service.py` and `api/deps.py`:
 - Every admin action is logged, including just viewing users or phones.
 - Sign-ins from before this update have no session ID, so they can't be cut off instantly. Their access tokens expire within 15 minutes and can't be renewed after a forced sign-out. Suspension blocks them immediately anyway.
 
-## 6. Still to wire up (when the app is built)
+## 6. Mobile wiring status
 
-- The phone helpers in `mobile/src/device/device.ts` (install ID, registration, version check) are written and tested, but nothing calls them yet because there is no app UI.
-- `expo-updates` is not installed or configured in `mobile/` yet. Do the one-time setup in 4a when the app is first built.
+- `expo-updates` is installed and configured via `mobile/app.json` + `mobile/app.config.js` (`certs/certificate.pem`, `keyid: "main"`, `runtimeVersion: "1.0.0"`, HTTPS-only release activation).
+- `mobile/src/device/updates.ts` (`UpdateController`, `createExpoUpdateAdapter`, `startAppUpdateChecks`, `useAppUpdates`) and `mobile/src/device/UpdateNotice.tsx` wire `setUpdateInstallId`, `GET /v1/app/version-check`, and `expo-updates` download/reload states honestly.
+- `mobile/src/features/flags.ts` (`FeatureFlagStore`, `useFeatureFlags`, `useFeatureFlag`, `fetchAdminFeatures`, `setAdminFeature`) connects the phone app to `GET /v1/features` and `GET/PUT /v1/admin/features`.
+- Mobile admin routes `mobile/src/app/me/admin/features.tsx` and `mobile/src/app/me/admin/updates.tsx` expose feature-switch toggles and OTA/version-check diagnostics.
+- Desktop web admin dashboard is served directly by the engine at `GET /admin` (`engine/src/steer/admin/dashboard.py` + `dashboard_assets/`).

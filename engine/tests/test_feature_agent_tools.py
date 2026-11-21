@@ -115,9 +115,21 @@ async def test_people_tools_end_to_end_with_approvals_acls_and_events(app, clien
     assert (await run("people_connections", {"status": "pending"}, "u2"))["items"][0]["direction"] == "incoming"
     await run("people_connection_decide", {"connection_id": edge["id"], "action": "accept"}, "u3", False)
     await run("people_connection_decide", {"connection_id": edge["id"], "action": "accept"}, "u2")
-    # Ring by handle before a direct room exists as well as after it exists.
-    initial_ring = await run("people_call_start", {"handle": "bobby"})
+    # The approved tool prepares a phone action; it never rings by itself.
+    initial_action = (await run("people_call_start", {"steer_ids": ["u2"]}))["client_action"]
+    assert initial_action["type"] == "people.call.start" and initial_action["route"] == "auto"
+    assert initial_action["participant_ids"] == ["u2"] and call_events.await_count == 0
+    initial_ring = (await client.post(
+        f"/v1/people/conversations/{initial_action['conversation_id']}/calls",
+        json={"media": initial_action["media"], "participant_ids": initial_action["participant_ids"]},
+    )).json()
+    assert initial_ring["status"] == "ringing" and call_events.await_count == 1
     await run("people_call_end", {"call_id": initial_ring["id"]})
+    edge4 = await run("people_connection_request", {"handle": "danny"})
+    await run("people_connection_decide", {"connection_id": edge4["id"], "action": "accept"}, "u4")
+    group_action = (await run("people_call_start", {"steer_ids": ["u2", "u4"], "route": "auto"}))["client_action"]
+    assert group_action["participant_ids"] == ["u2", "u4"] and group_action["route"] == "auto"
+    await run("people_call_start", {"steer_ids": ["u2", "u4"], "route": "nearby"}, ok=False)
     call_events.reset_mock()
     direct = await run("people_conversation_create", {"kind": "direct", "handle": "bobby"})
     room = direct["id"]
@@ -145,16 +157,31 @@ async def test_people_tools_end_to_end_with_approvals_acls_and_events(app, clien
     await run("people_mute", {"conversation_id": room, "muted": True})
     await run("people_message_delete", {"message_id": mid})
 
-    ringing = await run("people_call_start", {"handle": "bobby"})
+    # Approval is still required before the phone receives the action. Ringing
+    # begins only after the phone executes the returned internet request.
+    pending_call = await app.runtime._handle_call("u1", None, "interactive",
+        tool_call("people_call_start", {"conversation_id": room, "route": "internet"}))
+    assert pending_call["status"] == "pending_approval" and call_events.await_count == 0
+    approved_call = await app.approvals.approve("u1", pending_call["approval_id"])
+    action = approved_call.result["client_action"]
+    assert approved_call.status == "executed" and action["participant_ids"] == ["u2"]
+    assert call_events.await_count == 0
+    response = await client.post(f"/v1/people/conversations/{room}/calls",
+        json={"media": action["media"], "participant_ids": action["participant_ids"]})
+    assert response.status_code == 201, response.text
+    ringing = response.json()
     call_id = ringing["id"]
     assert ringing["status"] == "ringing" and call_events.await_count == 1
+    exercised.add("people_call_start")
     await run("people_calls", {"conversation_id": room})
     await run("people_call_status", {"call_id": call_id})
     await run("people_call_status", {"call_id": call_id}, "u3", False)
     await run("people_call_end", {"call_id": call_id})
     await run("people_call_start", {"handle": "carol"}, ok=False)
     await run("people_call_start", {"handle": "bobby", "conversation_id": room}, ok=False)
-    second = await run("people_call_start", {"conversation_id": room, "media": "video"})
+    second_action = (await run("people_call_start", {"conversation_id": room, "media": "video"}))["client_action"]
+    second = (await client.post(f"/v1/people/conversations/{room}/calls",
+        json={"media": second_action["media"], "participant_ids": second_action["participant_ids"]})).json()
     await run("people_call_end", {"call_id": second["id"], "action": "cancel"})
 
     group = await run("people_conversation_create", {"kind": "group", "title": "Work"})

@@ -1,5 +1,7 @@
 # Independent proposal comparison
 
+17 November navigation follow-up: the user preferred the Codex navigation direction and requested refinements. [nav-demo.html](nav-demo.html) now demonstrates the adaptive fourth tab, STEER/People chat, the living brand mark, reachable voice, consequence-first approvals and editable shortcuts. [nav-demo-v1.html](nav-demo-v1.html) preserves the initial demo. Current Codex planning scope is 111 destinations, 30 overlays (new O30) and 19 decision entries. The comparison below records the earlier static samples and their dated checks; it does not certify every workflow in the newer navigation prototype.
+
 Review updated after Antigravity's 18:00 completion report, 16 November 2026. **The five requested follow-up corrections are verified and closed.** Codex checked the revised text, scanned stale patterns/resource IDs and grayscale tokens, then rendered and visually inspected the new SVG. This closes the specified review findings; it is not a complete functional audit, user study, accessibility certification or approval to implement either proposal unchanged.
 
 | Area | Codex proposal | Antigravity proposal / reviewed sample |

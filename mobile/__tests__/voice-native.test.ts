@@ -16,11 +16,11 @@ test('native recognizer forces offline mode and cleans listeners after a final t
   const { module, recognizer, remove, emit } = recognition();
   const work = recognizer.listen(new AbortController().signal, 'en-US');
   await eventually(() => module.start.mock.calls.length === 1);
-  expect(module.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: true }));
+  expect(module.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: true, volumeChangeEventOptions: { enabled: true, intervalMillis: 100 } }));
   emit('result', { isFinal: true, results: [{ transcript: 'Hello STEER' }] });
   emit('end');
   await expect(work).resolves.toBe('Hello STEER');
-  expect(remove).toHaveBeenCalledTimes(3);
+  expect(remove).toHaveBeenCalledTimes(4);
 });
 
 test('permission denial never starts native recognition', async () => {
@@ -49,7 +49,7 @@ test('cancelling active recognition settles even when native abort emits no even
   recognizer.cancel();
   await expect(work).rejects.toThrow('cancelled');
   expect(module.abort).toHaveBeenCalled();
-  expect(remove).toHaveBeenCalledTimes(3);
+  expect(remove).toHaveBeenCalledTimes(4);
 });
 
 test('speaker resolves on completion, rejects native error, and stops on abort', async () => {

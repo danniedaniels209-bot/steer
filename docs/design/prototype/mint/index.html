@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>STEER — Mint (Visual Utility Marketplace)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="mint-stage">
+    <aside class="mint-rail" aria-label="Mint prototype controls">
+      <div class="rail-head">
+        <span class="rail-kicker">Version C · Mint</span>
+        <h1 class="rail-title">Visual Utility Marketplace</h1>
+        <p class="rail-sub">Study Buddy + Shoe Commerce + Mela detail &amp; step focus. Uses <code>assets/light/</code>.</p>
+      </div>
+      <div class="rail-group">
+        <span class="rail-label">Quick Jump (17 Screens)</span>
+        <div class="rail-Jump" id="rail-jump"></div>
+      </div>
+      <div class="rail-group">
+        <span class="rail-label">Global State Inspector</span>
+        <div class="rail-states" id="rail-states"></div>
+      </div>
+    </aside>
+
+    <div class="device-shell" id="device-shell">
+      <div class="screen-frame" id="screen-frame" data-state="normal">
+        <header class="sys-statusbar" aria-label="Device status bar">
+          <span class="sys-time num">9:41</span>
+          <div class="sys-indicators">
+            <span class="sys-pill" id="sys-mode-pill">Offline-ready</span>
+            <span class="sys-battery" aria-label="Battery 92%"><i></i></span>
+          </div>
+        </header>
+
+        <main id="mint-view" class="mint-view" aria-live="polite"></main>
+
+        <nav id="mint-tabbar" class="mint-tabbar" aria-label="Main navigation"></nav>
+
+        <div id="mint-sheet-root" class="mint-sheet-root" aria-live="polite"></div>
+        <div id="mint-toast-root" class="mint-toast-root" aria-live="assertive"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../data/tools.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

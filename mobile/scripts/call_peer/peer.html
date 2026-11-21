@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>STEER call peer</title></head>
+<body>
+<p id="status">starting</p>
+<audio id="remote" autoplay></audio>
+<script type="module">
+// Runs the app's own src/calls/internet.ts (transpiled by peer.py) with the browser's RTCPeerConnection.
+// Python provides HTTP (peerRequest), the session token (peerToken) and a log sink (peerLog). Nothing here logs tokens or SDP.
+import { InternetCall } from './internet.js';
+
+const log = (msg) => window.peerLog(String(msg));
+const cfg = await window.peerConfig();
+let current = null;
+let conn = null;
+let local = null;
+let poll = null;
+let tracksStopped = null;
+const show = (text) => { document.getElementById('status').textContent = text; };
+
+const rtc = {
+  async create(video, iceServers, events) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { width: 320, height: 240 } : false });
+    const pc = new RTCPeerConnection({ iceServers });
+    conn = pc; local = stream; tracksStopped = false;
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    pc.onicecandidate = (e) => { if (e.candidate) events.ice(e.candidate.toJSON()); };
+    pc.ontrack = (e) => { if (e.streams[0]) { document.getElementById('remote').srcObject = e.streams[0]; events.remote(e.streams[0]); } };
+    pc.onconnectionstatechange = () => { log(`peer connection ${pc.connectionState}`); events.state(pc.connectionState); };
+    let closed = false;
+    return {
+      localStream: stream,
+      async offer() { const d = await pc.createOffer(); await pc.setLocalDescription(d); return { type: 'offer', sdp: d.sdp }; },
+      async answer(o) { await pc.setRemoteDescription(o); const d = await pc.createAnswer(); await pc.setLocalDescription(d); return { type: 'answer', sdp: d.sdp }; },
+      async accept(a) { await pc.setRemoteDescription(a); },
+      async candidate(c) { await pc.addIceCandidate(c); },
+      setMuted(m) { stream.getAudioTracks().forEach((t) => { t.enabled = !m; }); },
+      setCamera(on) { stream.getVideoTracks().forEach((t) => { t.enabled = on; }); },
+      close() {
+        if (closed) return; closed = true;
+        stream.getTracks().forEach((t) => t.stop()); pc.close();
+        tracksStopped = stream.getTracks().every((t) => t.readyState === 'ended');
+      },
+    };
+  },
+};
+
+const deps = {
+  baseUrl: cfg.baseUrl,
+  rtc,
+  token: (fresh) => window.peerToken(Boolean(fresh)),
+  request: async (path, method = 'GET') => {
+    const r = await window.peerRequest(path, method);
+    if (r.error) throw new Error(r.error);
+    return r.data;
+  },
+  socket: (url) => new WebSocket(url),
+};
+
+function track(call) {
+  current = call;
+  let last = '';
+  call.subscribe((s) => {
+    const line = `${s.status}${s.error ? ' error: ' + s.error : ''}`;
+    if (line !== last) { last = line; log(`media ${line}`); show(line); }
+    if (s.status === 'ended') { if (poll) clearInterval(poll); poll = null; }
+  });
+  // Same as the phone's call screen: poll the call so ends and accepts are seen even without socket events.
+  poll = setInterval(async () => {
+    try { call.update(await deps.request(`/v1/people/calls/${call.callId}`)); } catch { /* next tick */ }
+  }, 2000);
+}
+
+window.peerPlace = async (info) => {
+  const call = new InternetCall(deps, info, cfg.self);
+  track(call);
+  await call.prepare();
+  call.update(info);
+  return true;
+};
+
+// Wait for an incoming call on a lobby socket and accept it after a short ring.
+window.peerAnswerLoop = async (once) => {
+  const token = await window.peerToken(false);
+  const ws = new WebSocket(deps.baseUrl.replace(/^http/, 'ws').replace(/\/+$/, '') + '/v1/ws');
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token }));
+  ws.onclose = (e) => { log(`lobby socket closed (${e.code}); reconnecting`); setTimeout(() => window.peerAnswerLoop(once), 2000); };
+  ws.onmessage = async (event) => {
+    const frame = JSON.parse(event.data);
+    if (frame.type === 'auth.ok') { log('waiting for an incoming call'); show('waiting'); return; }
+    if (frame.type !== 'call.ringing' || !frame.call || frame.call.user_id === cfg.self) return;
+    if (current && current.state.status !== 'ended') { log('busy: ignoring another incoming call'); return; }
+    const info = frame.call;
+    log(`incoming ${info.media} call; accepting in 1.5 s`);
+    const call = new InternetCall(deps, info, cfg.self);
+    track(call);
+    await new Promise((r) => setTimeout(r, 1500));
+    try { await call.accept(); log('accepted'); } catch (e) { log(`accept failed: ${e.message}`); call.close(); }
+  };
+  return true;
+};
+
+window.peerEnd = async () => {
+  if (!current) return false;
+  try { await deps.request(`/v1/people/calls/${current.callId}/end`, 'POST'); } catch (e) { log(`end: ${e.message}`); }
+  current.close();
+  return true;
+};
+
+window.peerStats = async () => {
+  const out = { media: current ? current.state.status : 'none', error: current ? current.state.error || '' : '',
+    pc: conn ? conn.connectionState : 'none', audioIn: 0, audioOut: 0, audioEnergy: 0, videoIn: 0, videoFrames: 0,
+    tracksStopped, localTracks: local ? local.getTracks().length : 0 };
+  if (conn && conn.connectionState !== 'closed') {
+    const report = await conn.getStats();
+    report.forEach((r) => {
+      if (r.type === 'inbound-rtp' && r.kind === 'audio') { out.audioIn += r.bytesReceived || 0; out.audioEnergy += r.totalAudioEnergy || 0; }
+      if (r.type === 'outbound-rtp' && r.kind === 'audio') out.audioOut += r.bytesSent || 0;
+      if (r.type === 'inbound-rtp' && r.kind === 'video') { out.videoIn += r.bytesReceived || 0; out.videoFrames += r.framesDecoded || 0; }
+    });
+  }
+  return out;
+};
+
+window.peerReady = true;
+</script>
+</body>
+</html>

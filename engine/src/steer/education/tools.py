@@ -690,3 +690,110 @@ def register_tools(registry: ToolRegistry, app: Any) -> None:
         except ValueError as exc:
             raise ToolInputError(str(exc)) from exc
         return {"roadmap": r.to_dict()}
+
+
+    # ----- Learning Goals & YouTube Transcripts -----
+    @tool(
+        "edu_goal_create",
+        "Create a structured learning goal (e.g. 'Pass ICAN Skills exam', 'Learn Python basics') with a deadline ('2026-12-31' or 'in 30 days'), course details, syllabus, and study resources (books, notes, PDFs, YouTube URLs). Automatically builds a day-by-day study schedule and adds daily tasks with due dates to the user's task list.",
+        {
+            "properties": {
+                "goal": {"type": "string"},
+                "deadline": {"type": "string"},
+                "course": {"type": "object"},
+                "resources": {"type": "array", "items": {"type": "object"}},
+                "target_daily_minutes": {"type": "integer", "minimum": 15, "maximum": 480},
+                "schedule_study_blocks": {"type": "boolean"},
+            },
+            "required": ["goal", "deadline"],
+        },
+    )
+    async def edu_goal_create(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        try:
+            g = await service.create_learning_goal(
+                ctx.session,
+                ctx.user_id,
+                str(args["goal"]),
+                str(args["deadline"]),
+                course=args.get("course"),
+                resources=args.get("resources"),
+                target_daily_minutes=int(args.get("target_daily_minutes") or 45),
+                schedule_study_blocks=bool(args.get("schedule_study_blocks", False)),
+            )
+        except ValueError as exc:
+            raise ToolInputError(str(exc)) from exc
+        return {"goal": g.to_dict()}
+
+    @tool(
+        "edu_goal_plan",
+        "Get the full day-by-day study schedule, linked resources, milestone tasks, and calendar events for a learning goal.",
+        {
+            "properties": {
+                "goal_id": {"type": "string"},
+            },
+            "required": ["goal_id"],
+        },
+    )
+    async def edu_goal_plan(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        try:
+            g = await service.get_learning_goal(ctx.session, ctx.user_id, str(args["goal_id"]))
+        except LookupError as exc:
+            raise ToolInputError(str(exc)) from exc
+        return {"goal": g.to_dict()}
+
+    @tool(
+        "edu_goal_progress",
+        "Check progress on a learning goal: completed tasks, overdue items, days left, completion percentage, next upcoming task, and pace status (on track or behind).",
+        {
+            "properties": {
+                "goal_id": {"type": "string"},
+            },
+            "required": ["goal_id"],
+        },
+    )
+    async def edu_goal_progress(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        try:
+            return await service.get_goal_progress(ctx.session, ctx.user_id, str(args["goal_id"]))
+        except LookupError as exc:
+            raise ToolInputError(str(exc)) from exc
+
+    @tool(
+        "edu_goal_replan",
+        "Re-plan a learning goal when tasks are missed or overdue. Automatically re-distributes remaining study milestones across the available days before the deadline and updates task due dates. Approval not needed: changes only the user's own plan.",
+        {
+            "properties": {
+                "goal_id": {"type": "string"},
+                "new_deadline": {"type": "string"},
+            },
+            "required": ["goal_id"],
+        },
+    )
+    async def edu_goal_replan(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        try:
+            return await service.replan_learning_goal(
+                ctx.session,
+                ctx.user_id,
+                str(args["goal_id"]),
+                new_deadline=args.get("new_deadline"),
+            )
+        except (LookupError, ValueError) as exc:
+            raise ToolInputError(str(exc)) from exc
+
+    @tool(
+        "edu_youtube_transcript",
+        "Fetch public captions and timestamped transcript for a YouTube video URL. Captions only (never downloads video or audio). When a YouTube link is posted in STEER chat, fetch this automatically to summarize, generate study notes, flashcards or quizzes.",
+        {
+            "properties": {
+                "url": {"type": "string"},
+                "languages": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["url"],
+        },
+    )
+    async def edu_youtube_transcript(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        from .youtube import get_youtube_transcript
+
+        try:
+            return await get_youtube_transcript(str(args["url"]), languages=args.get("languages"))
+        except ValueError as exc:
+            raise ToolInputError(str(exc)) from exc

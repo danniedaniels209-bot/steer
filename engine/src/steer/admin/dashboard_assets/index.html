@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>STEER Administration</title>
+  <link rel="stylesheet" href="/admin/assets/dashboard.css">
+  <script src="/admin/assets/dashboard.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <section id="login" class="login">
+    <div class="login-image"><div class="wordmark">STEER<span>Administration</span></div><p>Keep things<br>running well.</p></div>
+    <div class="login-form">
+      <form id="sign-in">
+        <span class="eyebrow">Platform administration</span>
+        <h1>Welcome back.<br><span>Take the wheel.</span></h1>
+        <p class="muted">Sign in with your administrator account.</p>
+        <label>Email<input id="email" name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        <p id="login-error" role="alert"></p>
+        <p class="footnote">Account and device administration. Your session stays in this browser tab and ends when you sign out or reload.</p>
+      </form>
+    </div>
+  </section>
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+      <a href="/admin" class="wordmark">STEER<span>Administration</span></a>
+      <nav aria-label="Administration">
+        <button data-page="overview">Overview</button>
+        <button data-page="users">People</button>
+        <button data-page="devices">Phones</button>
+        <button data-page="releases">App releases</button>
+        <button data-page="policies">Version policy</button>
+        <button data-page="features">Feature switches</button>
+        <button data-page="audit">Audit log</button>
+      </nav>
+      <div class="sidebar-footer"><span>Signed in as administrator</span><button id="sign-out">Sign out</button></div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <header><div><span class="eyebrow">STEER control room</span><h1 id="page-title">Overview</h1><p id="page-note" class="muted"></p></div><button id="refresh">Refresh</button></header>
+      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+      <div id="content" aria-busy="false"></div>
+    </main>
+  </div>
+  <dialog id="confirmation" aria-labelledby="confirm-title">
+    <form method="dialog"><h2 id="confirm-title">Confirm action</h2><p id="confirm-note"></p><label id="reason-label" hidden>Reason<input id="reason" maxlength="300"></label><div class="actions"><button value="cancel">Cancel</button><button id="confirm-action" class="primary" value="confirm">Confirm</button></div></form>
+  </dialog>
+  <dialog id="publishing" aria-labelledby="publish-title">
+    <h2 id="publish-title">Publish from your computer</h2>
+    <p>Sign each update on the computer holding your private signing key. Upload the signed release using the publishing script.</p>
+    <pre>python engine/scripts/publish_update.py --help</pre>
+    <p>Use the script’s <code>--rollback</code> option to publish a signed rollback to the embedded build. A rollback reaches a phone when it next checks for updates. Pausing a release stops new downloads, and leaves already installed versions in place.</p>
+    <p>After publishing, refresh App releases to check the release status and widen its rollout.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+</body>
+</html>

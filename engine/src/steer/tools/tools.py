@@ -15,6 +15,9 @@ def register_tools(registry: ToolRegistry, app: Any) -> None:
     from steer.agent.subagents import register as register_subagents
 
     register_subagents(registry)
+    from steer.agent.interaction import register as register_interaction
+
+    register_interaction(registry)
 
     # ----- calculators (AUTO) -----
     @registry.tool(

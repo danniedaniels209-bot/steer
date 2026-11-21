@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from steer import __version__
 from steer.agent.approvals import ApprovalError, ApprovalInvalid
 from steer.agent.models import ActivityEntry, AgentRun
+from steer.agent.trail import clean_text, public_result
 from steer.app_context import AppContext
 from steer.tools import messaging, tasks
 
@@ -47,6 +51,89 @@ async def agent_run(body: RunIn, app: AppContext = Depends(get_app), user: str =
     return result.__dict__
 
 
+_RUNNING: set[asyncio.Task] = set()
+
+
+class StreamListener:
+    """Bounded event buffer for one streaming run. Live progress is dropped once the app disconnects or falls far
+    behind, so a long run can't fill memory; the final result and end marker always fit."""
+
+    MAX = 256
+
+    def __init__(self) -> None:
+        self.queue: asyncio.Queue = asyncio.Queue(maxsize=self.MAX)
+        self.open = True
+
+    def push(self, event: Any, final: bool = False) -> None:
+        if not self.open:
+            return
+        if self.queue.full():
+            if not final:
+                return  # the full trail is saved on the run anyway
+            try:
+                self.queue.get_nowait()  # make room for the result / end marker
+            except asyncio.QueueEmpty:
+                pass
+        self.queue.put_nowait(event)
+
+    def close(self) -> None:
+        self.open = False
+        while not self.queue.empty():
+            self.queue.get_nowait()
+
+
+@router.post("/agent/run/stream")
+async def agent_run_stream(body: RunIn, app: AppContext = Depends(get_app), user: str = Depends(current_user)):
+    """Same as /agent/run, but streams Server-Sent Events while STEER works, so the app can print each tool call
+    live ("Called shop_inventory_report", running -> done). Events: run.started, tool_call.started,
+    tool_call.finished, run.finished, then a final `result` event with the full run result. The run keeps going if
+    the app disconnects; its trail is saved on the run (GET /agent/runs/{id})."""
+    if body.mode not in ("interactive", "background"):
+        raise HTTPException(400, "mode must be 'interactive' or 'background'")
+    listener = StreamListener()
+
+    async def worker():
+        try:
+            result = await app.runtime.run(user, body.goal, mode=body.mode, model=body.model, history=body.history,
+                                           trigger="api", on_event=listener.push)
+            listener.push({"type": "result", "result": public_result(result.__dict__)}, final=True)
+        except Exception as exc:  # noqa: BLE001 - always end the stream with a clear event
+            listener.push({"type": "error", "error": clean_text(exc, 300)}, final=True)
+        finally:
+            listener.push(None, final=True)
+
+    task = asyncio.create_task(worker())
+    _RUNNING.add(task)  # keep a reference: the run continues even if the app disconnects
+    task.add_done_callback(_RUNNING.discard)
+
+    async def events():
+        try:
+            while True:
+                try:
+                    ev = await asyncio.wait_for(listener.queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                if ev is None:
+                    break
+                yield f"event: {ev['type']}\ndata: {json.dumps(ev, default=str)}\n\n"
+        finally:
+            listener.close()  # app gone or run ended: stop buffering; the trail is still saved on the run
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/agent/runs/{run_id}")
+async def agent_run_get(run_id: str, s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
+    """One run with its tool-call trail (`activity`), to-do list and question. Poll this while a run works if the
+    app can't use the stream."""
+    run = await s.get(AgentRun, run_id)
+    if run is None or run.user_id != user:
+        raise HTTPException(404, "run not found")
+    return {c.name: getattr(run, c.name) for c in AgentRun.__table__.columns}
+
+
 @router.post("/agent/runs/{run_id}/cancel")
 async def agent_cancel(run_id: str, app: AppContext = Depends(get_app), s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
     """The Stop button: the run stops before its next step."""
@@ -57,6 +144,37 @@ async def agent_cancel(run_id: str, app: AppContext = Depends(get_app), s: Async
         return {"id": run_id, "status": run.status, "note": "run already finished"}
     app.runtime.cancel(run_id)
     return {"id": run_id, "status": "cancelling"}
+
+
+class AnswerIn(BaseModel):
+    answer: str | list[str]
+
+
+@router.post("/agent/runs/{run_id}/answer")
+async def agent_answer(run_id: str, body: AnswerIn, app: AppContext = Depends(get_app),
+                       s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
+    """Answer STEER's question (a run with status needs_input). The work continues in a new run linked by
+    parent_run_id; the asking run becomes 'answered' so it can't be answered twice."""
+    from steer.agent.interaction import validate_answer
+
+    run = await s.get(AgentRun, run_id)
+    if run is None or run.user_id != user:
+        raise HTTPException(404, "run not found")
+    if run.status != "needs_input" or not run.question:
+        raise HTTPException(409, "this question was already answered or is no longer waiting")
+    try:
+        answer = validate_answer(run.question, body.answer)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    question = run.question["question"]
+    goal, mode = run.goal, run.mode
+    run.status = "answered"
+    await s.commit()
+    said = ", ".join(answer) if isinstance(answer, list) else answer
+    history = [{"role": "user", "content": goal}, {"role": "assistant", "content": question}]
+    result = await app.runtime.run(user, f"My answer: {said}", mode="interactive", history=history,
+                                   trigger="answer", parent_run_id=run_id)
+    return result.__dict__
 
 
 @router.get("/agent/runs")
@@ -171,11 +289,17 @@ async def ai_prefs_put(data: dict[str, Any], app: AppContext = Depends(get_app),
 
 
 @router.get("/ai/key-guides")
-async def key_guides(user: str = Depends(current_user)):
-    """Where and how to get each key (NVIDIA, OpenRouter, Groq, Tavily), plus whether this user may use the server's keys."""
-    from steer.llm.guides import guides
+async def key_guides(provider: str | None = None, user: str = Depends(current_user)):
+    """Where and how to get every key or password a user can add (AI keys, Tavily, email app passwords), plus whether
+    this user may use the server's keys. ?provider=nim returns just that guide (for "add your own key" links)."""
+    from steer.llm.guides import guide_for, guides
     from steer.llm.keys_policy import may_use_shared
 
+    if provider:
+        g = guide_for(provider.strip().lower())
+        if g is None:
+            raise HTTPException(404, "no guide for that provider")
+        return {"guide": g, "uses_owner_keys": may_use_shared(user)}
     return {**guides(), "uses_owner_keys": may_use_shared(user)}
 
 

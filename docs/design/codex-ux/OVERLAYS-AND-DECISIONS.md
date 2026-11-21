@@ -1,6 +1,6 @@
 # Overlays, decisions and recovery
 
-**29 reusable overlay contracts** below cover forms, pickers and focused decisions. A family can have several named modes; it is not a promise that a complex PO editor fits in a tiny dialog. Long or keyboard-heavy forms may use a full-height sheet while keeping the same return context. This stays within the screen map's rough 25–30 overlay estimate; do not count each variant as another mobile page.
+**30 reusable overlay contracts** below cover forms, pickers and focused decisions. O30 was added in the 17 November navigation refinement; the original proposal had 29. A family can have several named modes; it is not a promise that a complex PO editor fits in a tiny dialog. Long or keyboard-heavy forms may use a full-height sheet while keeping the same return context. This stays within the screen map's rough 25–30 overlay estimate; do not count each variant as another mobile page.
 
 Existing brief aliases: **S18 = O17, S20 = O13, S33 = O18, S38 = O15 join-code mode, S39 = O16, S72 = O01, S91 = O29**. These seven are overlays, not additional full pages. S1/S6–S10/S12/S17/S21/S52/S62/S66/S96 remain launch/step/empty/voice/recent/call/error/result states of their parent route.
 
@@ -40,7 +40,7 @@ Entry timeout/interruption after a write may have reached the server. Show inten
 
 ## O09 — Provider key / model picker
 
-Key mode: provider, returned setup guide, label and private secret input. **Save; Save and test** only when supported, explaining resource use; **Cancel; Show/Hide secret**. Never populate the stored secret on reopen. Model mode: returned models, search/provider filter and role; **Select** updates parent preference draft; **Cancel** leaves it. Advanced custom IDs require source support. Why: model choice should not silently change credential ownership or spend credits.
+Key mode: provider, label and private secret input. Fetch `GET /v1/ai/key-guides?provider=<encoded-id>` for the selected provider; place the matching `name`, `needed_for`, `cost`, optional prefix hint and numbered `steps` directly beside the paste field. **How to get this key** expands the in-place instructions; **Open provider website** is supplementary and appears only for a returned HTTPS URL. On provider change, clear the previous provider's secret and stale guide, retain non-secret origin context and load the selected instructions; do not show one service's guide under another service's field. Blank prefixes/URLs for Ollama/custom are supported; show their server/development/allowlist requirements from the guide. Loading/error stays inside the editor with **Retry instructions**; an unknown-provider 404 offers **Choose provider** without silently substituting instructions. Guide loading is read-only and never tests or stores a key. **Save; Save and test** only when supported, explaining resource use; **Cancel; Show/Hide secret**. Never populate the stored secret on reopen or persist it in route parameters, agent prompts or origin drafts. Model mode: returned models, search/provider filter and role; **Select** updates parent preference draft; **Cancel** leaves it. Advanced custom IDs require source support. Why: users can follow the correct instructions while entering a credential without silently changing ownership or spending credits.
 
 ## O10 — Memory editor
 
@@ -122,6 +122,10 @@ Entry a notification with missing/ambiguous/inaccessible target. Show alert text
 
 Entry Me/tools/customer-care links. List only workspaces returned for this account with effective role; **Choose business → S55**; **Create business → S58** if permitted; **Cancel** returns origin. Before switching with an unsent reply, use O07 and retain workspace scope. An incoming ticket link may preselect a permitted workspace, but it never silently sends using another identity. Why: the business boundary must be explicit before staff work.
 
+## O30 — Today shortcut picker
+
+Entry **S11 Edit shortcuts**. Show the currently pinned tools, **Find a tool** search and clearly checked/unselected rows. Choose zero to four available tools; a fifth selection explains **Unpin one to make room** without silently replacing another choice. **Save shortcuts** commits the selected order to the user's presentation preferences; **Cancel**, Escape, Back or dismissal discard local changes. The HTML demonstrates this in memory only; production preference storage must be bound explicitly. Admin-only and unavailable optional capabilities are not offered as ordinary shortcuts. Removing a shortcut never disables or deletes the underlying tool; All tools remains available. Return to the same Today view, announce the change and restore focus. Why: the home screen can fit different jobs without turning into a second full directory.
+
 ## Decision states and exits
 
 | ID | Trigger | Visible choices and connection |
@@ -131,7 +135,7 @@ Entry Me/tools/customer-care links. List only workspaces returned for this accou
 | D03 | Required update | Show actual minimum version and trusted update destination; Update/Check again/connection help. Never fake an in-app installer for iOS. |
 | D04 | Suspended device/account or confirmed invalid session | Lock protected views; actual reason/help where supplied; Sign in/recovery only as allowed. A transient timeout is not this state. |
 | D05 | Server waking/network unavailable | Last useful data labelled stale, Retry connection, Server S4; draft kept. No repeated mutation or forced logout. |
-| D06 | Missing provider key/integration | Explain feature requirement; S28/S76/N14/N19 with preserved input and return context. Resume requires review; setup never auto-runs the pending action. |
+| D06 | Missing provider key/integration | Explain feature requirement; every **Add your own key** prompt opens the matching `provider=<id>` guide in S28/O09 (AI), S76 (Tavily), or N18/N19 (email read/send), fetched via `GET /v1/ai/key-guides?provider=<encoded-id>`. Keep task input and return context. If provider is unknown, offer an explicit provider choice instead of guessing. Instructions load inline beside the credential field, with retry and unknown-provider recovery. Resume requires review; setup never auto-runs the pending action. |
 | D07 | Permission denied/native capability absent | Explain capability; Allow at use, Open device settings after denial, Type/Choose file alternative, Cancel. Native gap is not an enabled button that always fails. |
 | D08 | Empty / no search results | Specific explanation plus relevant Create/Add, Clear search/filter, or Back. No sample records masquerading as live data. |
 | D09 | Forbidden/removed/revoked target | Neutral unavailable record; return permitted parent and refresh role. No cross-account data in the error. |

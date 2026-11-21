@@ -23,6 +23,8 @@ S- and N-IDs are used unchanged so the three versions can be diffed by ID.
 | `05-screens-shop-care-admin.md` | S24–S26, S84–S90, N30–N33, S55–S59, N34/N35, S92–S94. |
 | `06-overlays-and-decisions.md` | Sheet families, the decision catalogue (approval, destructive, unsaved, conflict, delivery-unknown, permission, rate-wait), copy patterns. |
 | `07-sample-screens.md` | Today, Chat, Voice, Approval written out in this direction, with the layout reasoning. |
+| `08-research-clean-ui-ux.md` | Evidence base: clean-UI rules (CU-01–13), UX rules (UX-01–49), the clean-vs-usable conflicts with rulings, a 30-item review checklist, and the places this plan departs from consensus. |
+| `09-day-goal-and-timetable.md` | Day goal + timetable + reminders: model, API grounding, **N39 Day plan** (accepted 17 Nov, pending paste into `SCREEN-MAP.md`), timing rules, reminder-vs-alarm capability truth, agent limits, and the engine answers. |
 | `preview/index.html` | Standalone monochrome preview of those four screens. Planning artifact, not app code. |
 
 ## Sources of inspiration, and what was deliberately not taken
@@ -60,7 +62,9 @@ inventory. See `07-sample-screens.md` §6 for the pattern-to-screen mapping and 
 
 ## Honest limits of this version
 
-- No code, no build, no device test. Layout judgements are from specification, not screenshots.
+- This folder is still a specification, with one exception: the day goal + timetable slice described
+  by `09` (and its §12.1 build status) now exists in `mobile/src/dayplan` and `mobile/src/app`. The
+  other 111 screens remain drawn on paper only, with no code and no device test.
 - No colour-vision simulation was run. Monochrome removes hue confusions but not luminance ones; the
   spec therefore forbids colour-only signals everywhere, which also covers it.
 - The icon export has **no vector source**. The app mark needs a re-drawn SVG before it is used inside
@@ -69,3 +73,5 @@ inventory. See `07-sample-screens.md` §6 for the pattern-to-screen mapping and 
   be designed as a first-class look, not a degradation.
 - Sheet and state counts follow the map's families; individual form steps inside a family are named
   but not each drawn as its own page.
+- The built slice has never run on a phone. The OLED-black test, real alarm delivery, and the
+  force-stop behaviour are untested claims until someone runs it on hardware.

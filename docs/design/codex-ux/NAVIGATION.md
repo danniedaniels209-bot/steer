@@ -1,6 +1,12 @@
 # What connects to what
 
+**Discovery follow-up:** [Discovery and context](DISCOVERY-AND-CONTEXT.md) adds direct routes from the Ask finder and record next-actions, eight Today shortcuts and Smart Scan. All tools now uses **Plan · Track money · Learn · Make · Find · Talk · Sell**, with at most six visible capability rows per group and explicit pagination. Every documented action is also a direct finder result, avoiding an extra module layer. Two-navigation-tap access includes typing in an automatically focused finder; it is not a promise that permissions, setup, input and confirmation take two taps. No full-page count changes.
+
 All 111 pages are specified in the five numbered documents. This map explains the main structure and the highest-risk transitions; exact per-screen controls are in those documents. Follow the [shared Back/scope contract](INTERACTION-CONTRACT.md) on every edge.
+
+**17 November refinement:** the user preferred the Codex navigation study and requested improvements. The [clickable demo](nav-demo.html) now uses four stable anchors—Today, Chat, Approvals and Me—with a fourth-position tab for the selected everyday focus: **Tools S63** (general), **Shop S23** (shop owner), **Study S34** (student), **Class S69** (teacher), or **Care S55** (business support). This supersedes the initial fixed-Shop tab in this proposal and the 16 November canonical map without adding a full page. Preferences can be changed in Me; multiple-role users choose which focus gets the shortcut. Role/focus never gates other modules or grants admin authority. Actual preference persistence and onboarding-to-focus binding remain production implementation work; the HTML keeps demo state in memory.
+
+Chat clearly separates **STEER | People** using the existing agent/people destinations. The People count and Chat-tab dot represent unread human messages, distinct from the Approvals badge. An explicit Today mic and the Chat composer mic open S99; holding Chat is an additional shortcut, with the ordinary tap preserved. Voice explains natural-pause auto-send, Finish & send, and Close/cancel-capture semantics. Today previews the next approval's effect and its remaining count, and **Edit shortcuts → O30** replaces duplicate tool-directory links. The original STEER mark signals idle/thinking/listening/needs-you/done, at most once per screen; reduced motion keeps the mark still and changes static state shapes. See [version one](nav-demo-v1.html) for the previous layout.
 
 ```mermaid
 flowchart TD
@@ -12,7 +18,12 @@ flowchart TD
     Gate -->|Valid access| Today
     Today <--> Chat[S16 Chat]
     Today <--> Approvals[S19 Approvals]
-    Today <--> Shop[S23 Shop]
+    Today <--> Focus[Role-adaptive fourth tab]
+    Focus --> Shop[S23 Shop: shop owner]
+    Focus --> Study[S34 Study: student]
+    Focus --> Class[S69 Class: teacher]
+    Focus --> Care[S55 Care: business support]
+    Focus --> Tools[S63 All tools: general]
     Today <--> Me[S27 Me]
     Today --> Tools[S63 All tools]
     Me --> Tools

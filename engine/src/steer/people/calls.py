@@ -41,7 +41,13 @@ async def as_dict(session, call, viewer):
         "end_reason": call.end_reason, "participants": result}
 
 
-async def create(session, actor, conversation_id, media="audio", participant_ids=None):
+async def prepare(session, actor, conversation_id, media="audio", participant_ids=None):
+    """Validate a prospective call without ringing anyone.
+
+    The agent tool uses this before returning a phone ``client_action``.  The
+    normal call endpoint calls it again immediately before persisting the call,
+    so membership/block changes between approval and execution stay safe.
+    """
     room, _ = await conversations.membership(session, conversation_id, actor, write=True)
     active = list((await session.scalars(select(Member.user_id).where(Member.conversation_id == room.id,
         Member.state == "active", Member.role.in_(("owner", "admin", "member"))))).all())
@@ -56,6 +62,11 @@ async def create(session, actor, conversation_id, media="audio", participant_ids
                 raise HTTPException(404, "call participants unavailable")
     if room.kind == "direct" and BOT_ID not in ids and not room.request_accepted and not await profiles.connected(session, *ids):
         raise HTTPException(403, "connect or accept the message request before calling")
+    return room, ids
+
+
+async def create(session, actor, conversation_id, media="audio", participant_ids=None):
+    room, ids = await prepare(session, actor, conversation_id, media, participant_ids)
     call = Call(user_id=actor, conversation_id=room.id, active_key=room.id, media=media,
                 expires_at=utcnow() + timedelta(seconds=45))
     session.add(call)

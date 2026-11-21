@@ -8,7 +8,8 @@ POST /v1/agent/voice   multipart form:
     language  e.g. "en" (optional, helps transcription)
 
 Reply: {"heard", "reply" (short, plain, for speaking), "full_reply", "run_id", "status", "needs_input",
-        "approvals" (ids waiting), "audio": {"base64", "media_type"} | null, "speak_on_device": bool}
+        "approvals" (ids waiting), "activity" (the "Called ..." tool-call trail, display-safe), "audio": {"base64",
+        "media_type"} | null, "speak_on_device": bool}
 
 Everything the agent can do from typed chat it can do here: same tools, same approvals, same stop rules. Consequential
 actions still wait in Approvals; the spoken reply says so.
@@ -113,5 +114,6 @@ async def voice_chat(file: UploadFile | None = File(None), text: str | None = Fo
             audio = None  # no server voice: the phone reads the reply with its own built-in voice
     return {"heard": heard, "reply": reply, "full_reply": full, "run_id": result.run_id, "status": result.status,
             "needs_input": result.needs_input, "approvals": list(result.approvals or []),
-            "images": list(result.images or []), "audio": audio,
+            "images": list(result.images or []), "activity": [dict(e) for e in (result.activity or [])][-50:],
+            "audio": audio,
             "speak_on_device": audio is None}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STEER — Aurora (Voice instrument)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="aurora.css">
+</head>
+<body>
+
+<div class="shell">
+  <aside class="legend" aria-label="Aurora prototype controls">
+    <span class="lg-kick">Version D · Aurora</span>
+    <h1>Voice instrument</h1>
+    <p class="lg-sub">Deep-navy instrument panel. Reads <code>../data/tools.js</code> and <code>../assets/dark/</code>.</p>
+
+    <div class="lg-group">
+      <span class="lg-lab">Screens</span>
+      <div id="jump"></div>
+    </div>
+
+    <div class="lg-group">
+      <span class="lg-lab">Global states</span>
+      <div class="lg-states" id="jump-states"></div>
+    </div>
+  </aside>
+
+  <div class="device">
+    <div class="app" id="app">
+      <header class="top" id="top"></header>
+      <main class="view" id="view" aria-live="polite" aria-label="Screen content"></main>
+      <nav class="nav" id="nav" aria-label="Main navigation"></nav>
+      <div id="overlay"></div>
+      <div class="toasts" id="toasts" aria-live="assertive"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tools.js"></script>
+<script src="aurora.js"></script>
+</body>
+</html>

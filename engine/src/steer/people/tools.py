@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from steer.agent.route_tools import register_api_tool
 
-from . import api, call_api, conversation_api as chat, profiles, share_import
-from .models import NearbyDevice
+from . import api, call_api, calls, conversation_api as chat, conversations, profiles, share_import
+from .models import NearbyDevice, PeopleProfile
 
 ID = (str, Field(min_length=1, max_length=64))
 ROOM = {"conversation_id": ID}
@@ -21,18 +21,57 @@ async def react(message_id, emoji, remove, app, user, session):
     return await chat.reaction(message_id, emoji, request, app, user, session)
 
 
-async def ring(conversation_id, handle, media, participant_ids, app, user, session):
-    if bool(conversation_id) == bool(handle):
-        raise HTTPException(422, "choose exactly one of conversation_id or a connected person's handle")
+async def ring(conversation_id, handle, steer_ids, route, media, participant_ids, app, user, session):
+    """Prepare an approved call for execution by the phone; never ring here."""
+    sources = sum(value is not None for value in (conversation_id, handle, steer_ids))
+    if sources != 1:
+        raise HTTPException(422, "choose exactly one of conversation_id, handle or steer_ids")
+    if participant_ids is not None and conversation_id is None:
+        raise HTTPException(422, "participant_ids can only select members of an existing conversation")
+    if route == "nearby" and steer_ids is not None and len(set(steer_ids)) > 1:
+        raise HTTPException(422, "nearby group calls are not supported yet; use auto or internet")
+
+    selected: list[str] | None = participant_ids
     if handle:
         person = await profiles.by_handle(session, handle, user, None, app.engines["people"])
-        if not await profiles.connected(session, user, person.user_id):
-            raise HTTPException(403, "connect before ringing this person")
-        # Commit room creation via the canonical handler before call expiry uses
-        # its own session; holding a SQLite writer here could deadlock the sweep.
-        room = await chat.create(chat.NewConversation(kind="direct", handle=handle), app, user, session)
-        conversation_id = room["id"]
-    return await call_api.create(conversation_id, call_api.NewCall(media=media, participant_ids=participant_ids), app, user, session)
+        steer_ids = [person.user_id]
+
+    if steer_ids is not None:
+        target_ids = list(dict.fromkeys(steer_ids))
+        if len(target_ids) != len(steer_ids):
+            raise HTTPException(422, "steer_ids must be different")
+        people: list[PeopleProfile] = []
+        for target_id in target_ids:
+            if not target_id or len(target_id) > 64:
+                raise HTTPException(422, "STEER IDs must be 1 to 64 characters")
+            person = await session.get(PeopleProfile, target_id)
+            if person is None or person.is_system or target_id == user:
+                raise HTTPException(404, "STEER user unavailable")
+            if not await profiles.connected(session, user, target_id):
+                raise HTTPException(403, f"connect with STEER user {target_id} before calling")
+            people.append(person)
+        if len(people) == 1:
+            # Canonical direct-room creation preserves block/request rules and
+            # commits before the client later starts the call.
+            room = await chat.create(chat.NewConversation(kind="direct", handle=people[0].handle), app, user, session)
+            conversation_id = room["id"]
+        else:
+            title = "Call with " + ", ".join(person.display_name or person.handle for person in people)
+            room = await conversations.create_group(session, user, title[:120])
+            for person in people:
+                await conversations.activate_member(session, room, person.user_id, "member")
+            await session.commit()
+            conversation_id = room.id
+        selected = target_ids
+
+    assert conversation_id is not None
+    _, ids = await calls.prepare(session, user, conversation_id, media, selected)
+    targets = [target_id for target_id in ids if target_id != user]
+    if route == "nearby" and len(targets) != 1:
+        raise HTTPException(422, "nearby group calls are not supported yet; use auto or internet")
+    return {"client_action": {"type": "people.call.start", "route": route,
+        "conversation_id": conversation_id, "media": media, "participant_ids": targets},
+        "note": "Approved. The phone will choose the route and ring now; microphone and camera remain off until acceptance."}
 
 
 async def nearby_status(user, session):
@@ -91,9 +130,11 @@ def register_tools(registry, app):
 
     add("people_calls", call_api.history, "List your call history in a conversation.",
         {**ROOM, "before": (str | None, Field(default=None, max_length=32)), "limit": (int, Field(default=30, ge=1, le=100))})
-    add("people_call_start", ring, "Ring a connected person by handle OR a conversation after approval. The user talks on the phone; this tool never opens a microphone or camera. Use the scheduler for reminders to call later.",
+    add("people_call_start", ring, "After approval, ask the phone to call one or more connected STEER users by STEER ID, handle, or an existing conversation. route=auto tries paired local Wi-Fi/hotspot first for a one-to-one call, then internet; Bluetooth cannot carry calls. Nearby group calls are not supported. This tool never opens a microphone or camera. Use the scheduler for reminders to call later.",
         {"conversation_id": (str | None, Field(default=None, min_length=1, max_length=64)),
          "handle": (str | None, Field(default=None, min_length=3, max_length=31)),
+         "steer_ids": (list[str] | None, Field(default=None, min_length=1, max_length=7)),
+         "route": (Literal["auto", "internet", "nearby"], "auto"),
          **{k: (f.annotation, f) for k, f in call_api.NewCall.model_fields.items()}}, approval=True, covers=(call_api.create,))
     add("people_call_status", call_api.detail, "Check a call's actual ringing/active/ended status.", {"call_id": ID})
     add("people_call_end", call_api.decision, "End, cancel or decline a call after approval. Accepting a call and media consent stay on the phone.",

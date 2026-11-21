@@ -2,25 +2,45 @@
   "expo": {
     "name": "STEER",
     "slug": "steer-mobile",
+    "scheme": "steer",
     "version": "1.0.0",
+    "runtimeVersion": "1.0.0",
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "NEVER",
+      "fallbackToCacheTimeout": 0,
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": { "keyid": "main", "alg": "rsa-v1_5-sha256" },
+      "requestHeaders": { "expo-channel-name": "production" }
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Allow STEER to connect to paired nearby phones without internet.",
-        "NSBonjourServices": ["_steer-nearby._tcp"]
+        "NSBonjourServices": [
+          "_steer-nearby._tcp"
+        ]
       }
     },
     "android": {
-      "permissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.ACCESS_WIFI_STATE", "android.permission.CHANGE_WIFI_MULTICAST_STATE", "android.permission.ACCESS_LOCAL_NETWORK"],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.steer.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,17 +63,48 @@
           "enableBackgroundPlayback": false
         }
       ],
-      ["munim-bluetooth", {
-        "bluetoothBackground": false,
-        "androidBluetoothPermissions": ["scan", "connect", "advertise"],
-        "bluetoothAlwaysUsageDescription": "Allow STEER to discover and message paired nearby phones.",
-        "bluetoothPeripheralUsageDescription": "Allow paired nearby phones to find STEER.",
-        "multipeerServiceTypes": []
-      }],
-      ["@config-plugins/react-native-webrtc", {
-        "cameraPermission": "Allow STEER to use the camera during a video call you accept.",
-        "microphonePermission": "Allow STEER to use the microphone during a call you accept."
-      }]
-    ]
+      [
+        "munim-bluetooth",
+        {
+          "bluetoothBackground": false,
+          "androidBluetoothPermissions": [
+            "scan",
+            "connect",
+            "advertise"
+          ],
+          "bluetoothAlwaysUsageDescription": "Allow STEER to discover and message paired nearby phones.",
+          "bluetoothPeripheralUsageDescription": "Allow paired nearby phones to find STEER.",
+          "multipeerServiceTypes": []
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Allow STEER to use the camera during a video call you accept.",
+          "microphonePermission": "Allow STEER to use the microphone during a call you accept."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#E8EAED"
+        }
+      ],
+      "expo-asset",
+      "expo-router",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "STEER uses the camera to scan a nearby phone's pairing code and documents you choose to scan.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

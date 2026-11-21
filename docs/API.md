@@ -50,8 +50,13 @@ OpenAPI currently describes shared authentication headers as optional because Fa
 | POST | `/v1/admin/users/{user_id}/sign-out-all` | admin | Admin Sign Out All | 200 |
 | POST | `/v1/admin/users/{user_id}/suspend` | admin | Admin Suspend | 200 |
 | POST | `/v1/admin/users/{user_id}/unsuspend` | admin | Admin Unsuspend | 200 |
+| POST | `/v1/agent/command` | agent | Command | 200 |
+| GET | `/v1/agent/commands` | agent | Commands | 200 |
 | POST | `/v1/agent/run` | core | Agent Run | 200 |
+| POST | `/v1/agent/run/stream` | core | Agent Run Stream | 200 |
 | GET | `/v1/agent/runs` | core | Agent Runs | 200 |
+| GET | `/v1/agent/runs/{run_id}` | core | Agent Run Get | 200 |
+| POST | `/v1/agent/runs/{run_id}/answer` | core | Agent Answer | 200 |
 | POST | `/v1/agent/runs/{run_id}/cancel` | core | Agent Cancel | 200 |
 | POST | `/v1/agent/voice` | agent | Voice Chat | 200 |
 | GET | `/v1/ai/key-guides` | core | Key Guides | 200 |
@@ -134,6 +139,13 @@ OpenAPI currently describes shared authentication headers as optional because Fa
 | POST | `/v1/education/citations` | education | Citations Route | 200 |
 | POST | `/v1/education/course-track` | features | Course tracker | 200 |
 | POST | `/v1/education/essay-coach` | features | Essay coach | 200 |
+| GET | `/v1/education/goals` | education | List Goals Route | 200 |
+| POST | `/v1/education/goals` | education | Create Goal Route | 200 |
+| GET | `/v1/education/goals/{goal_id}` | education | Get Goal Route | 200 |
+| PATCH | `/v1/education/goals/{goal_id}` | education | Update Goal Route | 200 |
+| GET | `/v1/education/goals/{goal_id}/progress` | education | Goal Progress Route | 200 |
+| POST | `/v1/education/goals/{goal_id}/replan` | education | Replan Goal Route | 200 |
+| POST | `/v1/education/goals/{goal_id}/resources` | education | Add Resource Route | 200 |
 | POST | `/v1/education/gradebook` | education | Gradebook Route | 200 |
 | POST | `/v1/education/group-study` | features | Group study | 200 |
 | POST | `/v1/education/homework-help` | features | Homework helper | 200 |
@@ -153,6 +165,7 @@ OpenAPI currently describes shared authentication headers as optional because Fa
 | POST | `/v1/education/textbook-tutor` | features | Textbook tutor | 200 |
 | POST | `/v1/education/timetable` | features | Timetable | 200 |
 | POST | `/v1/education/worksheet` | features | Worksheet | 200 |
+| POST | `/v1/education/youtube/transcript` | education | Youtube Transcript Route | 200 |
 | GET | `/v1/email/accounts` | email | List Accounts Route | 200 |
 | POST | `/v1/email/accounts` | email | Create Account Route | 200 |
 | DELETE | `/v1/email/accounts/{account_id}` | email | Delete Account Route | 200 |
@@ -415,6 +428,11 @@ OpenAPI currently describes shared authentication headers as optional because Fa
 | GET | `/v1/shop/support/order-status` | shop | Support Order Status | 200 |
 | GET | `/v1/shop/today` | shop | Get Today | 200 |
 | POST | `/v1/shop/watchers/check` | shop | Run Watchers | 200 |
+| GET | `/v1/skills` | skills | List Skills | 200 |
+| POST | `/v1/skills` | skills | Create Skill | 201 |
+| DELETE | `/v1/skills/{skill_id}` | skills | Delete Skill | 204 |
+| GET | `/v1/skills/{skill_id}` | skills | Get Skill | 200 |
+| PATCH | `/v1/skills/{skill_id}` | skills | Update Skill | 200 |
 | GET | `/v1/spaces` | spaces | Listing | 200 |
 | POST | `/v1/spaces` | spaces | Create | 201 |
 | POST | `/v1/spaces/invites/accept` | spaces | Accept | 200 |
@@ -514,6 +532,15 @@ OpenAPI currently describes shared authentication headers as optional because Fa
 | PATCH | `/v1/watchers/{watch_id}` | watchers | Watchers Update | 200 |
 | POST | `/v1/watchers/{watch_id}/resolve` | watchers | Watchers Resolve | 200 |
 | POST | `/v1/watchers/{watch_id}/snooze` | watchers | Watchers Snooze | 200 |
+| GET | `/v1/webcode/projects` | webcode | List Projects | 200 |
+| POST | `/v1/webcode/projects` | webcode | Create Project | 201 |
+| DELETE | `/v1/webcode/projects/{project_id}` | webcode | Delete Project | 204 |
+| GET | `/v1/webcode/projects/{project_id}` | webcode | Get Project | 200 |
+| PATCH | `/v1/webcode/projects/{project_id}` | webcode | Update Project | 200 |
+| GET | `/v1/webcode/projects/{project_id}/bundle` | webcode | Bundle Project | 200 |
+| GET | `/v1/webcode/projects/{project_id}/export` | webcode | Export Project | 200 |
+| GET | `/v1/webcode/projects/{project_id}/preview` | webcode | Preview Project | 200 |
+| POST | `/v1/webcode/projects/{project_id}/undo` | webcode | Undo Project | 200 |
 
 ## Request and response details
 
@@ -873,7 +900,46 @@ Request body: `application/json` → `SuspendIn`.
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
 
+### POST `/v1/agent/command`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `CommandIn`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/agent/commands`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
 ### POST `/v1/agent/run`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `steer__api__core__RunIn`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/agent/run/stream`
+
+Same as /agent/run, but streams Server-Sent Events while STEER works, so the app can print each tool call
+live ("Called shop_inventory_report", running -> done). Events: run.started, tool_call.started,
+tool_call.finished, run.finished, then a final `result` event with the full run result. The run keeps going if
+the app disconnects; its trail is saved on the run (GET /agent/runs/{id}).
 
 | Parameter | Location | Required | Type |
 |---|---|---|---|
@@ -892,6 +958,36 @@ Request body: `application/json` → `steer__api__core__RunIn`.
 | `limit` | query | no | integer |
 | `authorization` | header | no | string or null |
 | `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/agent/runs/{run_id}`
+
+One run with its tool-call trail (`activity`), to-do list and question. Poll this while a run works if the
+app can't use the stream.
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `run_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/agent/runs/{run_id}/answer`
+
+Answer STEER's question (a run with status needs_input). The work continues in a new run linked by
+parent_run_id; the asking run becomes 'answered' so it can't be answered twice.
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `run_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `steer__api__core__AnswerIn`.
 
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
@@ -923,10 +1019,12 @@ Request body: `multipart/form-data` → `Body_voice_chat_v1_agent_voice_post`.
 
 ### GET `/v1/ai/key-guides`
 
-Where and how to get each key (NVIDIA, OpenRouter, Groq, Tavily), plus whether this user may use the server's keys.
+Where and how to get every key or password a user can add (AI keys, Tavily, email app passwords), plus whether
+this user may use the server's keys. ?provider=nim returns just that guide (for "add your own key" links).
 
 | Parameter | Location | Required | Type |
 |---|---|---|---|
+| `provider` | query | no | string or null |
 | `authorization` | header | no | string or null |
 | `x-user-id` | header | no | string or null |
 
@@ -1865,6 +1963,90 @@ Request body: `application/json` → `object`.
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
 
+### GET `/v1/education/goals`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `status` | query | no | string or null |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `array<object>`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/education/goals`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `GoalCreateIn`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/education/goals/{goal_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `goal_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### PATCH `/v1/education/goals/{goal_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `goal_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `GoalUpdateIn`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/education/goals/{goal_id}/progress`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `goal_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/education/goals/{goal_id}/replan`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `goal_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `GoalReplanIn or null`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/education/goals/{goal_id}/resources`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `goal_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `GoalResourceIn`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
 ### POST `/v1/education/gradebook`
 
 | Parameter | Location | Required | Type |
@@ -2132,6 +2314,18 @@ Generate a differentiated worksheet (foundation, core, extension) with an answer
 | `x-user-id` | header | no | string or null |
 
 Request body: `application/json` → `object`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/education/youtube/transcript`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `YoutubeTranscriptIn`.
 
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
@@ -3159,7 +3353,7 @@ Request body: `multipart/form-data` → `Body_scan_image_route_v1_ocr_scan_post`
 | `authorization` | header | no | string or null |
 | `x-user-id` | header | no | string or null |
 
-Request body: `application/json` → `AnswerIn`.
+Request body: `application/json` → `steer__onboarding__api__AnswerIn`.
 
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
@@ -5278,6 +5472,63 @@ Request body: `application/json` → `SupplierUpsertIn`.
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
 
+### GET `/v1/skills`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/skills`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `SkillIn`.
+
+- `201`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### DELETE `/v1/skills/{skill_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `skill_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `204`: Successful Response
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/skills/{skill_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `skill_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### PATCH `/v1/skills/{skill_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `skill_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `SkillPatch`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
 ### GET `/v1/spaces`
 
 | Parameter | Location | Required | Type |
@@ -6488,6 +6739,114 @@ Request body: `application/json` → `WatchSnoozeIn`.
 - `200`: Successful Response — `object`
 - `422`: Validation Error — `HTTPValidationError`
 
+### GET `/v1/webcode/projects`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/webcode/projects`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `ProjectIn`.
+
+- `201`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### DELETE `/v1/webcode/projects/{project_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `204`: Successful Response
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/webcode/projects/{project_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### PATCH `/v1/webcode/projects/{project_id}`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+Request body: `application/json` → `ProjectPatch`.
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/webcode/projects/{project_id}/bundle`
+
+The whole project as one sealed HTML page (JSON). The phone loads it into a sandboxed WebView with no network,
+so it also works offline once fetched.
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/webcode/projects/{project_id}/export`
+
+Download as one .html file that opens in any browser (Share / Save to files).
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
+### GET `/v1/webcode/projects/{project_id}/preview`
+
+The sealed page itself, served with a CSP that blocks all network access and sandboxes it (unique origin).
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `string`
+- `422`: Validation Error — `HTTPValidationError`
+
+### POST `/v1/webcode/projects/{project_id}/undo`
+
+| Parameter | Location | Required | Type |
+|---|---|---|---|
+| `project_id` | path | yes | string |
+| `authorization` | header | no | string or null |
+| `x-user-id` | header | no | string or null |
+
+- `200`: Successful Response — `object`
+- `422`: Validation Error — `HTTPValidationError`
+
 ## Schemas
 
 ### Accept
@@ -6542,13 +6901,6 @@ Request body: `application/json` → `WatchSnoozeIn`.
 |---|---|---|---|
 | `enabled` | boolean or null | no |  |
 | `instruction` | string or null | no |  |
-
-### AnswerIn
-
-| Field | Type | Required | Default / constraints |
-|---|---|---|---|
-| `question_id` | string | yes |  |
-| `answer` | object | no |  |
 
 ### ApiKeyRequest
 
@@ -6734,6 +7086,14 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `query` | string | yes |  |
 | `style` | string | no | {"default": "apa"} |
 | `papers` | array<object> or null | no |  |
+
+### CommandIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `text` | string | yes | {"minLength": 1, "maxLength": 20000} |
+| `history` | array<object> or null | no |  |
+| `model` | string or null | no |  |
 
 ### ConnectionIn
 
@@ -6990,6 +7350,43 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `steps` | integer or null | no |  |
 | `seed` | integer or null | no |  |
 | `cfg_scale` | number or null | no |  |
+
+### GoalCreateIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `goal` | string | yes | {"minLength": 1} |
+| `deadline` | string | yes | {"minLength": 1} |
+| `course` | object | no |  |
+| `resources` | array<object> | no |  |
+| `target_daily_minutes` | integer | no | {"default": 45} |
+| `schedule_study_blocks` | boolean | no | {"default": false} |
+
+### GoalReplanIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `new_deadline` | string or null | no |  |
+
+### GoalResourceIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `kind` | string | no | {"default": "book"} |
+| `title` | string | yes | {"minLength": 1} |
+| `author` | string or null | no |  |
+| `isbn` | string or null | no |  |
+| `document_id` | string or null | no |  |
+| `url` | string or null | no |  |
+
+### GoalUpdateIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `goal` | string or null | no |  |
+| `deadline` | string or null | no |  |
+| `status` | string or null | no |  |
+| `course` | object or null | no |  |
 
 ### GradebookIn
 
@@ -7414,6 +7811,26 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `support_phone` | string or null | no |  |
 | `support_email` | string or null | no |  |
 
+### ProjectIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `title` | string | yes | {"maxLength": 80} |
+| `description` | string | no | {"default": "", "maxLength": 400} |
+| `kind` | string | no | {"default": "app"} |
+| `files` | object | yes |  |
+
+### ProjectPatch
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `title` | string or null | no |  |
+| `description` | string or null | no |  |
+| `kind` | string or null | no |  |
+| `files` | object or null | no |  |
+| `remove` | array<string> or null | no |  |
+| `replace_all` | boolean | no | {"default": false} |
+
 ### PromoActiveIn
 
 | Field | Type | Required | Default / constraints |
@@ -7823,6 +8240,28 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `opening_float` | string or number or null | no |  |
 | `opening_float_cents` | integer or null | no |  |
 
+### SkillIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `name` | string | yes | {"maxLength": 41} |
+| `title` | string or null | no |  |
+| `description` | string | yes | {"maxLength": 300} |
+| `instructions` | string | yes | {"maxLength": 8000} |
+| `tools` | array<string> or null | no |  |
+| `enabled` | boolean | no | {"default": true} |
+
+### SkillPatch
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `name` | string or null | no |  |
+| `title` | string or null | no |  |
+| `description` | string or null | no |  |
+| `instructions` | string or null | no |  |
+| `tools` | array<string> or null | no |  |
+| `enabled` | boolean or null | no |  |
+
 ### SkipIn
 
 | Field | Type | Required | Default / constraints |
@@ -8122,6 +8561,19 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `closed_message` | string or null | no |  |
 | `allowed_origins` | array<string> or null | no |  |
 
+### YoutubeTranscriptIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `url` | string | yes | {"minLength": 1} |
+| `languages` | array<string> | no |  |
+
+### steer__api__core__AnswerIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `answer` | string or array<string> | yes |  |
+
 ### steer__api__core__RunIn
 
 | Field | Type | Required | Default / constraints |
@@ -8145,6 +8597,13 @@ Request body: `application/json` → `WatchSnoozeIn`.
 | `csv_text` | string | yes |  |
 | `currency` | string | no | {"default": "USD"} |
 | `negative_is_expense` | boolean | no | {"default": true} |
+
+### steer__onboarding__api__AnswerIn
+
+| Field | Type | Required | Default / constraints |
+|---|---|---|---|
+| `question_id` | string | yes |  |
+| `answer` | object | no |  |
 
 ### steer__people__conversation_api__Role
 

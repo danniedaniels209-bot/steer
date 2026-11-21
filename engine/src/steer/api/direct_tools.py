@@ -29,7 +29,7 @@ from .deps import current_user, get_app
 
 router = APIRouter(prefix="/v1/tools", tags=["tools"])
 
-AGENT_ONLY = {"agent_delegate"}
+AGENT_ONLY = {"agent_delegate", "ask_user", "plan_update", "skill_use"}
 
 
 class RunIn(BaseModel):

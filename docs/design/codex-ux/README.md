@@ -1,5 +1,13 @@
 # STEER: Codex independent UI/UX specification
 
+The latest discovery refinement adds instant tool matching and sentence prefill, eight direct Today shortcuts, contextual record actions, signal suggestions, Smart Scan and outside-entry/empty-state simulations. Read [Discovery and context](DISCOVERY-AND-CONTEXT.md) for every control, source boundary and the precise tap budget. [Version two](nav-demo-v2.html) preserves the earlier navigation refinement. The current HTML searches all 277 documented actions directly; it does not implement all live tool workflows.
+
+**Open the [refined interactive navigation demo](nav-demo.html) directly in a browser.** It is one self-contained HTML file, including the supplied STEER mark, Google Fonts Inter and its license. It works offline with simulated data. The [original version](nav-demo-v1.html) is retained for comparison.
+
+17 November navigation refinement, requested after the user selected this visual direction: Today · Chat · Approvals · **Tools / Shop / Study / Class / Care** · Me. The fourth tab follows a changeable everyday focus; all 43 capability areas remain available. Chat has a STEER/People segment, unread indicators, a living STEER mark, and direct/hold-to-open voice entry. Today names the next approval consequence and supports four editable shortcuts. This adds **O30, the shortcut picker**: current scope is **111 active destinations, 30 overlay contracts and 19 recovery/decision entries**. The older static comparison images retain the earlier fixed-Shop proposal. See [navigation](NAVIGATION.md) and [validation](VALIDATION.md) for scope and evidence.
+
+Updated 17 November 2026: key and email app-password setup instructions now appear inline beside the matching input in S28/O09, S76 and N18/N19. Every **Add your own key** detour selects the matching server guide and preserves the originating task; see the [interaction contract](INTERACTION-CONTRACT.md) and [validation notes](VALIDATION.md). The inventory remains 111 active destinations.
+
 Design proposal, 16 November 2026. This folder is separate from Antigravity's proposal so the two can be compared. **No Lunacy. No mobile UI or backend implementation is included.** The supplied silver mark and black/white direction supersede the earlier orange and blue references.
 
 The working inventory is **111 mobile destinations: 108 ordinary/contextual-role pages and three platform-admin pages**. It reuses the IDs in [the canonical screen map](../SCREEN-MAP.md). Android/iOS share these designs. The three phone-hands pages remain deferred. This is a whole-product planning estimate, not 111 launch screens or a claim that the mobile UI is built.

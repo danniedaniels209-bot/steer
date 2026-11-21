@@ -476,3 +476,63 @@ class EduSkillRoadmap(Base):
             "habit_id": self.habit_id,
             "current_week": self.current_week,
         }
+
+
+class EduLearningGoal(Base):
+    """Day-by-day learning goal linking course details, syllabus, resources, and task plan."""
+
+    __tablename__ = "edu_learning_goals"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    goal: Mapped[str] = mapped_column(String(240), nullable=False)
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    course: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    resources: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="active", index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        from datetime import timezone
+        now_dt = utcnow()
+        target_dt = self.deadline if self.deadline.tzinfo else self.deadline.replace(tzinfo=timezone.utc)
+        days_left = max(0, (target_dt.date() - now_dt.date()).days)
+        milestones = (self.plan or {}).get("milestones", [])
+        total_tasks = len(milestones)
+        completed_tasks = sum(1 for m in milestones if m.get("status") == "done")
+        overdue_tasks = sum(
+            1 for m in milestones
+            if m.get("status") != "done" and m.get("date") and m.get("date") < now_dt.date().isoformat()
+        )
+        pct = round((completed_tasks / total_tasks * 100), 1) if total_tasks > 0 else 0.0
+        if completed_tasks == total_tasks and total_tasks > 0:
+            pace = "completed"
+        elif overdue_tasks > 0:
+            pace = "behind"
+        else:
+            pace = "on_track"
+
+        return {
+            "id": self.id,
+            "goal": self.goal,
+            "deadline": self.deadline.isoformat(),
+            "days_left": days_left,
+            "course": self.course or {},
+            "resources": self.resources or [],
+            "plan": self.plan or {},
+            "status": self.status,
+            "progress": {
+                "total_tasks": total_tasks,
+                "completed_tasks": completed_tasks,
+                "overdue_tasks": overdue_tasks,
+                "completion_pct": pct,
+                "pace_status": pace,
+                "on_track": (overdue_tasks == 0),
+            },
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

@@ -1,0 +1,383 @@
+/* STEER app kit — the shared design system extracted from the approved onboarding.
+   Look: misty grey sky, B&W motion photography, ONE orange light flow, two-tone falling headlines, frosted glass.
+   Every screen builds on these classes; never hard-code new colours. */
+@font-face{font-family:Inter;src:url('../codex-ux/preview-assets/Inter.ttf') format('truetype');font-display:swap}
+
+:root{
+  --ink:#0A0A0A; --ink-2:#3F3F3F; --ink-3:#5C5C5C; --grey:#7C7C7C;
+  --mist:#F2F2F2; --paper:#FFFFFF;
+  --glass:rgba(255,255,255,.38); --glass-strong:rgba(255,255,255,.62); --glass-line:rgba(255,255,255,.85);
+  --dark-glass:rgba(16,12,10,.55); --dark-line:rgba(255,255,255,.14);
+  --orange:#FF5B12; --orange-2:#FF7A2A; --orange-ink:#B33A00; --ember:#C2410C;
+  --on-dark:#FFFFFF; --on-dark-2:rgba(255,255,255,.80); --on-dark-3:rgba(255,255,255,.62);
+  --ok:#1F6B45; --warn:#9A5B00; --bad:#A1271B;
+  --ease:cubic-bezier(.2,.8,.2,1); --bounce:cubic-bezier(.22,1.45,.36,1);
+  --gut:20px; --r-card:22px; --r-pill:999px;
+  --head:"Inter Tight",Inter,system-ui,sans-serif; --body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (max-width:360px){:root{--gut:16px}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--body);color:var(--ink);background:#1d1d1f;display:flex;align-items:center;justify-content:center;gap:40px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px;border-radius:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i.s{width:18px;height:18px}.i.l{width:26px;height:26px}
+
+/* ---------- device frame (desktop preview = iPhone 393 x 852), full screen on phones ---------- */
+.device{border-radius:52px;padding:10px;background:#050505;box-shadow:0 40px 90px rgba(0,0,0,.5);flex:none}
+.phone{position:relative;width:393px;height:852px;max-height:calc(100vh - 40px);aspect-ratio:393/852;border-radius:42px;overflow:clip;background:var(--mist);
+  --st:max(env(safe-area-inset-top),0px); --sb:max(env(safe-area-inset-bottom),0px)}
+@media (min-width:521px){.phone{--st:54px;--sb:34px;width:auto}}
+@media (max-width:520px){body{display:block;background:var(--mist)}.device{border-radius:0;padding:0;box-shadow:none}.phone{width:100vw;height:100dvh;max-height:none;border-radius:0;aspect-ratio:auto}.preview-only{display:none!important}}
+.sbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:60;display:flex;align-items:center;justify-content:space-between;padding:8px 30px 0;font:600 16px var(--body);pointer-events:none;color:var(--ink)}
+.sbar .island{position:absolute;left:50%;top:12px;width:122px;height:34px;border-radius:20px;background:#000;transform:translateX(-50%)}
+.sbar .bat{width:25px;height:12px;border:1.6px solid currentColor;border-radius:4px;position:relative}
+.sbar .bat::after{content:"";position:absolute;inset:1.6px 6px 1.6px 1.6px;background:currentColor;border-radius:1.5px}
+.phone.dark .sbar{color:#fff}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#111;transform:translateX(-50%);z-index:60;pointer-events:none}
+.phone.dark .homebar{background:#fff}
+
+/* ---------- full-bleed background layers (9:16 photos, cover, crossfade) ---------- */
+.bgl{position:absolute;inset:0;background-size:cover;background-position:center 55%;opacity:0;transition:opacity .55s var(--ease);z-index:0;will-change:transform}
+.bgl.on{opacity:1}
+.mistveil{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(242,242,242,.0),rgba(242,242,242,.0));transition:background .3s}
+/* agent atmosphere (STEER AI page, chat, voice): the user's orange-to-black, in code */
+.agentbg{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity .55s var(--ease);
+  background:radial-gradient(120% 70% at 30% 0%,#FF8A2A 0%,#F36A12 26%,#D9480A 44%,#7A1A05 66%,#1C0602 86%,#0A0302 100%)}
+.agentbg.on{opacity:1}
+.agentbg::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,150,.14) 45%,transparent 60%);background-size:260% 100%;animation:shimmer 9s linear infinite}
+.agentbg.work::after{animation-duration:2.6s}
+.agentbg.breathe{animation:breathe 6s ease-in-out infinite}
+@keyframes shimmer{from{background-position:130% 0}to{background-position:-130% 0}}
+@keyframes breathe{50%{filter:brightness(1.08) saturate(1.06)}}
+.chatbg{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity .55s var(--ease);background:#000;
+  box-shadow:inset 0 0 90px 30px rgba(255,91,18,.55),inset 0 -120px 140px -40px rgba(200,40,0,.55)}
+.chatbg.on{opacity:1}
+
+/* ---------- view + scroll area (content always inside the safe area) ---------- */
+#view{position:absolute;inset:0;z-index:2;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-top:var(--st);padding-bottom:calc(var(--sb) + 96px)}
+#view::-webkit-scrollbar{display:none}
+#view.nonav{padding-bottom:var(--sb)}
+.page{padding:0 var(--gut)}
+.route{animation:routeIn .34s var(--ease) both;min-height:100%}
+@keyframes routeIn{from{opacity:0;transform:translateX(5%)}to{opacity:1;transform:none}}
+.route.back{animation-name:routeBack}
+@keyframes routeBack{from{opacity:0;transform:translateX(-5%)}to{opacity:1;transform:none}}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:10px;min-height:56px;padding:4px calc(var(--gut) - 6px) 0}
+.top .ttl{flex:1;text-align:center;font:600 18px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform 90ms var(--ease);position:relative}
+.ib:active{transform:scale(.92)}
+.ib.glass{background:var(--glass);border:1.5px solid var(--glass-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ib.oglass{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);color:#fff;backdrop-filter:blur(12px)}
+.badge{position:absolute;top:4px;right:2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--orange);color:#1A0900;font:700 12px/20px var(--body);text-align:center;box-shadow:0 0 0 2px var(--mist)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.brand b{font:700 17px var(--head);letter-spacing:.01em}
+.brand small{display:block;font:500 13px var(--body);opacity:.8}
+
+/* ---------- headlines that fall into place ---------- */
+.hl{font-family:var(--head);font-weight:600;letter-spacing:-.03em;line-height:.95}
+.hl.xl{font-size:clamp(40px,11.5vw,48px)} .hl.l{font-size:clamp(32px,9vw,38px)} .hl.m{font-size:26px;line-height:1.05}
+.hl .k{color:var(--ink)} .hl .g{color:var(--grey)} .hl .w{color:#fff}
+.dark .hl .k{color:#fff}
+.lt{display:inline-block;opacity:0;transform:translateY(-140%) rotate(var(--r,-8deg)) scale(1.08);filter:blur(5px)}
+.lt.in{opacity:1;transform:none;filter:none;transition:opacity .28s var(--ease),transform .7s var(--bounce),filter .45s var(--ease)}
+.wd{display:inline-block;white-space:nowrap}
+.sub{font-size:15px;line-height:1.45;color:var(--ink-3);margin-top:10px;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .6s var(--ease)}
+.sub.in{opacity:1;transform:none}
+.dark .sub{color:var(--on-dark-2)}
+
+/* ---------- glass surfaces, cards, rows ---------- */
+.glass{background:var(--glass);border:1.5px solid var(--glass-line);backdrop-filter:blur(16px) saturate(1.1);-webkit-backdrop-filter:blur(16px) saturate(1.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px rgba(0,0,0,.08)}
+.glass.solid{background:var(--glass-strong)}
+.dglass{background:var(--dark-glass);border:1px solid var(--dark-line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff}
+.card{border-radius:var(--r-card);padding:18px}
+.label{font:650 12px/16px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.dark .label,.dglass .label{color:var(--on-dark-3)}
+.sec{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:22px}
+.sec h2{font:650 21px var(--head);letter-spacing:-.02em}
+.link{font:600 15px var(--body);display:inline-flex;align-items:center;gap:6px;min-height:48px;color:var(--ink)}
+.rows{border-radius:var(--r-card);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:12px 16px;text-align:left;transition:background .15s}
+.row+.row{border-top:1px solid rgba(0,0,0,.07)}
+.row:active{background:rgba(255,255,255,.4)}
+.row .th{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.7);overflow:hidden}
+.row .th img{width:100%;height:100%;object-fit:cover}
+.row .tx{flex:1;min-width:0}.row .tx b{display:block;font:600 16px/22px var(--body)}.row .tx span{display:block;font-size:14px;line-height:20px;color:var(--ink-3)}
+.row .rv{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-3)}
+
+/* ---------- pills, chips, buttons ---------- */
+.pill{min-height:48px;padding:0 18px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:8px;font:600 15px var(--body);transition:transform 90ms var(--ease),background .2s,color .2s}
+.pill:active{transform:scale(.97)}
+.pill.black{background:var(--ink);color:#fff}
+.pill.glass{color:var(--ink)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--gut));padding:2px var(--gut)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:var(--r-pill);font:600 15px var(--body);display:inline-flex;align-items:center;gap:8px;transition:background .2s,color .2s}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn{min-height:56px;border-radius:var(--r-pill);padding:0 24px;font:650 16px var(--body);display:inline-flex;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden;transition:transform 90ms var(--ease),background .2s}
+.btn:active{transform:scale(.98)}
+.btn.black{background:var(--ink);color:#fff}
+.btn.ghost{background:var(--glass-strong);border:1.5px solid rgba(0,0,0,.18)}
+.btn.full{width:100%}
+.btn .trail{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--orange)}
+.btn.busy .trail{animation:trail 1.1s var(--ease) forwards}
+@keyframes trail{to{width:100%}}
+.btn .streak{position:absolute;top:50%;left:-30%;width:30%;height:2px;background:linear-gradient(90deg,transparent,var(--orange),transparent);transform:translateY(-50%);opacity:0}
+.btn:active .streak,.btn.go .streak{animation:btnstreak .5s var(--ease)}
+@keyframes btnstreak{0%{left:-30%;opacity:1}100%{left:110%;opacity:0}}
+
+/* the orange knob CTA (from onboarding) */
+.cta{position:relative;display:flex;align-items:center;border-radius:var(--r-pill);min-height:58px;overflow:hidden;padding:0 8px;width:100%}
+.cta .lb{flex:1;text-align:center;font:650 17px var(--body)}
+.cta .ar{width:44px;display:grid;place-items:center}
+.knob{width:78px;height:40px;border-radius:999px;flex:none;position:relative;overflow:hidden;transition:transform .3s var(--ease);
+  background:linear-gradient(180deg,transparent 41%,rgba(255,246,226,.95) 48%,#fff 50%,rgba(255,226,180,.9) 52%,transparent 59%),
+    linear-gradient(180deg,transparent 22%,rgba(255,150,70,.85) 29%,transparent 35%,transparent 65%,rgba(255,150,70,.75) 71%,transparent 78%),
+    linear-gradient(90deg,#3a0f03 0%,#b8360a 14%,#ff5b12 34%,#ff7a2a 52%,#e8480c 72%,#9a2a06 88%,#3a0f03 100%);
+  box-shadow:inset 0 0 0 1px rgba(40,10,2,.6),inset 0 -6px 12px rgba(40,8,0,.55),0 6px 18px rgba(230,70,10,.35)}
+.knob::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 30%,rgba(255,240,215,.75) 50%,transparent 70%);background-size:220% 100%;mix-blend-mode:screen;animation:sweep 2.6s var(--ease) infinite}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+.cta.go .knob{transform:translateX(var(--travel,200px))}
+
+/* ---------- bottom bar: Today · Chat · STEER (raised orange logo, approvals badge) · Shop · Me ---------- */
+.nav{position:absolute;left:10px;right:10px;bottom:calc(var(--sb) * .35 + 8px);height:76px;z-index:50;border-radius:28px;background:#0B0B0B;color:#fff;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:0 4px 9px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.nav.hide{display:none}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:4px;font:600 12px var(--body);color:rgba(255,255,255,.72);text-decoration:none;min-height:56px;justify-content:flex-end;position:relative}
+.nav a[aria-current="page"]{color:#fff}
+.nav a[aria-current="page"]::after{content:"";position:absolute;bottom:-6px;width:22px;height:3px;border-radius:2px;background:var(--orange)}
+.nav .steer{position:relative}
+.nav .steer .disc{position:absolute;bottom:22px;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;color:#1A0900;
+  background:radial-gradient(circle at 35% 30%,#FFB070,#FF6B1A 50%,#C2410C 100%);box-shadow:0 0 0 6px #0B0B0B,0 10px 26px rgba(255,91,18,.45);transition:transform .2s var(--ease)}
+.nav .steer:active .disc{transform:scale(.94)}
+.nav .steer .disc svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.nav .steer .badge{top:-2px;right:-2px;box-shadow:0 0 0 2px #0B0B0B}
+.nav .steer span.lbl{margin-top:44px}
+
+/* ---------- sheets, toasts ---------- */
+.scrim{position:absolute;inset:0;z-index:70;background:rgba(10,10,10,.4);opacity:0;transition:opacity .26s var(--ease)}
+.scrim.on{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:71;max-height:88%;overflow-y:auto;border-radius:30px 30px 0 0;padding:10px var(--gut) calc(var(--sb) + 22px);background:rgba(246,246,246,.94);backdrop-filter:blur(24px);transform:translateY(105%);transition:transform .3s var(--ease)}
+.sheet.on{transform:none}
+.sheet .grab{width:42px;height:5px;border-radius:3px;background:rgba(0,0,0,.25);margin:0 auto 10px}
+.sheet .sh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet h2{font:650 24px/30px var(--head);letter-spacing:-.02em}
+.exact{border-radius:18px;padding:16px;margin-top:14px;background:#fff;border:1px solid rgba(0,0,0,.08)}
+.exact dt{font:650 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin-top:12px}
+.exact dt:first-child{margin-top:0}
+.exact dd{font-size:16px;line-height:24px;margin-top:3px;white-space:pre-wrap}
+.toast{position:absolute;left:16px;right:16px;bottom:calc(var(--sb) + 104px);z-index:80;border-radius:18px;padding:12px 12px 12px 16px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:12px;font:550 15px var(--body);opacity:0;transform:translateY(14px);transition:all .25s var(--ease)}
+.toast.on{opacity:1;transform:none}
+.toast button{margin-left:auto;min-height:44px;padding:0 10px;color:var(--orange-2);font-weight:700;text-decoration:underline}
+
+/* ---------- tool-call trail (engine: run.activity / stream events) ---------- */
+.trail-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 4px 42px}
+.tc{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.88);font:500 13.5px var(--body);text-align:left;width:100%;animation:tcIn .3s var(--ease) both}
+@keyframes tcIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.tc code{font:600 12.5px ui-monospace,Consolas,monospace;color:#fff}
+.tc .st{margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:rgba(255,255,255,.75);white-space:nowrap}
+.tc .spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,138,61,.3);border-top-color:var(--orange-2);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tc.done .st{color:#9BE3B6}.tc.failed .st{color:#FFB4A8}.tc.needs .st{color:#FFC08A}
+.tc-detail{margin:0 0 4px 42px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font:12.5px/1.5 ui-monospace,Consolas,monospace;color:rgba(255,255,255,.75);white-space:pre-wrap}
+
+/* ---------- orb ---------- */
+.orb{display:block;border-radius:50%;flex:none;position:relative;
+  background:radial-gradient(circle at 36% 30%,#FFF1E2 0%,#FFC08A 14%,#FF8A3D 34%,#E0560C 56%,#8E3302 80%,#2A0E04 100%);
+  box-shadow:inset -10px -14px 26px rgba(42,14,4,.6),0 0 40px rgba(255,107,26,.35)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:120ms!important}
+  .lt,.lt.in{transform:none!important;filter:none!important}
+  .route,.route.back{animation:none!important}
+}
+
+/* review fixes (18 Nov) */
+.nav{left:0;right:0;bottom:0;height:auto;min-height:78px;border-radius:28px 28px 0 0;padding:8px 6px calc(var(--sb) * .6 + 8px)}
+.nav .steer .disc{bottom:calc(var(--sb) * .6 + 30px)}
+#view{padding-bottom:calc(var(--sb) + 104px)}
+.tc{flex-wrap:wrap;row-gap:2px}
+.tc .st{margin-left:0;flex-basis:100%;white-space:normal;font-size:13px}
+
+/* ---------- the STEER orb, matched to the user's voice design: glossy marbled sphere ---------- */
+.orb3d{position:relative;border-radius:50%;overflow:hidden;isolation:isolate;flex:none;
+  background:radial-gradient(circle at 34% 42%,#FF9A3C 0%,#F06A14 34%,#B8320A 58%,#4A0C03 80%,#170302 100%);
+  box-shadow:0 0 70px 14px rgba(255,90,20,.38),0 0 160px 40px rgba(255,70,10,.18)}
+.orb3d .swirl{position:absolute;inset:0;animation:orbSwirl 26s linear infinite}
+.orb3d i{position:absolute;border-radius:50%;filter:blur(14px)}
+.orb3d .b1{left:14%;top:16%;width:46%;height:46%;background:radial-gradient(circle,#FFF4D6 0%,#FFD99A 38%,rgba(255,180,90,0) 72%)}
+.orb3d .b2{left:36%;top:30%;width:26%;height:58%;border-radius:45%;background:radial-gradient(ellipse,#FFE6B8 0%,rgba(255,200,130,.75) 40%,rgba(255,160,80,0) 75%);transform:rotate(14deg)}
+.orb3d .b3{left:48%;top:22%;width:74%;height:88%;background:radial-gradient(circle,#0E0201 0%,rgba(20,3,1,.92) 38%,rgba(20,3,1,0) 70%);filter:blur(18px)}
+.orb3d .b4{left:34%;top:-2%;width:46%;height:30%;background:radial-gradient(ellipse,#FF7A1A 0%,rgba(255,110,26,0) 70%)}
+.orb3d .b5{left:4%;top:56%;width:50%;height:44%;background:radial-gradient(circle,rgba(255,150,50,.85) 0%,rgba(255,120,30,0) 70%)}
+.orb3d .rim{position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none;
+  box-shadow:inset 0 0 0 1.5px rgba(255,205,150,.55),inset -4px 4px 14px rgba(255,170,90,.35);
+  background:radial-gradient(circle at 18% 82%,rgba(255,200,120,.45),rgba(255,200,120,0) 28%),radial-gradient(circle at 82% 30%,rgba(255,120,40,.18),rgba(255,120,40,0) 30%)}
+@keyframes orbSwirl{to{transform:rotate(360deg)}}
+.orb3d.listening .swirl{animation-duration:9s}
+.orb3d.small{box-shadow:0 0 18px 2px rgba(255,90,20,.35)}
+.orb3d.small i{filter:blur(4px)}.orb3d.small .b3{filter:blur(5px)}
+/* voice mic, as in the design: orange button inside a thin dark ring */
+.vctl .bigmic{box-shadow:0 0 0 14px rgba(0,0,0,.35),0 0 0 15px rgba(255,140,60,.35),0 10px 34px rgba(255,91,18,.55)}
+@media (prefers-reduced-motion:reduce){.orb3d .swirl{animation:none}}
+/* orb tuned closer to the user's design: more contrast, softer rim */
+.orb3d{background:radial-gradient(circle at 30% 45%,#FFA040 0%,#FF7A1A 30%,#E0480A 52%,#5A0E03 74%,#0E0201 100%)}
+.orb3d .b1{left:16%;top:18%;width:44%;height:44%;filter:blur(10px);background:radial-gradient(circle,#FFF8E6 0%,#FFE2A8 34%,rgba(255,190,100,0) 70%)}
+.orb3d .b2{filter:blur(9px);background:radial-gradient(ellipse,#FFF0CC 0%,rgba(255,215,150,.85) 38%,rgba(255,170,90,0) 72%)}
+.orb3d .b3{left:44%;top:16%;width:80%;height:92%;filter:blur(14px);background:radial-gradient(circle,#050000 0%,rgba(8,1,0,.96) 42%,rgba(8,1,0,0) 72%)}
+.orb3d .rim{box-shadow:inset 0 0 0 1px rgba(255,170,100,.35),inset -3px 3px 10px rgba(255,150,70,.25)}
+/* voice: bright orange edges around a black centre, like the design */
+.phone.voice-on .chatbg{box-shadow:inset 0 0 120px 46px rgba(255,98,18,.92),inset 0 -150px 160px -30px rgba(230,50,0,.85),inset 0 120px 140px -40px rgba(255,140,40,.8)}
+.vtext{font-size:24px;line-height:1.3}
+.vtext .new{color:rgba(255,255,255,.55)}
+.vctl .round{border:0;background:none}
+.vctl .bigmic{box-shadow:0 0 0 16px rgba(10,2,0,.85),0 0 0 17px rgba(255,140,60,.28),0 10px 34px rgba(255,91,18,.5)}
+/* orb v3: keep the design's composition (cream swirl upper-left, dark right); sway instead of spinning */
+.orb3d .swirl{animation:orbSway 7s ease-in-out infinite alternate}
+.orb3d.listening .swirl{animation-duration:2.2s}
+@keyframes orbSway{from{transform:rotate(-14deg) scale(1)}to{transform:rotate(16deg) scale(1.04)}}
+.orb3d .b1{left:12%;top:20%;width:46%;height:40%;filter:blur(7px);background:radial-gradient(circle,#FFFBF0 0%,#FFE7B5 40%,rgba(255,200,120,0) 72%)}
+.orb3d .b2{left:33%;top:28%;width:22%;height:56%;filter:blur(6px);transform:rotate(18deg);background:radial-gradient(ellipse,#FFF3D6 0%,#FFD9A0 45%,rgba(255,180,100,0) 75%)}
+.orb3d .b5{left:6%;top:60%;width:44%;height:36%;filter:blur(10px);background:radial-gradient(circle,rgba(255,165,60,.95) 0%,rgba(255,130,30,0) 70%)}
+.vorb{width:min(48vw,196px)!important}
+.phone.voice-on .chatbg{box-shadow:inset 0 0 90px 28px rgba(255,98,18,.95),inset 0 -130px 150px -40px rgba(230,50,0,.9),inset 0 110px 130px -50px rgba(255,140,40,.85)}
+/* voice: the orb follows the speaker's level (--lv, 0..1, set every frame) */
+.vorb{--lv:0;position:relative;z-index:1;will-change:transform;
+  box-shadow:0 0 calc(60px + 70px*var(--lv)) calc(10px + 26px*var(--lv)) rgba(255,90,20,calc(.32 + .4*var(--lv))),0 0 160px 40px rgba(255,70,10,.16)!important;
+  filter:brightness(calc(1 + .28*var(--lv))) saturate(calc(1 + .2*var(--lv)))}
+.vorb .swirl{animation:none!important}
+.voice{position:relative}
+.vwrap{position:relative;margin-top:clamp(30px,8vh,80px)}.vwrap .vorb{margin-top:0}
+.vripple{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,170,90,.6);pointer-events:none;animation:vrip 1.3s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes vrip{to{transform:scale(1.75);opacity:0;border-color:rgba(255,120,40,0)}}
+#stop{--lv:0;box-shadow:0 0 0 calc(14px + 8px*var(--lv)) rgba(10,2,0,.85),0 0 0 calc(15px + 8px*var(--lv)) rgba(255,140,60,calc(.25 + .45*var(--lv))),0 10px 34px rgba(255,91,18,.5)!important;animation:none}
+.vnote{margin-top:8px;font:500 14px var(--body);color:rgba(255,255,255,.7);text-align:center}
+.vnote button{color:#fff;text-decoration:underline;min-height:44px;padding:0 6px;font:inherit}
+@media (prefers-reduced-motion:reduce){.vripple{display:none}}
+.vwrap .vorb{display:block}
+#stop{box-shadow:0 0 0 calc(9px + 6px*var(--lv)) rgba(10,2,0,.85),0 0 0 calc(10px + 6px*var(--lv)) rgba(255,140,60,calc(.25 + .45*var(--lv))),0 10px 34px rgba(255,91,18,.5)!important}
+.vctl div:has(#stop){gap:22px}
+.vorb{filter:brightness(calc(1 + .13*var(--lv))) saturate(calc(1 + .15*var(--lv)))}
+.voice .vstate{margin-top:40px}
+
+/* voice conversation output */
+.vout{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.vout .trail-list{display:flex;flex-direction:column;gap:6px}
+.vreply{font:400 17px/1.45 var(--body);color:rgba(255,255,255,.88);text-align:center;animation:liftIn .35s var(--ease) both}
+.vappr{align-self:center;color:#111;background:#fff;min-height:44px}
+.vtext{min-height:60px}
+
+/* after a reply: smaller orb and question, so the answer fits above the controls */
+.voice .vorb{transition:width .45s var(--ease)}
+.voice.talked .vorb{width:min(30vw,118px)!important}
+.voice.talked .vwrap{margin-top:18px}
+.voice.talked .vstate{margin-top:22px}
+.voice.talked .vtext{font-size:19px;line-height:1.3;min-height:0;margin-top:12px;color:rgba(255,255,255,.75)}
+.vout{max-height:38vh;overflow-y:auto;scrollbar-width:none;padding-bottom:12px}
+
+/* review 19 Nov: the grey half of two-tone headlines was ~2:1 on light photos; keep two-tone, reach 3:1+ */
+.hl .g{color:#575757}
+.dark .hl .g{color:rgba(255,255,255,.62)}
+
+/* ================= PREMIUM SET (19 Nov) — arrangements from the user's reference images, in the STEER theme =================
+   .go      primary action: wide black pill, label (+ small second line) on the left, orange knob with arrow on the right
+   .go.light white pill version (on dark photos)
+   .rbtn    small round arrow button for tiles and cards
+   .tile    photo tile: picture, soft bottom scrim, title + line bottom-left, .rbtn bottom-right
+   .hero    dark feature card with one big number (the "next appointment" card)
+   .stat3   three numbers in one light card, label above, unit below
+   .qk      quick-access round icon buttons with labels underneath; .on = filled
+   .detail  full-bleed photo top + a light sheet that slides over it (detail pages)
+   .state   honest loading / empty / offline / not-connected / failed block
+   .skel    loading shimmer line
+*/
+.go{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 8px 8px 22px;border-radius:999px;background:var(--ink);color:#fff;
+  text-align:left;box-shadow:0 14px 30px rgba(0,0,0,.22);transition:transform 90ms var(--ease)}
+.go:active{transform:scale(.98)}
+.go .gl{flex:1;min-width:0}.go .gl b{display:block;font:650 16.5px/1.2 var(--body)}.go .gl small{display:block;font:500 13px/1.3 var(--body);color:rgba(255,255,255,.65);margin-top:2px}
+.go .gk{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#FFB070,#FF5B12 58%,#C2410C);box-shadow:0 0 0 4px rgba(255,91,18,.16),0 6px 16px rgba(255,91,18,.45);transition:transform .3s var(--ease)}
+.go:hover .gk,.go:focus-visible .gk{transform:translateX(3px)}
+.go.light{background:rgba(255,255,255,.94);color:var(--ink)}.go.light .gl small{color:var(--ink-3)}
+.go[disabled]{opacity:.45;pointer-events:none}
+.rbtn{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:#fff;color:var(--ink);box-shadow:0 6px 16px rgba(0,0,0,.18);transition:transform 90ms var(--ease)}
+.rbtn:active{transform:scale(.92)}.rbtn.dark{background:var(--ink);color:#fff}
+.tile{position:relative;display:block;border-radius:24px;overflow:hidden;min-height:150px;background:#2a2a2a center/cover no-repeat;color:#fff;text-align:left;isolation:isolate;
+  box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.72))}
+.tile .tt{position:absolute;left:16px;right:68px;bottom:14px}.tile .tt b{display:block;font:650 17px/1.2 var(--head);letter-spacing:-.01em}
+.tile .tt small{display:block;font:500 13px/1.35 var(--body);color:rgba(255,255,255,.78);margin-top:3px}
+.tile .rbtn{position:absolute;right:12px;bottom:12px}
+.tile.tall{min-height:200px}.tile.wide{grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hero{position:relative;border-radius:26px;padding:20px;color:#fff;overflow:hidden;background:linear-gradient(135deg,#1a1a1a,#0a0a0a 70%);box-shadow:0 18px 36px rgba(0,0,0,.25)}
+.hero::before{content:"";position:absolute;right:-40px;top:-30px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,91,18,.45),rgba(255,91,18,0) 65%)}
+.hero .hk{font:600 13px var(--body);color:rgba(255,255,255,.7)}.hero .hn{font:650 44px/1 var(--head);letter-spacing:-.03em;margin-top:8px}
+.hero .hs{font:500 14px/1.4 var(--body);color:rgba(255,255,255,.78);margin-top:6px}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);border-radius:24px;padding:16px 4px}
+.stat3>div{padding:0 12px}.stat3>div+div{border-left:1px solid rgba(0,0,0,.09)}
+.stat3 small{display:block;font:600 12px var(--body);color:var(--ink-3)}.stat3 b{display:block;font:650 24px/1.1 var(--head);margin-top:6px;letter-spacing:-.02em}
+.stat3 em{display:block;font:500 12px var(--body);font-style:normal;color:var(--ink-3);margin-top:2px}
+.qks{display:flex;justify-content:space-between;gap:6px}
+.qk{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:64px;font:600 12.5px/1.25 var(--body);text-align:center;color:inherit}
+.qk .c{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.75);border:1.5px solid rgba(255,255,255,.95);
+  box-shadow:0 6px 16px rgba(0,0,0,.08);transition:transform 90ms var(--ease)}
+.qk:active .c{transform:scale(.92)}.qk.on .c{background:var(--ink);color:#fff;border-color:var(--ink)}
+.detail .dhero{height:44vh;min-height:260px;margin:calc(-1*var(--st) - 60px) 0 0;background:#333 center/cover no-repeat}
+.detail .dsheet{position:relative;margin-top:-30px;border-radius:30px 30px 0 0;padding:22px var(--gut) 24px;background:rgba(244,244,244,.96);min-height:50vh}
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:28px 22px;border-radius:26px;margin-top:16px}
+.state .si{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1.5px rgba(255,91,18,.45)}
+.state b{font:650 18px var(--head);letter-spacing:-.01em}.state p{font:400 14.5px/1.5 var(--body);color:var(--ink-3);max-width:290px}
+.state .go{margin-top:8px}
+.dark .state{color:#fff}.dark .state p{color:rgba(255,255,255,.72)}.dark .state .si{background:rgba(255,255,255,.1)}
+.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,rgba(0,0,0,.06),rgba(0,0,0,.12),rgba(0,0,0,.06));background-size:200% 100%;animation:skel 1.3s linear infinite}
+.dark .skel{background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.14),rgba(255,255,255,.06));background-size:200% 100%}
+@keyframes skel{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+
+/* shared entrance: cards and rows lift in with a short stagger (--i = order) */
+@keyframes liftIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.lift{animation:liftIn .5s var(--ease) both;animation-delay:calc(var(--i,0) * 60ms)}
+@media (prefers-reduced-motion:reduce){.lift{animation:none}}
+
+/* hidden must always hide, even on components that set display */
+[hidden]{display:none!important}
+
+/* review 19 Nov (premium pass) */
+a.qk,a.tile,a.link,a.row,a.pcard,a.upnext{text-decoration:none}
+.sub{color:var(--ink-2)}
+.tile .tt{right:62px}.tile .tt b{font-size:16px}
+.dark .chip.glass{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#fff}
+.dark .chip.glass[aria-pressed="true"]{background:#fff;color:#111;border-color:#fff}
+.panel{border-radius:28px;padding:6px 14px 14px;margin-top:18px}
+.panel>.sec{margin-top:4px}
+/* layout review 19 Nov: long titles truncate inside flex headers; action bars keep Reject readable */
+.top .ttl{min-width:0}
+.apbar{align-items:center}.apbar .btn.ghost{flex:none;padding:0 22px;white-space:nowrap}.apbar .go{flex:1;width:auto;min-width:0}
+
+/* code project tiles, narrow-safe: label top-left, arrow top-right, title full width (2 lines max) */
+a.ptile{text-decoration:none;min-height:184px}
+.ptile .tag{top:14px;left:14px;right:auto}
+.ptile .rbtn{top:10px;right:10px;bottom:auto}
+.ptile .code{top:auto;bottom:84px;left:16px;font-size:26px}
+.ptile .tt{left:16px;right:14px;bottom:14px}
+.ptile .tt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ptile .tt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.build textarea{min-height:56px}
+/* bottom bar as in the final screens (19 Nov): a floating black pill, the orange STEER disc raised in the middle */
+.nav{left:12px;right:12px;bottom:calc(var(--sb) * .5 + 6px);height:auto;min-height:68px;border-radius:34px;padding:8px 4px 8px}
+.nav a{min-height:50px}
+.nav .steer .disc{width:58px;height:58px;bottom:24px;box-shadow:0 0 0 5px #0B0B0B,0 8px 22px rgba(255,91,18,.45)}
+.nav .steer .disc svg{width:30px;height:30px}
+.nav .steer span.lbl{margin-top:0}
+.nav a[aria-current="page"]::after{bottom:-5px}
+#view{padding-bottom:calc(var(--sb) * .5 + 92px)}
+.badge[hidden]{display:none!important}
+/* toasts never block taps on what is underneath (only their own Undo button takes taps) */
+#toasts .toast{pointer-events:none}#toasts .toast button{pointer-events:auto}

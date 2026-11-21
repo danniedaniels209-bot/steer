@@ -41,6 +41,7 @@ async def test_speak_and_steer_uses_its_tools(client, fake_gateway):
     assert seen["auth"] == "Bearer gsk-shared" and b"whisper-large-v3-turbo" in seen["body"]
     tasks = (await client.get("/v1/tasks")).json()
     assert any(t["title"] == "Buy printer ink" for t in tasks)  # the tool really ran
+    assert [(e["tool"], e["status"]) for e in out["activity"]] == [("tasks_add", "done")]  # the voice screen prints the trail
     system = fake_gateway.calls[0]["messages"][0]["content"]
     assert "TALKING to you" in system and "one to three short spoken sentences" in system
 
@@ -63,6 +64,7 @@ async def test_approvals_are_said_out_loud(client, fake_gateway, fake_outbound):
                            reply("I've drafted the message to Amara.")]
     out = (await client.post("/v1/agent/voice", data={"text": "Send Amara the banner message"})).json()
     assert out["approvals"] and "approval" in out["reply"].lower()
+    assert out["activity"][-1]["tool"] == "message_send" and out["activity"][-1]["status"] == "needs_approval"
 
 
 @pytest.mark.asyncio
@@ -71,6 +73,7 @@ async def test_no_speech_key_gives_a_plain_message(client, monkeypatch):
     r = await client.post("/v1/agent/voice", files={"file": ("voice.m4a", b"audio", "audio/mp4")})
     assert r.status_code == 503 and r.json()["detail"]["code"] == "voice_unavailable"
     assert "Groq" in r.json()["detail"]["message"]
+    assert "Groq key" in r.json()["detail"]["detail"]  # the real reason, not the last fallback's "no audio route"
     assert (await client.post("/v1/agent/voice", data={"text": "   "})).status_code == 422
 
 

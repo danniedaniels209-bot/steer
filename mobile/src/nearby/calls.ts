@@ -37,7 +37,8 @@ export class NearbyCalls {
   private generation = 0;
   constructor(private nearby: NearbyService, private rtc: RtcFactory, private newId: () => string) {
     this.stopContent = nearby.onContent((event) => {
-      if (event.content.kind === 'signal') this.handling = this.handling.then(() => this.receive(event)).catch(() => this.finish());
+      // hangup (not finish) so the other phone is told and does not wait 45 s with its media open.
+      if (event.content.kind === 'signal') this.handling = this.handling.then(() => this.receive(event)).catch(() => this.hangup());
     });
     this.stopClosed = nearby.onPeerClosed((device) => { if (this.current.peer === device) this.finish(); });
   }

@@ -336,7 +336,8 @@ async def test_telegram_support_owner_channel_and_escalation_intercept(app, clie
 
             async def _fake_run(user_id: str, goal: str, **kwargs):
                 runtime_calls.append(goal)
-                return type("Res", (), {"status": "completed", "output": "Agent ran.", "error": None, "run_id": "r1", "approvals": []})()
+                return type("Res", (), {"status": "completed", "output": "Agent ran.", "error": None,
+                                        "run_id": "r1", "approvals": [], "images": []})()
 
             monkeypatch.setattr(support, "on_owner_message", _fake_on_owner_message)
             monkeypatch.setattr(app.runtime, "run", _fake_run)

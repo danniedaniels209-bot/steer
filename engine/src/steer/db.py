@@ -61,6 +61,8 @@ MODEL_MODULES = [
     "steer.search.web",
     "steer.admin.models",
     "steer.imagegen.service",
+    "steer.skills.models",
+    "steer.webcode.models",
 ]
 
 

@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEER Research Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--s1:#f5f5f5;--s2:#ececec;--s3:#e2e2e2;--card:#fff;--edge:#e3e3e3;--t1:#0a0a0a;--t2:#3f3f3f;--t3:#666;
+ --ink:#0a0a0a;--ink2:#262626;--onink:#fff;--onink2:#a8a8a8;--fs:15px;--page:#e8e8e8}
+.dark{--bg:#0d0d0f;--s1:#17171a;--s2:#1f1f23;--s3:#2a2a2f;--card:#141417;--edge:#26262b;--t1:#f2f2f2;--t2:#c4c4c4;--t3:#949494;
+ --ink:#f2f2f2;--ink2:#d9d9d9;--onink:#0a0a0a;--onink2:#444}
+.large{--fs:18px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:#0a0a0a;font-family:Inter,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 16px 40px;gap:16px}
+.intro{max-width:860px;text-align:center;color:#3f3f3f;font-size:14px;line-height:1.55}
+.intro h1{font-family:'Bebas Neue';font-weight:400;font-size:42px;letter-spacing:1px;color:#0a0a0a}
+.stage{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.phone{width:390px;max-width:100%;height:820px;background:var(--bg);color:var(--t1);border-radius:46px;position:relative;overflow:hidden;box-shadow:0 0 0 10px #0a0a0a,0 0 0 11px #3a3a3a,0 40px 90px rgba(0,0,0,.25);font-size:var(--fs)}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600;position:relative;z-index:3}
+.banner{position:absolute;top:44px;left:0;right:0;z-index:4;background:var(--ink);color:var(--onink);font:600 13px Inter;padding:7px 18px;display:none;align-items:center;gap:8px}
+.banner.on{display:flex}
+.screen{position:absolute;top:44px;bottom:92px;left:0;right:0;overflow-y:auto;padding:8px 18px 96px;display:none;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}.screen.on{display:block;animation:in .22s ease-out}
+.offline .screen{top:76px}
+@keyframes in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.h1{font-family:'Bebas Neue';font-weight:400;font-size:40px;line-height:1;letter-spacing:.5px}
+.lead{font-family:'Instrument Serif';font-style:italic;font-size:1.75em;line-height:1.15;margin:8px 0 12px}
+.muted{color:var(--t3);font-size:.87em}
+.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}
+.label{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--t3);margin:20px 0 9px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.label .why{text-transform:none;letter-spacing:0;font-weight:500}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:14px}
+.decide{border-left:3px solid var(--ink)}
+.btn{border:none;border-radius:14px;padding:12px 15px;font:600 .95em Inter;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn.primary{background:var(--ink);color:var(--onink)}
+.btn.ghost{background:var(--s2);color:var(--t1)}
+.btn.line{background:none;border:1.5px solid var(--t1);color:var(--t1)}
+.link{background:none;border:none;color:var(--t1);font:600 .87em Inter;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.tool{background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:11px 4px 9px;text-align:center;font-size:.76em;color:var(--t2);cursor:pointer;line-height:1.25;position:relative;min-height:78px}
+.tool .ic{width:34px;height:34px;border-radius:11px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;background:var(--s2);color:var(--t1)}
+.tool .ai{position:absolute;top:5px;right:6px;font:700 9px Inter;color:var(--t3);border:1px solid var(--edge);border-radius:5px;padding:0 3px}
+.tool.sug{border-style:dashed}
+.list .item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--edge);cursor:pointer}
+.list .item:last-child{border-bottom:none}
+.time{font-family:'Bebas Neue';font-size:23px;width:52px;flex:none}
+.ask{position:absolute;left:14px;right:14px;bottom:100px;z-index:5;background:var(--ink);border-radius:22px;padding:6px 6px 6px 8px;display:flex;align-items:center;gap:8px;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.ask input{flex:1;background:none;border:none;outline:none;color:var(--onink);font:.95em Inter;min-width:0}
+.ask input::placeholder{color:var(--onink2)}
+.ask .ib{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--ink2);cursor:pointer;flex:none;border:none;color:var(--onink)}
+.dark .ask .ib{background:#d0d0d0;color:#0a0a0a}
+.ask .ib.mic{background:var(--onink);color:var(--ink)}
+.finder{position:absolute;left:14px;right:14px;bottom:158px;z-index:6;background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:8px;display:none;box-shadow:0 18px 40px rgba(0,0,0,.18);max-height:320px;overflow:auto}
+.finder .r{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;cursor:pointer}
+.finder .r:hover,.finder .r.sel{background:var(--s2)}
+.finder .k{font-size:11px;color:var(--t3);margin-left:auto;text-align:right}
+nav.tabbar{position:absolute;left:0;right:0;bottom:0;height:92px;padding:8px 6px 22px;z-index:7;background:var(--ink);display:grid;grid-template-columns:1fr 1fr 1.1fr 1fr 1fr;align-items:end}
+.tab{background:none;border:none;color:var(--onink2);font:500 11px Inter;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-height:52px;justify-content:flex-end;position:relative}
+.tab.on{color:var(--onink);font-weight:700}
+.tab .ic{position:relative}
+.badge{position:absolute;top:-6px;right:-12px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--onink);color:var(--ink);font:700 11px/18px Inter;text-align:center}
+.centre{width:62px;height:62px;border-radius:21px;margin:-24px auto 0;display:flex;align-items:center;justify-content:center;background:var(--ink2);border:1px solid rgba(255,255,255,.18);box-shadow:0 0 0 6px var(--ink);cursor:pointer}
+.dark .centre{background:#e6e6e6;border-color:#bbb}
+.centre.on{outline:2px solid var(--onink);outline-offset:3px}
+.clabel{text-align:center;font:600 11px Inter;margin-top:6px;color:var(--onink)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--edge);border-radius:26px 26px 0 0;padding:10px 18px 26px;transform:translateY(105%);transition:transform .26s ease-out;max-height:84%;overflow:auto;box-shadow:0 -10px 30px rgba(0,0,0,.15)}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--s3);margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:19;display:none}.scrim.on{display:block}
+.field{width:100%;background:var(--bg);border:1px solid #8a8a8a;border-radius:12px;padding:11px 12px;color:var(--t1);font:1em Inter;outline:none;margin-top:6px}
+.field:focus{border-color:var(--t1);box-shadow:0 0 0 2px var(--t1)}
+.toast{position:absolute;left:50%;transform:translateX(-50%);top:52px;z-index:30;background:var(--ink);color:var(--onink);padding:10px 14px;border-radius:12px;font:600 13px Inter;display:none;max-width:340px;gap:12px;align-items:center}
+.toast button{background:none;border:none;color:var(--onink);font:700 13px Inter;text-decoration:underline;cursor:pointer}
+.onb{position:absolute;top:44px;left:0;right:0;bottom:0;z-index:40;background:var(--bg);padding:12px 22px 24px;overflow:auto;scrollbar-width:none}
+.onb.hide{display:none}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.opt{background:var(--card);border:1.5px solid var(--edge);border-radius:16px;padding:12px;cursor:pointer;text-align:left;color:var(--t1);font:600 .93em Inter;position:relative;min-height:84px}
+.opt small{display:block;color:var(--t3);font-weight:400;font-size:.82em;margin-top:3px;line-height:1.3}
+.opt .sw{width:26px;height:26px;border-radius:9px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;background:var(--s2);color:var(--t2)}
+.opt.on{border-color:var(--t1);border-width:2px}
+.opt.on::after{content:'';position:absolute;top:13px;right:15px;width:5px;height:10px;border:solid var(--t1);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.opt .main{display:none;font-size:.78em;margin-top:6px;font-weight:700;text-decoration:underline}
+.opt.on.primary .main{display:block}
+.voice{position:absolute;inset:0;background:#0a0a0a;color:#fff;z-index:35;display:none;flex-direction:column;align-items:center;padding:56px 24px 34px}
+.voice.on{display:flex}
+.voice .muted{color:#a8a8a8}
+.mark{animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+.hl{background:var(--t1);color:var(--bg);padding:0 5px;border-radius:5px;font-weight:700}
+.voice .hl{background:#fff;color:#0a0a0a}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--edge);gap:12px}
+.toggle:last-child{border-bottom:none}
+.sw2{width:46px;height:28px;border-radius:999px;background:var(--s3);position:relative;cursor:pointer;flex:none;border:none}
+.sw2::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.sw2.on{background:var(--ink)}.sw2.on::after{left:21px;background:var(--onink)}
+.steps{counter-reset:s;list-style:none;margin:10px 0}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 32px;color:var(--t2);line-height:1.4}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--onink);font:700 12px/22px Inter;text-align:center}
+.lockscreen{position:absolute;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.lockscreen.on{display:flex}
+.pin{display:flex;gap:12px}.pin span{width:14px;height:14px;border-radius:50%;border:2px solid var(--t1)}
+.side{width:340px;color:#3f3f3f;font-size:14px;line-height:1.55}
+.side h3{font-family:'Bebas Neue';font-weight:400;font-size:26px;color:#0a0a0a;margin-bottom:6px}
+.side .box{background:#fff;border:1px solid #dcdcdc;border-radius:18px;padding:16px;margin-bottom:12px}
+.side ol,.side ul{padding-left:18px}.side li{margin:4px 0}
+.side .src{color:#666;font-size:12px}
+.side .t{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #eee}
+.side .t:last-child{border-bottom:none}
+.side .sw2{background:#d6d6d6}.side .sw2.on{background:#0a0a0a}.side .sw2.on::after{background:#fff}
+.side button.b{width:100%;margin-top:8px;text-align:left;background:#f0f0f0;border:none;border-radius:12px;padding:11px 12px;font:600 14px Inter;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>STEER · RESEARCH-LED DEMO</h1>
+  Every choice here comes from Claude's research (docs/research/CLAUDE-UX-RESEARCH-2026-11-17.md). White background, black controls,
+  no emoji. Use the switches on the right to see dark mode, larger text, offline, data saver, a shared phone with app lock, and
+  what happens when someone has no AI key yet.
+</div>
+
+<div class="stage">
+<div class="phone" id="phone">
+  <div class="status"><span>9:41</span><span style="font-weight:500;color:var(--t2)">4G · 82%</span></div>
+  <div class="banner" id="banner"></div>
+
+  <!-- FIRST OPEN: one screen -->
+  <div class="onb" id="onb">
+    <div class="row"><svg width="28" height="28" viewBox="0 0 100 100"><use href="#triInk"/></svg><b style="letter-spacing:2px">STEER</b></div>
+    <div class="lead" style="margin-top:20px">What do you want to use STEER for?</div>
+    <div class="muted">Pick all that fit; tap one again to make it your main one. This sets your workspace tab. You can change it later in Me.</div>
+    <label class="muted" style="display:block;margin-top:14px" for="name">Your first name</label>
+    <input class="field" id="name" value="Dan">
+    <div class="opts" id="opts"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="row between"><span class="muted">Found on your phone</span><button class="link" onclick="toast('Time zone and currency can be changed in Me')">Change</button></div>
+      <div style="margin-top:4px">Lagos time (WAT) · Naira (NGN)</div>
+    </div>
+    <button class="btn primary" id="go" style="width:100%;margin-top:14px;padding:15px" onclick="finishOnb()">Start using STEER</button>
+    <div class="muted" style="text-align:center;margin-top:8px">One screen only. Quiet hours, briefing time and how much STEER may do alone are asked later, when they matter.</div>
+  </div>
+
+  <!-- TODAY -->
+  <section class="screen on" id="s-today">
+    <div class="row between">
+      <div><div class="muted">Tuesday</div><div class="h1">17 NOV</div></div>
+      <div class="row">
+        <button class="btn ghost" style="padding:0;width:44px" onclick="scan()" aria-label="Scan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></button>
+        <button class="btn ghost" style="padding:0;width:44px;border-radius:50%" onclick="go('me')" aria-label="Me" id="av">D</button>
+      </div>
+    </div>
+    <div class="lead" id="greet">Good afternoon, Dan.</div>
+    <div class="card decide" id="needs" style="cursor:pointer" onclick="go('inbox')">
+      <div class="row between"><span class="muted">Needs your decision</span><span class="muted" id="needsMore"></span></div>
+      <div style="font-weight:700;margin:5px 0 2px" id="needsTop"></div>
+      <div class="muted" id="needsRisk"></div>
+    </div>
+    <div class="card" id="startHere" style="margin-top:10px"></div>
+    <div class="label">Pinned <span class="why"><button class="link" onclick="editPins()">Edit</button></span></div>
+    <div class="grid" id="pinned"></div>
+    <div class="label">Suggested <span class="why muted">based on what's due</span></div>
+    <div class="grid" id="suggested"></div>
+    <div class="label">Next up <span class="why"><button class="link" onclick="go('all')">All tools</button></span></div>
+    <div class="card list" id="nextup"></div>
+  </section>
+
+  <!-- INBOX -->
+  <section class="screen" id="s-inbox">
+    <div class="row between"><div class="h1">INBOX</div><button class="link" onclick="go('activity')">Activity and undo</button></div>
+    <div class="row" style="background:var(--s1);border-radius:999px;padding:4px;margin:12px 0" id="seg"></div>
+    <div id="inbBody"></div>
+  </section>
+
+  <!-- CHAT (centre tab destination) -->
+  <section class="screen" id="s-chat">
+    <div class="row between"><div class="row"><svg width="22" height="22" viewBox="0 0 100 100"><use href="#triInk"/></svg><b>STEER</b></div><span class="muted">History</span></div>
+    <div id="chatBody" style="margin-top:16px;display:flex;flex-direction:column;gap:12px"></div>
+  </section>
+
+  <!-- WORKSPACE -->
+  <section class="screen" id="s-work"></section>
+
+  <!-- ACTIVITY -->
+  <section class="screen" id="s-activity">
+    <div class="row between"><div class="h1">ACTIVITY</div><button class="link" onclick="go('inbox')">Back</button></div>
+    <div class="muted" style="margin:6px 0 12px">Everything STEER did, why, and Undo where it can be reversed.</div>
+    <div class="card list" id="actList"></div>
+  </section>
+
+  <!-- ME -->
+  <section class="screen" id="s-me">
+    <div class="h1">ME</div>
+    <div class="label">My workspace tab</div>
+    <div class="card"><div class="muted">Changes only when you change it.</div><select class="field" id="wsSel" onchange="setMain(this.value)"></select></div>
+    <div class="label">AI</div>
+    <div class="card list"><div class="item" onclick="keySheet()"><div><b>My AI keys</b><div class="muted" id="keyState">No key yet: tools without AI still work</div></div></div>
+      <div class="item" onclick="laterQ()"><div><b>Setup questions</b><div class="muted">Quiet hours, briefing time, writing voice</div></div></div></div>
+    <div class="label">Display and phone</div>
+    <div class="card" id="meToggles"></div>
+  </section>
+
+  <!-- ALL TOOLS -->
+  <section class="screen" id="s-all">
+    <div class="row between"><div class="h1">ALL TOOLS</div><button class="link" onclick="go('today')">Close</button></div>
+    <input class="field" id="allq" placeholder="Type what you want to do" oninput="renderAll()" aria-label="Find a tool">
+    <div id="allGroups"></div>
+  </section>
+
+  <!-- ask bar + finder (Today, workspace) -->
+  <div class="finder" id="finder"></div>
+  <div class="ask" id="ask">
+    <button class="ib" onclick="scan()" aria-label="Scan or attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <input id="askq" placeholder="Find a tool or ask STEER" oninput="find()" onkeydown="askKey(event)" aria-label="Find a tool or ask STEER">
+    <button class="ib mic" onclick="voiceStart()" aria-label="Talk to STEER"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
+  </div>
+
+  <div class="scrim" id="scrim" onclick="closeSheet()"></div>
+  <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="voice" id="voice">
+    <button class="btn" style="align-self:flex-start;background:#262626;color:#fff" onclick="voiceEnd()">Close</button>
+    <svg class="mark" width="150" height="150" viewBox="0 0 100 100" style="margin-top:46px"><use href="#tri"/></svg>
+    <div id="vBody" style="width:100%;text-align:center;margin-top:20px"></div>
+  </div>
+
+  <div class="lockscreen" id="lock">
+    <svg width="40" height="40" viewBox="0 0 100 100"><use href="#triInk"/></svg>
+    <b>STEER is locked</b><div class="muted">This phone is shared. Enter your PIN.</div>
+    <div class="pin"><span></span><span></span><span></span><span></span></div>
+    <button class="btn primary" onclick="document.getElementById('lock').classList.remove('on')">Unlock (demo)</button>
+  </div>
+
+  <nav class="tabbar" aria-label="Main">
+    <button class="tab on" data-t="today" onclick="go('today')"><span class="ic">ICON_SUN</span>Today</button>
+    <button class="tab" data-t="inbox" onclick="go('inbox')"><span class="ic">ICON_INBOX<span class="badge" id="badge">3</span></span>Inbox</button>
+    <div><div class="centre" id="centre" role="button" tabindex="0" aria-label="Chat with STEER" onclick="go('chat')"><svg width="36" height="36" viewBox="0 0 100 100"><use href="#tri" id="centreMark"/></svg></div><div class="clabel">Chat</div></div>
+    <button class="tab" data-t="work" onclick="go('work')"><span class="ic" id="wIc"></span><span id="wName">Shop</span></button>
+    <button class="tab" data-t="me" onclick="go('me')"><span class="ic">ICON_ME</span>Me</button>
+  </nav>
+</div>
+
+<div class="side">
+  <div class="box"><h3>Try the research</h3>
+    <div class="t">Dark mode (optional, not default)<button class="sw2" id="tDark" aria-label="Dark mode" onclick="toggle('dark')"></button></div>
+    <div class="t">Larger text<button class="sw2" id="tLarge" aria-label="Larger text" onclick="toggle('large')"></button></div>
+    <div class="t">Offline<button class="sw2" id="tOff" aria-label="Offline" onclick="toggle('offline')"></button></div>
+    <div class="t">Data saver<button class="sw2" id="tData" aria-label="Data saver" onclick="toggle('data')"></button></div>
+    <div class="t">Has an AI key<button class="sw2" id="tKey" aria-label="Has an AI key" onclick="toggle('key')"></button></div>
+    <button class="b" onclick="lockNow()">Shared phone: lock the app</button>
+    <button class="b" onclick="restart()">Start again (first open)</button>
+  </div>
+  <div class="box"><h3>What the research changed</h3>
+    <ol>
+      <li><b>White background, black text and controls</b> by default: dark-on-light reads and proofreads better at all ages. Dark mode is a switch. <span class="src">Piepenbrock et al. 2013/2014</span></li>
+      <li><b>Visible labelled tabs, no hamburger.</b> <span class="src">NN/g 2016; Material; Apple HIG</span></li>
+      <li><b>The centre button is a place (Chat), not an action;</b> voice has its own visible mic. <span class="src">Apple HIG tab bars</span></li>
+      <li><b>Tabs never change by themselves.</b> Pinned tools stay put; only "Suggested" adapts, and says why. <span class="src">Gajos 2008; Findlater 2009</span></li>
+      <li><b>One first-open screen;</b> time zone and currency detected; other questions asked when they matter. Camera and mic asked on first use, with a reason. <span class="src">NN/g permissions</span></li>
+      <li><b>Value before AI keys:</b> sales, tasks, expenses, calculators work without AI; the key guide appears only when an AI tool is first used.</li>
+      <li><b>Approvals by reversibility:</b> one tap for undoable steps, a deliberate second confirm for sending; never "approve all"; offers to stop asking when you always approve the same low-risk thing. <span class="src">Amershi 2019; agent trust studies</span></li>
+      <li><b>Voice shows the transcript before any action,</b> with names and amounts highlighted, because recognition errors are higher for many African accents. <span class="src">AfriSpeech-MultiBench 2025</span></li>
+      <li><b>Cheap phones, costly data, shared phones:</b> offline mode, data saver and app lock. <span class="src">GSMA 2025; Omdia</span></li>
+    </ol>
+  </div>
+</div>
+</div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset=".38" stop-color="#bdbdbd"/><stop offset=".55" stop-color="#ededed"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>
+  <g id="tri" fill="url(#cg)"><path d="M46 18 C44 38 33 57 17 70 C30 67 45 58 49 43 C50.5 34 49 25 46 18 Z"/><path d="M54 18 C56 38 67 57 83 70 C70 67 55 58 51 43 C49.5 34 51 25 54 18 Z"/><path d="M20 81 C33 68 67 68 80 81 C66 76 34 76 20 81 Z"/></g>
+  <g id="triInk" fill="currentColor"><path d="M46 18 C44 38 33 57 17 70 C30 67 45 58 49 43 C50.5 34 49 25 46 18 Z"/><path d="M54 18 C56 38 67 57 83 70 C70 67 55 58 51 43 C49.5 34 51 25 54 18 Z"/><path d="M20 81 C33 68 67 68 80 81 C66 76 34 76 20 81 Z"/></g>
+</defs></svg>
+
+<script>
+const P={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+ me:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ shop:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+ book:'<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>', cap:'<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+ wallet:'<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M16 12h2"/>', cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ home:'<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+ img:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+ scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+ calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2"/>', box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>', people:'<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>', undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>',
+ key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3"/>', lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ cloud:'<path d="M17.5 19H8a6 6 0 1 1 5.7-7.9A4.5 4.5 0 1 1 17.5 19z"/><path d="m3 3 18 18"/>'};
+const ic=(k,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[k]}</svg>`;
+document.querySelector('nav.tabbar').innerHTML=document.querySelector('nav.tabbar').innerHTML.replace('ICON_SUN',ic('sun',24)).replace('ICON_INBOX',ic('inbox',24)).replace('ICON_ME',ic('me',24));
+const USES={shop:['Run my shop','Sales, stock, who owes me','Shop','shop'],study:['Study','Flashcards, exams, notes','Study','book'],teach:['Teach','Quizzes, lessons, grades','Class','cap'],
+ money:['Money and bills','Spending, budgets, bills','Money','wallet'],plan:['Plan my day','Tasks, calendar, reminders','Plan','cal'],care:['Customer care','Tickets and replies','Care','chat'],
+ create:['Create content','Posts, images, files','Create','pen'],family:['Family and friends','Messages, spaces, calls','People','home']};
+// name, group, uses, icon, keywords, needsAI
+const T=[['New sale','Sell',['shop'],'shop','sell sale receipt',0],['Stock','Sell',['shop'],'box','stock inventory low',0],['Who owes me','Sell',['shop'],'wallet','debt owe credit',0],
+ ['Shop reports','Sell',['shop'],'calc','report',0],['Invoice','Make',['shop','money','care'],'file','invoice quote',0],['Add expense','Track money',['money','shop'],'wallet','expense spend',0],
+ ['Budgets','Track money',['money'],'wallet','budget',0],['Bills','Track money',['money'],'bell','bill due pay',0],['Loan calculator','Track money',['money'],'calc','loan interest',0],
+ ['Split a bill','Track money',['money','family'],'calc','split share',0],['Flashcards','Learn',['study','teach'],'book','flashcards review',0],['Exam plan','Learn',['study'],'cal','exam plan',0],
+ ['Homework help','Learn',['study'],'book','homework maths',1],['Quiz from notes','Learn',['teach','study'],'cap','quiz test',1],['Lesson plan','Learn',['teach'],'cap','lesson',1],
+ ['Gradebook','Learn',['teach'],'calc','grades marks',0],['Calendar','Plan',['plan','teach','family'],'cal','calendar event',0],['Tasks','Plan',['plan','study'],'check','task todo',0],
+ ['Reminders','Plan',['plan','family'],'bell','remind',0],['Tickets','Talk',['care'],'chat','ticket support',0],['Messages','Talk',['family','care'],'chat','message people',0],
+ ['Email replies','Talk',['care','plan'],'mail','email reply',1],['Create an image','Make',['create'],'img','image picture poster',1],['Make a file','Make',['create','teach','study'],'file','pdf word excel',0],
+ ['Write a post','Make',['create'],'pen','post caption social',1],['Look-ups','Find',['study','create'],'search','weather currency wikipedia',0],['Scan','Find',['shop','money','study'],'scan','scan receipt barcode',0]];
+const VERBS=['Sell','Track money','Learn','Plan','Make','Talk','Find'];
+const START={shop:['Record your first sale','No AI needed. Takes about 20 seconds.','New sale'],study:['Make flashcards from your notes','Type them, or scan a page.','Flashcards'],
+ teach:['Set up your first class gradebook','No AI needed.','Gradebook'],money:['Add today\'s spending','No AI needed.','Add expense'],plan:['Add your first task','No AI needed.','Tasks'],
+ care:['Open your support inbox','See waiting customer messages.','Tickets'],create:['Make your first file','A PDF or Word file from your text.','Make a file'],family:['Message your family','Start a family space.','Messages']};
+const SUG={shop:[['Stock','Blue banners: 4 left'],['Who owes me','3 customers owe']],study:[['Exam plan','Biology exam in 5 days'],['Flashcards','12 cards due']],
+ teach:[['Gradebook','5 scripts to mark'],['Quiz from notes','Quiz at 10:00']],money:[['Bills','Electricity due Friday'],['Budgets','Food budget 80% used']],
+ plan:[['Calendar','Meeting 09:30'],['Tasks','3 due today']],care:[['Tickets','2 waiting on you']],create:[['Write a post','Weekly post due']],family:[['Messages','4 new in Family']]};
+let S={picked:['shop','money'],main:'shop',pins:null,dark:0,large:0,offline:0,data:0,key:0,cam:0,mic:0,expAppr:0,askedAuto:0,seg:0,
+ decisions:[{id:1,kind:'external',title:'Send an email to Ada Okafor',to:'ada@okafor.ng',subj:'Friday delivery',body:'Hi Ada, confirming 40 blue banners for Friday morning. Payment on delivery as agreed. Thanks, Dan',why:'You asked me to confirm Friday\'s order (08:12)',risk:'Leaves STEER and can\'t be unsent'},
+  {id:2,kind:'reversible',title:'Record expense: printer ink, NGN 18,500',why:'From your scanned receipt',risk:'You can undo this'},
+  {id:3,kind:'reversible',title:'Record expense: transport, NGN 2,000',why:'From your message "paid 2k transport"',risk:'You can undo this'}],
+ activity:[{t:'08:12',what:'Drafted an email to Ada',why:'Your request',undo:0},{t:'07:00',what:'Made your morning briefing',why:'Routine',undo:0}]};
+const $=id=>document.getElementById(id);
+function opts(){ $('opts').innerHTML=Object.entries(USES).map(([k,[l,s,_,i]])=>`<button class="opt ${S.picked.includes(k)?'on':''} ${k===S.main?'primary':''}" onclick="pick('${k}')"><div class="sw">${ic(i,16)}</div>${l}<small>${s}</small><span class="main">Main</span></button>`).join('') }
+function pick(k){ if(!S.picked.includes(k)){S.picked.push(k); if(S.picked.length===1)S.main=k;} else if(S.main!==k) S.main=k; else {S.picked=S.picked.filter(x=>x!==k); S.main=S.picked[0]||null;} opts(); $('go').disabled=!S.picked.length; $('go').style.opacity=S.picked.length?1:.4 }
+function score(t){let s=0;if(t[2][0]===S.main)s+=6;if(t[2].includes(S.main))s+=4;t[2].forEach(i=>{if(i!==S.main&&S.picked.includes(i))s+=1});return s}
+function finishOnb(){ if(!S.picked.length)return; S.name=$('name').value.trim()||'there'; S.pins=[...T].sort((a,b)=>score(b)-score(a)).slice(0,4).map(t=>t[0]); $('onb').classList.add('hide'); build(); toast('Set up for '+S.picked.map(k=>USES[k][0]).join(', ')) }
+function restart(){ $('onb').classList.remove('hide'); opts() }
+function setMain(k){ if(!S.picked.includes(k))S.picked.push(k); S.main=k; build(); toast('Workspace tab changed to '+USES[k][2]) }
+function tool(n){return T.find(t=>t[0]===n)}
+function tile(n,cls='',sub=''){const t=tool(n);return `<div class="tool ${cls}" onclick="openTool('${n}')">${t[5]?'<span class="ai" title="Uses AI">AI</span>':''}<div class="ic">${ic(t[3])}</div>${n}${sub?`<div class="muted" style="font-size:.85em;margin-top:2px">${sub}</div>`:''}</div>`}
+function build(){
+ const h=new Date().getHours(); $('greet').textContent=`Good ${h<12?'morning':h<17?'afternoon':'evening'}, ${S.name}.`; $('av').textContent=S.name[0].toUpperCase();
+ const [title,sub,tl]=START[S.main]; $('startHere').innerHTML=`<div class="muted">Start here</div><div style="font-weight:700;margin:4px 0 2px">${title}</div><div class="muted">${sub}</div><button class="btn primary" style="margin-top:10px;width:100%" onclick="openTool('${tl}')">${title}</button>`;
+ $('pinned').innerHTML=S.pins.map(n=>tile(n)).join('');
+ const sug=[];S.picked.slice().sort((a,b)=>(b===S.main)-(a===S.main)).forEach(k=>(SUG[k]||[]).forEach(x=>sug.push(x)));
+ $('suggested').innerHTML=sug.slice(0,4).map(([n,why])=>tile(n,'sug',why)).join('');
+ $('nextup').innerHTML=[['09:30','Supplier meeting','event'],['11:00','Receipt: printer ink','receipt'],['14:00','Email from Ada','email'],['16:00','Biology notes (PDF)','pdf']]
+  .map(([t,a,k])=>`<div class="item" onclick="next('${k}')"><span class="time">${t}</span><div style="flex:1"><b style="font-weight:600">${a}</b><div class="muted">Tap for next actions</div></div>${ic('check',0)}</div>`).join('');
+ const u=USES[S.main]; $('wName').textContent=u[2]; $('wIc').innerHTML=ic(u[3],24);
+ $('wsSel').innerHTML=Object.entries(USES).map(([k,v])=>`<option value="${k}" ${k===S.main?'selected':''}>${v[2]} (${v[0]})</option>`).join('');
+ renderNeeds(); renderInbox(); renderWork(); renderAll(); renderMe(); renderChat(); renderAct();
+}
+function renderNeeds(){const d=S.decisions;$('badge').textContent=d.length;$('badge').style.display=d.length?'block':'none';
+ if(!d.length){$('needsTop').textContent='Nothing waiting for you';$('needsRisk').textContent='';$('needsMore').textContent='';return}
+ $('needsTop').textContent=d[0].title;$('needsRisk').textContent=d[0].risk;$('needsMore').textContent=d.length>1?`+${d.length-1} more`:''}
+function renderWork(){const k=S.main,u=USES[k],tools=T.filter(t=>t[2][0]===k).slice(0,8);
+ $('s-work').innerHTML=`<div class="row between"><div class="h1">${u[2].toUpperCase()}</div><button class="link" onclick="go('all')">All tools</button></div>
+ <div class="muted" style="margin-top:4px">Your workspace. It changes only when you change it in Me.</div>
+ <div class="label">${u[2]} tools</div><div class="grid">${tools.map(t=>tile(t[0])).join('')}</div>`}
+function renderAll(){const q=($('allq').value||'').toLowerCase().trim();
+ const g=VERBS.map(v=>[v,T.filter(t=>t[1]===v&&(!q||(t[0]+' '+t[4]).toLowerCase().includes(q))).sort((a,b)=>score(b)-score(a))]).filter(x=>x[1].length).sort((a,b)=>Math.max(...b[1].map(score))-Math.max(...a[1].map(score)));
+ $('allGroups').innerHTML=g.map(([v,ts])=>`<div class="label">${v}</div><div class="grid">${ts.slice(0,q?20:8).map(t=>tile(t[0])).join('')}</div>`).join('')||'<p class="lead" style="color:var(--t3);margin-top:20px">No tool by that name. Ask STEER instead.</p>'}
+// ---- approvals by reversibility
+function renderInbox(){const segs=['Decisions','People','Alerts'];
+ $('seg').innerHTML=segs.map((s,i)=>`<button class="btn" style="flex:1;white-space:nowrap;padding:10px 6px;border-radius:999px;background:${S.seg===i?'var(--card)':'none'};color:${S.seg===i?'var(--t1)':'var(--t3)'};${S.seg===i?'box-shadow:0 1px 3px rgba(0,0,0,.12)':''}" onclick="S.seg=${i};renderInbox()">${s}${i===0&&S.decisions.length?` (${S.decisions.length})`:''}</button>`).join('');
+ if(S.seg===1){$('inbBody').innerHTML=`<div class="card list"><div class="item"><b style="width:36px;height:36px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center">A</b><div><b>Ada Okafor</b><div class="muted">Thanks, see you Friday</div></div></div><div class="item"><b style="width:36px;height:36px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center">F</b><div><b>Family space</b><div class="muted">Mum: add rice to the list</div></div></div></div>`;return}
+ if(S.seg===2){$('inbBody').innerHTML=`<div class="card list"><div class="item" onclick="next('stock')">${ic('box')}<div><b>Blue banners low (4 left)</b><div class="muted">Tap for next actions</div></div></div><div class="item" onclick="next('bill')">${ic('bell')}<div><b>Electricity bill due Friday</b><div class="muted">Tap for next actions</div></div></div></div>`;return}
+ let h='';
+ if(S.expAppr>=2&&!S.askedAuto){h+=`<div class="card" style="margin-bottom:10px;background:var(--s1)"><b>You always approve recorded expenses.</b><div class="muted" style="margin:4px 0 10px">Let STEER record expenses from your receipts without asking? You will still see each one in Activity and can undo it. Sending money or messages will always ask.</div><div class="row"><button class="btn ghost" onclick="S.askedAuto=1;renderInbox()">Keep asking</button><button class="btn primary" style="flex:1" onclick="S.askedAuto=1;toast('Money: record expenses automatically. Change in Me.');renderInbox()">Record automatically</button></div></div>`}
+ if(!S.decisions.length)h+=`<p class="lead" style="color:var(--t3)">Nothing needs you right now.</p>`;
+ S.decisions.forEach(d=>{ if(d.kind==='external'){h+=`<div class="card decide" style="margin-bottom:10px" id="d${d.id}"><b style="font-size:1.05em">${d.title}</b>
+   <div style="background:var(--s1);border-radius:12px;padding:11px;margin:10px 0;line-height:1.5;color:var(--t2)"><div><span class="muted">To</span> ${d.to}</div><div><span class="muted">Subject</span> ${d.subj}</div><div style="margin-top:6px">${d.body}</div></div>
+   <div class="muted">Why: ${d.why}</div><div class="row" style="margin-top:6px;gap:6px">${ic('lock',16)}<span class="muted">${d.risk}</span></div>
+   <div class="row" id="act${d.id}" style="margin-top:12px"><button class="btn ghost" onclick="reject(${d.id})">Reject</button><button class="btn ghost" onclick="toast('Edit opens the draft with the same fields')">Edit</button><button class="btn primary" style="flex:1" onclick="confirmSend(${d.id})">Send email</button></div></div>`}
+  else{h+=`<div class="card decide" style="margin-bottom:10px"><b>${d.title}</b><div class="muted" style="margin-top:4px">${d.why} · ${d.risk}</div><div class="row" style="margin-top:10px"><button class="btn ghost" onclick="reject(${d.id})">Reject</button><button class="btn primary" style="flex:1" onclick="approve(${d.id})">Approve</button></div></div>`}});
+ $('inbBody').innerHTML=h}
+function confirmSend(id){$('act'+id).innerHTML=`<div style="width:100%"><div style="font-weight:600;margin-bottom:8px">Send to ada@okafor.ng now? This can't be unsent.</div><div class="row"><button class="btn ghost" onclick="renderInbox()">Cancel</button><button class="btn primary" style="flex:1" onclick="approve(${id},1)">Yes, send now</button></div></div>`}
+function approve(id,ext){const d=S.decisions.find(x=>x.id===id);S.decisions=S.decisions.filter(x=>x.id!==id);
+ if(S.offline&&ext){S.decisions.push(d);toast('Offline: the email will send when you reconnect');renderInbox();return}
+ if(!ext)S.expAppr++; S.activity.unshift({t:'now',what:ext?'Sent the email to Ada':d.title.replace('Record','Recorded'),why:'You approved it',undo:ext?0:1});
+ toast(ext?'Email sent':'Done',ext?null:()=>{S.decisions.unshift(d);S.activity.shift();S.expAppr=Math.max(0,S.expAppr-1);renderInbox();renderNeeds();renderAct()}); renderInbox();renderNeeds();renderAct()}
+function reject(id){S.decisions=S.decisions.filter(x=>x.id!==id);toast('Rejected');renderInbox();renderNeeds()}
+function renderAct(){$('actList').innerHTML=S.activity.map((a,i)=>`<div class="item"><span class="time" style="font-size:18px">${a.t}</span><div style="flex:1"><b style="font-weight:600">${a.what}</b><div class="muted">${a.why}${a.undo?'':' · can\'t be undone'}</div></div>${a.undo?`<button class="btn ghost" style="min-height:36px;padding:6px 10px" onclick="undoAct(${i})">${ic('undo',16)}Undo</button>`:''}</div>`).join('')}
+function undoAct(i){S.activity.splice(i,1);toast('Undone');renderAct()}
+// ---- chat
+function renderChat(){$('chatBody').innerHTML=`<div style="align-self:flex-end;background:var(--s2);padding:10px 14px;border-radius:18px 18px 4px 18px;max-width:82%">Confirm Friday's banner order with Ada</div>
+ <div style="color:var(--t2);line-height:1.5">I drafted the email to Ada. It's waiting for your decision.</div>
+ <div class="row" style="flex-wrap:wrap"><button class="btn line" onclick="go('inbox')">Waiting: email to Ada</button></div>
+ <div class="card" style="margin-top:8px"><div class="muted">Ask anything, or try:</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn ghost" onclick="askAI('What is on tomorrow?')">What's on tomorrow?</button><button class="btn ghost" onclick="askAI('Summarise my week')">Summarise my week</button></div></div>`}
+// ---- me
+function renderMe(){$('keyState').textContent=S.key?'NVIDIA key working':'No key yet: tools without AI still work';
+ const rows=[['Dark mode','dark'],['Larger text','large'],['Data saver: no auto image downloads, smaller uploads','data'],['App lock (shared phone)','lock']];
+ $('meToggles').innerHTML=rows.map(([l,k])=>`<div class="toggle"><span>${l}</span><button class="sw2 ${S[k]?'on':''}" onclick="toggle('${k}')"></button></div>`).join('')}
+function laterQ(){sheet(`<b style="font-size:1.15em">A few more things (optional)</b><div class="muted" style="margin:4px 0 10px">Asked here, not at first open.</div>
+ <label class="muted">Quiet hours</label><div class="row"><input class="field" value="22:00"><input class="field" value="07:00"></div>
+ <label class="muted" style="display:block;margin-top:10px">Morning briefing at</label><input class="field" value="06:30">
+ <button class="btn primary" style="width:100%;margin-top:14px" onclick="closeSheet();toast('Saved')">Save</button>`)}
+// ---- toggles
+function toggle(k){S[k]=S[k]?0:1;const ph=$('phone');
+ if(k==='dark')ph.classList.toggle('dark',!!S.dark); if(k==='large')ph.classList.toggle('large',!!S.large);
+ if(k==='offline'){ph.classList.toggle('offline',!!S.offline);const b=$('banner');b.classList.toggle('on',!!S.offline);b.innerHTML=ic('cloud',16)+'Offline · sales, tasks and expenses still work and will sync'}
+ if(k==='lock'&&S.lock)toast('App lock on: STEER asks for your PIN when opened');
+ ['Dark','Large','Off','Data','Key'].forEach((n,i)=>{const key=['dark','large','offline','data','key'][i];$('t'+n).classList.toggle('on',!!S[key])});
+ if(S.pins)renderMe()}
+function lockNow(){if(!S.lock)toggle('lock');$('lock').classList.add('on')}
+// ---- tools, AI keys, permissions
+function openTool(n){closeSheet();clearAsk();const t=tool(n);
+ if(t&&t[5]&&!S.key){keySheet(n);return}
+ if(t&&t[5]&&S.offline){toast(n+' needs internet. Your input is kept.');return}
+ if(n==='Scan'){scan();return}
+ if(n==='Create an image'&&S.data){sheet(`<b>Create an image</b><div class="muted" style="margin:6px 0 12px">Data saver is on: each image uses about 1 MB to download.</div><button class="btn primary" style="width:100%" onclick="closeSheet();toast('Image saved to Documents')">Create anyway</button>`);return}
+ sheet(`<div class="row"><div class="tool" style="min-height:0;padding:8px;border:none;background:none"><div class="ic">${ic(t?t[3]:'file')}</div></div><div><b style="font-size:1.15em">${n}</b><div class="muted">${t&&t[5]?'Uses AI':'Works without AI, and offline'}</div></div></div>
+ <p style="color:var(--t2);margin:12px 0">The ${n} tool opens here: its inputs, then Save, Share, or Ask about this.</p><button class="btn primary" style="width:100%" onclick="closeSheet();toast('${n} done')">Open ${n}</button>`)}
+function keySheet(after){sheet(`<div class="row">${ic('key',22)}<b style="font-size:1.15em">${after?'This tool uses AI':'Add your AI key'}</b></div>
+ <div class="muted" style="margin:6px 0 4px">STEER uses your own free key. Everything else keeps working without it.</div>
+ <ol class="steps"><li>Open build.nvidia.com and sign in (free).</li><li>Open any model page.</li><li>Tap Get API Key, then Generate Key.</li><li>Copy the key (it starts with nvapi-) and paste it below.</li></ol>
+ <button class="btn ghost" style="width:100%" onclick="toast('Opens build.nvidia.com in your browser')">Open build.nvidia.com</button>
+ <input class="field" id="keyIn" placeholder="nvapi-..." style="margin-top:10px" aria-label="Paste your key">
+ <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeSheet()">Later</button><button class="btn primary" style="flex:1" onclick="testKey('${after||''}')">Save and test</button></div>
+ <div class="muted" style="margin-top:10px">Other free options: OpenRouter, Groq (voice). Guides for each in Me, My AI keys.</div>`)}
+function testKey(after){const v=($('keyIn').value||'').trim();if(!v.startsWith('nvapi-')){toast('That doesn\'t look like an NVIDIA key (it starts with nvapi-)');return}
+ S.key=1;$('tKey').classList.add('on');renderMe();closeSheet();toast('Key works. You can use AI tools now.');if(after)setTimeout(()=>openTool(after),400)}
+function permission(kind,then){const txt=kind==='cam'?['Allow camera?','STEER uses the camera to read receipts, notes and barcodes. Photos are saved only to your Documents.']:['Allow microphone?','STEER listens only while this screen is open, to turn your voice into text.'];
+ sheet(`<b style="font-size:1.15em">${txt[0]}</b><div class="muted" style="margin:6px 0 14px">${txt[1]}</div><div class="row"><button class="btn ghost" onclick="closeSheet();toast('You can turn this on later in phone settings')">Not now</button><button class="btn primary" style="flex:1" onclick="S['${kind}']=1;closeSheet();setTimeout(${then.name},250)">Continue</button></div>
+ <div class="muted" style="margin-top:8px;font-size:.8em">Next, your phone shows its own permission question.</div>`)}
+function scan(){if(!S.cam){permission('cam',scan);return}clearAsk();
+ sheet(`<b style="font-size:1.15em">Scan</b><div class="muted" style="margin:4px 0 12px">Point at a receipt, notes, a barcode or a letter.</div>
+ <div style="height:130px;border-radius:16px;border:1.5px dashed var(--t3);display:flex;align-items:center;justify-content:center;color:var(--t3)">${ic('scan',38)}</div>
+ <div class="muted" style="margin:12px 0 8px">Simulate what was scanned:</div><div class="row" style="flex-wrap:wrap">${[['Receipt','receipt'],['Class notes','pdf'],['Barcode','stock'],['Letter','email']].map(([l,k])=>`<button class="btn ghost" onclick="closeSheet();setTimeout(()=>next('${k}'),260)">${l}</button>`).join('')}</div>`)}
+const NEXT={receipt:['Receipt: printer ink, NGN 18,500',['Add expense','Split a bill']],email:['Email from Ada: Friday order',['Draft a reply','Make tasks from it','Summarise']],
+ event:['Supplier meeting at 09:30',['Leave-by reminder','Remind me','Directions']],pdf:['Biology notes (PDF)',['Make flashcards','Quiz me','Summarise','Make a file']],
+ stock:['Blue banners: 4 left',['Reorder from supplier','Adjust stock']],bill:['Electricity bill due Friday',['Record payment','Remind me Thursday']]};
+const AIACT=['Draft a reply','Summarise','Quiz me','Make tasks from it'];
+function next(k){const [t,acts]=NEXT[k];sheet(`<div class="muted">Next actions</div><b style="font-size:1.15em">${t}</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${acts.map((a,i)=>`<button class="btn ${i?'ghost':'primary'}" style="justify-content:space-between" onclick="${AIACT.includes(a)&&!S.key?`keySheet()`:`closeSheet();toast('${a}')`}">${a}${AIACT.includes(a)?'<span style="font-size:.75em;opacity:.7">AI</span>':''}</button>`).join('')}</div>`)}
+// ---- ask bar finder
+function find(){const q=$('askq').value.toLowerCase().trim(),f=$('finder');if(!q){f.style.display='none';return}
+ const w=q.split(/\s+/),m=T.filter(t=>w.some(x=>x.length>1&&(t[0]+' '+t[4]).toLowerCase().includes(x))).sort((a,b)=>score(b)-score(a)).slice(0,5);
+ const inv=q.match(/invoice\s+([a-z]+)\s+([\d,]+)/i);
+ f.innerHTML=(inv?`<div class="r sel" onclick="prefill('${inv[1]}','${inv[2]}')">${ic('file')}<div><b>Invoice for ${inv[1][0].toUpperCase()+inv[1].slice(1)}, NGN ${Number(inv[2].replace(/,/g,'')).toLocaleString()}</b><div class="muted">Opens filled in, no AI needed</div></div></div>`:'')+
+ m.map(t=>`<div class="r" onclick="openTool('${t[0]}')">${ic(t[3])}<div><b>${t[0]}</b><div class="muted">${t[1]}</div></div><span class="k">${t[5]?'Uses AI':'Tool'}</span></div>`).join('')+
+ `<div class="r" onclick="askAI('${q.replace(/'/g,'')}')"><svg width="20" height="20" viewBox="0 0 100 100"><use href="#triInk"/></svg><div><b>Ask STEER</b><div class="muted">"${q}"</div></div><span class="k">Uses AI</span></div>`;f.style.display='block'}
+function askKey(e){if(e.key==='Enter')askAI(e.target.value);if(e.key==='Escape')clearAsk()}
+function clearAsk(){$('askq').value='';$('finder').style.display='none'}
+function prefill(who,amt){clearAsk();sheet(`<b style="font-size:1.15em">New invoice</b><div class="muted" style="margin:4px 0 10px">Filled in from what you typed. Check before saving.</div><label class="muted">Customer</label><input class="field" value="${who[0].toUpperCase()+who.slice(1)}"><label class="muted" style="display:block;margin-top:10px">Amount (NGN)</label><input class="field" value="${amt}"><label class="muted" style="display:block;margin-top:10px">For</label><input class="field" placeholder="What is it for?"><button class="btn primary" style="width:100%;margin-top:14px" onclick="closeSheet();toast('Invoice PDF saved to Documents')">Create invoice PDF</button>`)}
+function askAI(q){clearAsk();if(!S.key){keySheet();return}if(S.offline){toast('Asking STEER needs internet. Your question is kept.');return}go('chat');toast('Sent to STEER')}
+// ---- voice: transcript before actions
+function voiceStart(){if(!S.mic){permission('mic',voiceStart);return}if(!S.key){keySheet();return}clearAsk();$('voice').classList.add('on');
+ $('vBody').innerHTML=`<div class="muted">Listening...</div><div class="muted" style="margin-top:18px">Simulate what you say:</div>
+ <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn" style="background:#262626;color:#fff" onclick="vSaid(0)">"What's on tomorrow?"</button><button class="btn" style="background:#262626;color:#fff" onclick="vSaid(1)">"Send Ada a reminder that she owes twenty thousand naira"</button></div>`}
+function vSaid(i){if(i===0){$('vBody').innerHTML=`<div style="font-size:1.2em">What's on tomorrow?</div><div class="muted" style="margin-top:10px">A question: sent when you paused.</div><div style="margin-top:16px;line-height:1.5;color:#ddd">Tomorrow: supplier meeting at 09:30 (leave by 09:05) and SS2 quiz at 14:00.</div><button class="btn" style="background:#fff;color:#0a0a0a;margin-top:18px" onclick="voiceEnd()">Done</button>`;return}
+ $('vBody').innerHTML=`<div class="muted">You said</div><div style="font-size:1.15em;margin:8px 0;line-height:1.45">Send <span class="hl">Ada</span> a reminder that she owes <span class="hl">twenty thousand naira</span></div>
+ <div style="background:#1a1a1a;border-radius:16px;padding:14px;text-align:left;margin-top:12px"><div class="muted">STEER will draft</div><div style="margin-top:6px">A payment reminder to <b>Ada Okafor</b> for <b>NGN 20,000</b></div><div class="muted" style="margin-top:6px">It goes to your Inbox for approval before anything is sent.</div></div>
+ <div class="muted" style="margin-top:12px">Check the name and amount. Speech can mishear them.</div>
+ <div class="row" style="margin-top:14px;justify-content:center"><button class="btn" style="background:#262626;color:#fff" onclick="toast('Edit the words with the keyboard')">Edit text</button><button class="btn" style="background:#fff;color:#0a0a0a" onclick="voiceEnd();queueReminder()">Looks right</button></div>`}
+function voiceEnd(){$('voice').classList.remove('on')}
+function queueReminder(){S.decisions.unshift({id:Date.now(),kind:'external',title:'Send a payment reminder to Ada Okafor',to:'Ada Okafor (WhatsApp Business / email)',subj:'Payment reminder',body:'Hi Ada, a friendly reminder about the NGN 20,000 balance. Thank you, Dan',why:'You asked by voice just now',risk:'Leaves STEER and can\'t be unsent'});renderNeeds();renderInbox();toast('Drafted. Waiting in your Inbox.')}
+// ---- shared
+function sheet(h){$('sheetBody').innerHTML=h;$('sheet').classList.add('on');$('scrim').classList.add('on')}
+function closeSheet(){$('sheet').classList.remove('on');$('scrim').classList.remove('on')}
+function toast(t,undo){const e=$('toast');e.innerHTML=t+(undo?' <button>Undo</button>':'');e.style.display='flex';if(undo)e.querySelector('button').onclick=()=>{undo();e.style.display='none'};clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',undo?4500:2400)}
+function editPins(){sheet(`<b style="font-size:1.15em">Pinned tools</b><div class="muted" style="margin:4px 0 12px">Pick up to 4. They never move unless you change them.</div><div class="grid">${T.slice(0,16).map(t=>`<div class="tool" style="${S.pins.includes(t[0])?'border:2px solid var(--t1)':''}" onclick="pinT('${t[0]}')"><div class="ic">${ic(t[3])}</div>${t[0]}</div>`).join('')}</div><button class="btn primary" style="width:100%;margin-top:14px" onclick="closeSheet();build()">Done</button>`)}
+function pinT(n){if(S.pins.includes(n))S.pins=S.pins.filter(x=>x!==n);else if(S.pins.length<4)S.pins.push(n);else{toast('Up to 4 pins. Unpin one first.');return}editPins()}
+function go(t){closeSheet();clearAsk();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('s-'+t).classList.add('on');
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('centre').classList.toggle('on',t==='chat');$('ask').style.display=['today','work','all'].includes(t)?'flex':'none'}
+opts();
+</script>
+</body>
+</html>

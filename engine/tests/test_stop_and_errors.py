@@ -14,7 +14,8 @@ def test_prompt_has_stop_rules():
 
     assert "Keep working until the task is fully complete" in BASE_PROMPT
     assert "Stop as soon as the task is complete" in BASE_PROMPT
-    assert "ask a short, specific clarifying question and then stop" in BASE_PROMPT
+    assert "use ask_user" in BASE_PROMPT
+    assert "and stop" in BASE_PROMPT
     assert "put your question in your final report" in BACKGROUND_PROMPT
 
 
