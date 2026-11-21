@@ -1,7 +1,7 @@
 /* Page parts used across the settings, people, email and care screens (from screens-final):
    big title rows, section labels, status pills, small pill buttons, frosted row cards and stat tiles. */
+import { goUp } from './navState';
 import { CountText } from './Animations';
-import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Glass, IconButton } from './Glass';
@@ -10,7 +10,7 @@ import { color as C, font, type } from './tokens';
 
 const ICON_NAMES: Record<string, string> = { dots: 'More options', mail: 'Email', phone: 'Call', close: 'Clear', send: 'Send', user: 'Contacts', refresh: 'Refresh', search: 'Search' };
 
-const goBack = (to?: string) => () => { if (router.canGoBack()) router.back(); else router.replace((to ?? '/(tabs)') as never); };
+const goBack = (to?: string) => () => goUp(to);
 
 /* Back button + large one-line title in the same row (Notifications, Security, Contacts, Edit profile). */
 export function BigTop({ title, backTo, right, sub }: { title: string; backTo?: string; right?: ReactNode; sub?: string }) {

@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpinWheel, haptic } from './Animations';
+import { useGlobalBarVisible } from './navState';
 import { BACKGROUNDS, type BackgroundName } from './backgrounds';
 import { agentGradient, agentStops, color as C, space } from './tokens';
 
@@ -25,8 +26,10 @@ export function Screen({ bg, agent, chat, mistTop, nav = true, dock, children, s
   } : undefined;
   const ins = useSafeAreaInsets();
   const kb = useKeyboardOpen();
+  const globalBar = useGlobalBarVisible();
   /* while the keyboard is open the bottom bar is hidden, so the content sits right above the keyboard */
-  const bottom = kb ? 10 : (nav ? BAR_SPACE : 12) + ins.bottom * (nav ? 0.5 : 1);
+  const withBar = nav || globalBar;
+  const bottom = kb ? 10 : (withBar ? BAR_SPACE : 12) + ins.bottom * (withBar ? 0.5 : 1);
   return (
     <View style={{ flex: 1, backgroundColor: agent || chat ? '#000' : C.mist }}>
       {bg ? <Image source={BACKGROUNDS[bg]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '55%' }} transition={450} accessible={false} /> : null}

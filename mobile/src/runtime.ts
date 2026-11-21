@@ -223,12 +223,20 @@ export function getMobileRuntime(): Promise<MobileRuntime> {
       set: (key: string, value: string) => SecureStore.setItemAsync(key, value),
       remove: (key: string) => SecureStore.deleteItemAsync(key),
     };
-    const files = await import('expo-file-system');
-    const marker = new files.File(files.Paths.document, 'steer-install-v1');
-    await ensureInstallMarker(secure, {
-      read: async () => marker.exists ? marker.text() : null,
-      write: async (value) => { marker.create({ overwrite: true }); await marker.write(value); },
-    }, newId);
+    if (Platform.OS === 'web') {
+      // Browsers have no app document folder; the marker lives in this site's storage instead.
+      await ensureInstallMarker(secure, {
+        read: async () => { try { return localStorage.getItem('steer.install-marker'); } catch { return null; } },
+        write: async (value) => { try { localStorage.setItem('steer.install-marker', value); } catch { /* private mode */ } },
+      }, newId);
+    } else {
+      const files = await import('expo-file-system');
+      const marker = new files.File(files.Paths.document, 'steer-install-v1');
+      await ensureInstallMarker(secure, {
+        read: async () => marker.exists ? marker.text() : null,
+        write: async (value) => { marker.create({ overwrite: true }); await marker.write(value); },
+      }, newId);
+    }
     const savedUrl = await SecureStore.getItemAsync(SERVER_KEY);
     const api = new ApiClient(savedUrl ?? defaultServerUrl(), new SecureSessionVault(), globalThis.fetch, __DEV__);
     const activation = new DeviceActivation(api, secure, newId, { platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',

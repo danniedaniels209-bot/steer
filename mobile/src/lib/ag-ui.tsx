@@ -3,10 +3,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { CountText, haptic } from '@/ui/Animations';
-import { useAdminMode } from '@/me/adminMode';
+import { useHideGlobalBar } from '@/ui/navState';
 import { ApiClient } from '@/api/client';
 import { FindApi } from '@/api/find';
 import { LearnApi } from '@/api/learn';
@@ -16,6 +16,7 @@ import { PlanApi } from '@/api/plan';
 import { NAIRA, ShopApi, describeDataError, formatNairaCents } from '@/api/shop';
 import { SecureSessionVault } from '@/auth/vault';
 import { getMobileRuntime } from '@/runtime';
+
 import {
   BottomBar,
   Card,
@@ -37,6 +38,9 @@ import {
   useOverlay,
   type BackgroundName,
   type IconName, TypingInput } from '@/ui';
+
+/* Decorative icons are hidden from screen readers; browsers take aria-hidden, phones take accessible={false}. */
+const ICON_A11Y = Platform.OS === 'web' ? ({ 'aria-hidden': true } as object) : { accessible: false };
 
 const EXTRA_PATHS: Record<string, string> = {
   store: '<path d="M4 10.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-8.5"/><path d="M3 10.5 4.6 5.5A1.5 1.5 0 0 1 6 4.5h12a1.5 1.5 0 0 1 1.4 1l1.6 5a2.3 2.3 0 0 1-4.2 1 2.3 2.3 0 0 1-4.8 0 2.3 2.3 0 0 1-4.8 0 2.3 2.3 0 0 1-4.2-1Z"/><path d="M9.5 20.5v-5h5v5"/>',
@@ -86,7 +90,7 @@ export function AgIcon({ name, size = 20, color = C.ink }: { name: AgIconName; s
   if (custom) {
     const body = custom.replace(/currentColor/g, color);
     const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-    return <SvgXml xml={xml} width={size} height={size} accessible={false} />;
+    return <SvgXml xml={xml} width={size} height={size} {...ICON_A11Y} />;
   }
   return <Icon name={name as IconName} size={size} color={color} />;
 }
@@ -183,7 +187,7 @@ export function AgScreen({
   ctaDisabled?: boolean;
   children: ReactNode;
 }) {
-  const { active: adminMode } = useAdminMode();
+  useHideGlobalBar(hideBar);
   return (
     <View style={{ flex: 1 }}>
       <Screen
@@ -200,7 +204,6 @@ export function AgScreen({
           <View style={{ gap: 6, marginTop: 6, paddingBottom: 4, flex: hideBar ? 1 : undefined }}>{children}</View>
         </Page>
       </Screen>
-      {!adminMode && !inTabs && !hideBar ? <SubScreenBottomBar tab={tab} /> : null}
     </View>
   );
 }

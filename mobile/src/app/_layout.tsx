@@ -5,6 +5,7 @@ import { InterTight_600SemiBold, InterTight_700Bold } from '@expo-google-fonts/i
 import { useFonts } from 'expo-font';
 import { requireOptionalNativeModule } from 'expo';
 import { Stack, router } from 'expo-router';
+import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -15,6 +16,7 @@ import { startIncomingCallListener } from '@/calls/incoming';
 import { loadTodayShown } from '@/ui/Animations';
 import { FeatureRouteNotice } from '@/features/FeatureRouteNotice';
 import { AdminModeFrame } from '@/me/AdminModeFrame';
+import { GlobalBottomBar } from '@/ui/AppNav';
 import { getMobileRuntime, type MobileRuntime } from '@/runtime';
 import { GuideProvider, OverlayProvider, color } from '@/ui';
 
@@ -31,7 +33,9 @@ export default function RootLayout() {
     void getMobileRuntime().then(async (instance) => {
       if (disposed) return;
       runtime = instance;
-      await instance.start();
+      // Offline storage can be missing (the web version, or a phone short on space): carry on online-only.
+      try { await instance.start(); }
+      catch (e) { console.warn('STEER offline storage unavailable; working online only:', e instanceof Error ? e.message : String(e)); }
       // ring when someone calls while the app is open
       if (!disposed) stopCalls = startIncomingCallListener(instance.api, (id) => router.push(`/calls/${id}` as never));
       // over-the-air updates and the version policy (does nothing in development or when updates are off)
@@ -40,8 +44,8 @@ export default function RootLayout() {
         void startAppUpdateChecks().then((stop) => { if (disposed) stop(); else stopUpdates = stop; }).catch(() => {});
       }
       // Android drops a force-stopped app's scheduled reminders; re-register today's day-plan reminders after start-up.
-      await rearmTodayReminders();
-    }).catch(() => { console.error('STEER local data initialization failed'); });
+      if (Platform.OS !== 'web') await rearmTodayReminders().catch(() => {});
+    }).catch((e) => { console.error('STEER could not start:', e instanceof Error ? e.message : String(e)); });
     return () => { disposed = true; runtime?.stop(); stopUpdates?.(); stopCalls?.(); };
   }, []);
 
@@ -54,6 +58,7 @@ export default function RootLayout() {
           <AdminModeFrame>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.mist }, animation: 'slide_from_right' }} />
           </AdminModeFrame>
+          <GlobalBottomBar />
           <FeatureRouteNotice />
           <UpdateNotice />
         </GuideProvider>

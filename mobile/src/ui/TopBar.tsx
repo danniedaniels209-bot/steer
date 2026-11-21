@@ -1,7 +1,7 @@
 /* Top bars from the final images:
    - StTop: round back (or close), small STEER mark, round menu ("Where to?").
    - TitleTop: round back, a title (Briefing, Questions, Drafts, Captures...), optional right buttons. */
-import { router } from 'expo-router';
+import { goUp } from './navState';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { IconButton } from './Glass';
@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 import { useGuide } from './Guide';
 import { color as C, font, space } from './tokens';
 
-const back = (to?: string) => () => (to ? router.navigate(to as never) : router.canGoBack() ? router.back() : router.navigate('/' as never));
+const back = (to?: string) => () => goUp(to);
 
 export function SteerMark({ dark }: { dark?: boolean }) {
   return (

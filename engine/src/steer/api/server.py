@@ -38,6 +38,13 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     from steer.admin.feature_gate import gate_request
     app.middleware("http")(gate_request)
+    # Browser access only for the listed web addresses (added last = outermost, so preflights are answered first).
+    origins = [o.strip().rstrip("/") for o in (getattr(ctx.settings, "cors_origins", "") or "").split(",") if o.strip()]
+    if origins:
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"],
+                           allow_credentials=False, max_age=600)  # bearer tokens, never cookies
     from .prototype import mount as mount_prototype
 
     mount_prototype(app)  # development only: the design prototype at /prototype, using this engine

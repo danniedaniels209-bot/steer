@@ -208,6 +208,9 @@ class Settings(SteerBaseSettings):
     database_url: str = "sqlite+aiosqlite:///./steer.db"
     providers_file: str = "providers.json"
     api_token: str = "dev-token"
+    # Web addresses allowed to call this engine from a browser (comma-separated, e.g. http://localhost:8082).
+    # Empty = no browser access; the phone app is not a browser and does not need this.
+    cors_origins: str = ""
     default_model: str = "smart"
     request_timeout_s: float = 60.0
     # Safety ceiling only: STEER stops by itself when the task is done, when it needs to ask, or when it loops.

@@ -30,7 +30,8 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   me: { label: 'Me', icon: 'me' },
 };
 
-export function BottomBar({ state, emitter, navigateToTab, needs = 0 }: BottomTabBarProps & { needs?: number }) {
+/** `reselect`: tapping the lit section still goes to its main screen (used by the app-wide bar on sub-screens). */
+export function BottomBar({ state, emitter, navigateToTab, needs = 0, reselect = false }: BottomTabBarProps & { needs?: number; reselect?: boolean }) {
   const shopEnabled = useFeatureFlag('shop');
   const ins = useSafeAreaInsets();
   const typing = useKeyboardOpen();
@@ -51,7 +52,7 @@ export function BottomBar({ state, emitter, navigateToTab, needs = 0 }: BottomTa
             haptic.tap();
             if (route.name === 'steer') setSpins((n) => n + 1);
             const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (activeName !== route.name && !e.defaultPrevented) navigateToTab(route.key);
+            if ((reselect || activeName !== route.name) && !e.defaultPrevented) navigateToTab(route.key);
           };
           if (route.name === 'steer') {
             const label = needs ? `STEER, ${needs} ${needs === 1 ? 'needs' : 'need'} your OK` : 'STEER';
