@@ -97,12 +97,14 @@ export default function HabitsScreen() {
               right={
                 <Pressable
                   onPress={() => void checkIn(h.id)}
+                  hitSlop={4}
                   accessibilityRole="button"
                   accessibilityState={{ checked: !!checked[h.id] }}
                   accessibilityLabel={checked[h.id] ? `${h.title}, checked in today` : `Check in ${h.title}`}
                   style={{
-                    minHeight: 40,
-                    paddingHorizontal: 10,
+                    minHeight: 48,
+                    minWidth: 48,
+                    paddingHorizontal: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     gap: 4,

@@ -1,6 +1,7 @@
 // matches screens-final/S25-Stock.jpg
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Platform, RefreshControl } from 'react-native';
 import type { ShopProduct, StockMovement } from '@/api/shop';
 import {
   AgCard,
@@ -24,19 +25,19 @@ export default function StockScreen() {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'inv' | 'mov'>('inv');
   const [filter, setFilter] = useState<'cat' | 'all' | 'low' | 'out'>('all');
+  const [refreshing, setRefreshing] = useState(false);
 
-  const loadAll = useCallback(() => {
-    void Promise.all([
+  const loadAll = useCallback(() => Promise.all([
       shop.listProducts().catch(() => []),
       shop.listStockMovements().catch(() => []),
     ]).then(([p, m]) => {
-      setProducts(p);
-      setMovements(m);
-    });
-  }, [shop]);
+    setProducts(p);
+    setMovements(m);
+  }), [shop]);
+  const refresh = () => { setRefreshing(true); void loadAll().finally(() => setRefreshing(false)); };
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   const filteredProducts = useMemo(() => {
@@ -81,6 +82,7 @@ export default function StockScreen() {
       headline={['Stock', 'and movements.']}
       ctaLabel="Add product"
       onCtaPress={() => router.navigate('/shop/product/new' as never)}
+      scroll={false}
     >
       <TipTarget
         tip={{
@@ -125,9 +127,13 @@ export default function StockScreen() {
       </TipTarget>
 
       {tab === 'inv' ? (
-        <AgCard title="Inventory">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((p, idx) => {
+        <AgCard title="Inventory" style={{ flex: 1 }}>
+          <FlatList data={filteredProducts} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}
+            keyExtractor={(p) => p.id} initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+            ListEmptyComponent={<AgRow first icon="box" title="Product" sub="SKU — · Stock 0 · Status —" value={`${NAIRA}0`} />}
+            renderItem={({ item: p, index: idx }) => {
               const qty = Number(p.stock_qty ?? p.quantity ?? 0);
               const st =
                 qty <= 0
@@ -146,41 +152,34 @@ export default function StockScreen() {
                   onPress={() => router.navigate(`/shop/product/${encodeURIComponent(p.id)}` as never)}
                 />
               );
-            })
-          ) : (
-            <AgRow
-              first
-              icon="box"
-              title="Product"
-              sub="SKU — · Stock 0 · Status —"
-              value={`${NAIRA}0`}
-            />
-          )}
+            }} />
         </AgCard>
       ) : null}
 
-      <AgCard title="Movement log">
-        {movements.length > 0 ? (
-          movements.slice(0, 8).map((m, idx) => (
+      {tab === 'mov' ? <AgCard title="Movement log" style={{ flex: 1 }}>
+        <FlatList data={movements} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}
+          keyExtractor={(m, idx) => m.id ?? String(idx)} initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+          renderItem={({ item: m, index: idx }) => (
             <AgRow
-              key={m.id ?? String(idx)}
               first={idx === 0}
               icon="history"
               title={m.product_name || m.reason || m.kind || 'Movement'}
               sub={m.created_at || 'Recorded'}
               value={String(m.delta ?? m.qty ?? 0)}
             />
-          ))
-        ) : (
+          )}
+          ListEmptyComponent={
           <AgRow
             first
             icon="history"
             title="No movements"
             sub="Stock in, sales, adjustments and waste."
             chev
-          />
-        )}
-      </AgCard>
+          />}
+        />
+      </AgCard> : null}
     </AgScreen>
   );
 }

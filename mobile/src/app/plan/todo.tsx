@@ -116,7 +116,7 @@ export default function PlanTodoSheetScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 11,
-                    minHeight: 46,
+                    minHeight: 48,
                     paddingVertical: 5,
                   }}
                 >
@@ -135,7 +135,7 @@ export default function PlanTodoSheetScreen() {
               );
             })
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingVertical: 5 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 48, paddingVertical: 5 }}>
               <View
                 style={{
                   width: 34,
@@ -160,17 +160,17 @@ export default function PlanTodoSheetScreen() {
           onPress={addStep}
           accessibilityRole="button"
           accessibilityLabel="Add a step"
-          style={{ minHeight: 44, justifyContent: 'center', marginTop: 6 }}
+          style={{ minHeight: 48, justifyContent: 'center', marginTop: 6 }}
         >
           <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.orangeInk }}>+ Add a step</Text>
         </Pressable>
 
         <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.08)', marginTop: 6, paddingTop: 8, gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
             <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink }}>Hide finished steps</Text>
             <Switch value={hideDone} onValueChange={setHideDone} trackColor={{ true: C.orange, false: 'rgba(0,0,0,0.18)' }} />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
             <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink }}>Let STEER finish the rest</Text>
             <Switch value={letSteerFinish} onValueChange={setLetSteerFinish} trackColor={{ true: C.orange, false: 'rgba(0,0,0,0.18)' }} />
           </View>
@@ -190,7 +190,7 @@ export default function PlanTodoSheetScreen() {
           onPress={() => router.navigate('/dayplan' as never)}
           accessibilityRole="button"
           accessibilityLabel="Cancel"
-          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
+          style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
         >
           <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink3 }}>Cancel</Text>
         </Pressable>

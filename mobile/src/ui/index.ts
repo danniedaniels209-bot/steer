@@ -1,6 +1,6 @@
 /* The STEER design kit for the phone app. Import everything from '@/ui'. */
 export * from './tokens';
-export { Icon, type IconName } from './Icon';
+export { Icon, ICON_PATHS, type IconName } from './Icon';
 export { BACKGROUNDS, type BackgroundName } from './backgrounds';
 export { Glass, Card, Row, IconButton, Chip, Chips } from './Glass';
 export { GoButton } from './GoButton';
@@ -14,7 +14,7 @@ export { EmptyState, OfflineState, ErrorState, Skeleton, Lift } from './State';
 export { useReducedMotion, motion } from './motion';
 export { useEngine, DataView, call, engine, ago, dayGroup, humanize, dataOf, LoadNote, dash, type Load } from './data';
 export { Field, ToggleRow, Segmented, TextLink, PasswordRules } from './Form';
-export { BigTop, BackTitle, SectionLabel, Pill, SmallButton, RowCard, Stats } from './Parts';
+export { BigTop, BackTitle, SectionLabel, Pill, OverdueChip, SmallButton, RowCard, Stats } from './Parts';
 export { TypedName, PageStreak, RiseIn, Wordmark, StepIn, afterHeadline } from './OnboardingMotion';
 export { TypingInput, type TypingInputProps } from './TypingInput';
 export { haptic, DrawTick, TaskCheck, StrikeText, SwipeRow, CountUp, RowIn, Rings, DrawIn, KnobState, LaunchWheel, LoadingStreak, OrbSheen, Settled, TabLine, TurnWheel } from './Animations';

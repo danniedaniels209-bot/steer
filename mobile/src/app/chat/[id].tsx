@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { peopleApi, type PeopleMessage, type PeopleRoom } from '@/api/people';
 import {
   GoButton, Glass, Icon, LoadNote, Page, Screen, TipTarget, TypingInput, call, color as C, dataOf, font, knobGradient, useEngine, useOverlay, type IconName,
@@ -124,7 +124,7 @@ export default function ConversationScreen() {
   );
 
   return (
-    <Screen bg="messages" mistTop nav={false} dock={dock}>
+    <Screen bg="messages" mistTop nav={false} dock={dock} scroll={false}>
       <View style={{ paddingHorizontal: 12, paddingTop: 16 }}>
         <Glass strong radius={30} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 10 }}>
           <Round icon="back" label="Back to chats" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/chat' as never))} />
@@ -143,14 +143,28 @@ export default function ConversationScreen() {
       </View>
       <Page>
         <LoadNote loads={[room, page]} reload={() => { room.reload(); page.reload(); }} />
-        {page.state !== 'loading' && !messages.length ? <DayPill label="No messages yet" /> : null}
-        <View style={{ gap: 12, paddingTop: 4, paddingBottom: 12 }}>
-          {messages.map((m, i) => {
-            const day = dayOf(m.created_at), showDay = i === 0 || day !== dayOf(messages[i - 1]!.created_at);
+        <FlatList
+          inverted
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 16, flexGrow: 1 }}
+          data={[...messages].reverse()}
+          keyExtractor={(m) => m.id}
+          initialNumToRender={12}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={page.state === 'loading' && messages.length > 0}
+            onRefresh={() => { room.reload(); page.reload(); }} colors={[C.orange]} tintColor={C.orange} />}
+          ListEmptyComponent={page.state !== 'loading' ? <DayPill label="No messages yet" /> : undefined}
+          renderItem={({ item: m, index: i }) => {
+            const originalIndex = messages.length - 1 - i;
+            const day = dayOf(m.created_at);
+            const showDay = originalIndex === 0 || day !== dayOf(messages[originalIndex - 1]!.created_at);
             const own = m.user_id === uid;
             const read = m.read_by.some((u) => u !== uid);
             return (
-              <View key={m.id}>
+              <View style={{ marginBottom: 12 }}>
                 {showDay ? <DayPill label={day} /> : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: own ? 'flex-end' : 'flex-start', gap: 0 }}>
                   <Bubble message={m} own={own} read={read} docs={dataOf(docs) ?? {}} selected={sel === m.id} sender={r?.kind === 'group' && !own ? r.members.find((x) => x.user_id === m.user_id)?.display_name : undefined}
@@ -167,8 +181,8 @@ export default function ConversationScreen() {
                 </View>
               </View>
             );
-          })}
-        </View>
+          }}
+        />
       </Page>
     </Screen>
   );

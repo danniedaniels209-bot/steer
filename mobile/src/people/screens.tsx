@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, Share, Switch, Text, View } from 'react-native';
+import { FlatList, Linking, Platform, Pressable, RefreshControl, Share, Switch, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { peopleApi, type PeopleConnection, type PeopleRoom, type PublicPerson } from '@/api/people';
 import { spacesApi, type Space } from '@/api/spaces';
@@ -17,7 +17,7 @@ import { useInternetCall } from '@/calls/useInternetCall';
 import type { Identity } from '@/nearby/crypto';
 import { getNearby, pairedPeers, stopNearby, type Nearby } from '@/nearby/session';
 import {
-  BackTitle, BigTop, Card, Field, Glass, GoButton, Headline, Icon, LoadNote, Page, Pill, Row, RowCard, Screen, SectionLabel,
+  BackTitle, BigTop, Card, Field, Glass, GoButton, Headline, Icon, LoadNote, OverdueChip, Page, Pill, Row, RowCard, Screen, SectionLabel,
   Segmented, SmallButton, StTop, TipTarget, ago, call, color as C, dash, dataOf, font, humanize, type, useEngine, useOverlay, type IconName,
 } from '@/ui';
 
@@ -129,28 +129,34 @@ export function ContactsScreen() {
           onConfirm: async () => { await call((api) => api.request(`/v1/contacts/${c.id}/interactions`, { method: 'POST', body: { channel: 'other', summary: f.summary.trim() } })); all.reload(); st.reload(); return 'Logged'; } }); }} /></> : null}
     </View>)); };
   return (
-    <Screen bg="contacts" mistTop nav={false} dock={<GoButton light label="Log interaction" onPress={() => log()} />}>
+    <Screen bg="contacts" mistTop nav={false} dock={<GoButton light label="Log interaction" onPress={() => log()} />} scroll={false}>
       <BigTop title="Contacts" backTo="/connections" right={<View style={{ flexDirection: 'row', gap: 6 }}><SmallButton label="" name="Add contact" icon="plus" onPress={add} /><SmallButton label="Import" icon="down" tone="dark" onPress={() => void importFile().catch((e: Error) => o.toast(e.message))} /></View>} />
       <Page>
         <Field icon="search" value={q} onChange={setQ} placeholder="Search contacts..." />
         <View style={{ flexDirection: 'row', marginTop: 10 }}><SmallButton label={stale ? `Stale (${staleIds.size})` : 'All · Stale'} icon="list" tone={stale ? 'dark' : 'outline'} onPress={() => setStale(!stale)} /></View>
         <LoadNote loads={[all]} reload={all.reload} />
-        {all.state === 'ok' && list.length === 0 ? <RowCard icon="user" title={stale ? 'Nobody is overdue' : 'No contacts yet'} sub={stale ? 'Contacts you have not spoken to in a while appear here.' : 'Add or import the people you work with.'} /> : null}
-        {list.map((c) => {
+        <FlatList data={list} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}
+          keyExtractor={(c) => c.id} initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={all.state === 'loading' && list.length > 0} onRefresh={() => { all.reload(); st.reload(); }} colors={[C.orange]} tintColor={C.orange} />}
+          ListEmptyComponent={all.state === 'ok' ? <RowCard icon="user" title={stale ? 'Nobody is overdue' : 'No contacts yet'} sub={stale ? 'Contacts you have not spoken to in a while appear here.' : 'Add or import the people you work with.'} /> : undefined}
+          renderItem={({ item: c }) => {
           const due = staleIds.has(c.id);
           return (
-            <Glass key={c.id} strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 10, borderWidth: due ? 1.5 : 0, borderColor: 'rgba(255,91,18,0.45)' }}>
+            <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 10, borderWidth: due ? 1.5 : 0, borderColor: 'rgba(255,91,18,0.45)' }}>
               <Avatar text={initials(c.name)} />
-              <Pressable style={{ flex: 1 }} onPress={() => log(c)} accessibilityRole="button" accessibilityLabel={`${c.name}, log an interaction`}>
-                <Text style={type.rowTitle}>{c.name}</Text>
+              <Pressable style={{ flex: 1 }} onPress={() => log(c)} accessibilityRole="button" accessibilityLabel={`${c.name}${due ? ', Overdue' : ''}, log an interaction`}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Text style={type.rowTitle}>{c.name}</Text>
+                  {due ? <OverdueChip /> : null}
+                </View>
                 <Text style={type.rowSub} numberOfLines={1}>{(c.roles ?? []).join(' · ') || '—'}</Text>
                 <Text style={[type.rowSub, { fontSize: 12 }]}>{due ? 'Follow-up due · ' : ''}Last interaction {c.last_contact_at ? ago(c.last_contact_at) : '—'}</Text>
               </Pressable>
               {c.email ? <SmallButton label="" icon="mail" onPress={() => void Linking.openURL(`mailto:${c.email}`)} /> : null}
               {c.phone ? <SmallButton label="" icon="phone" onPress={() => void Linking.openURL(`tel:${c.phone}`)} /> : null}
             </Glass>);
-        })}
-        <View style={{ height: 16 }} />
+          }} />
       </Page>
     </Screen>
   );
@@ -167,6 +173,10 @@ export function ConnectionsScreen() {
   const reload = () => { acc.reload(); pen.reload(); blk.reload(); };
   const pending = dataOf(pen) ?? [];
   const rows: PeopleConnection[] = tab === 'connections' ? dataOf(acc) ?? [] : tab === 'incoming' ? pending.filter((p) => p.direction !== 'outgoing') : tab === 'outgoing' ? pending.filter((p) => p.direction === 'outgoing') : [];
+  const visibleRows: ({ kind: 'found'; item: PublicPerson } | { kind: 'blocked'; item: { user_id: string; handle?: string; display_name?: string } } | { kind: 'connection'; item: PeopleConnection })[] =
+    found ? found.map((item) => ({ kind: 'found', item }))
+      : tab === 'blocked' ? (dataOf(blk) ?? []).map((item) => ({ kind: 'blocked', item }))
+      : rows.map((item) => ({ kind: 'connection', item }));
   const search = async () => {
     const h = q.trim().replace(/^@/, ''); if (h.length < 3) return o.toast('Enter at least 3 characters of a STEER ID');
     try { setFound(await call((api) => peopleApi.search(api, h))); } catch (e) { o.toast((e as Error).message); }
@@ -182,20 +192,32 @@ export function ConnectionsScreen() {
   const callP = (p: PeopleConnection) => o.confirm({ title: `Call @${p.handle}?`, note: 'Their phone rings in STEER.', lines: [['To', p.display_name || `@${p.handle}`], ['Type', 'Voice, over the internet']], confirm: 'Call',
     onConfirm: async () => { await startCall(p.handle, p.user_id); return 'Calling'; } });
   return (
-    <Screen bg="contacts" mistTop nav={false}>
+    <Screen bg="contacts" mistTop nav={false} scroll={false}>
       <BigTop title="Connections" backTo="/chat" right={<SmallButton label="" icon="user" onPress={go('/contacts')} />} />
       <Page>
         <Segmented options={[['connections', 'Connections'], ['incoming', 'Incoming'], ['outgoing', 'Outgoing'], ['blocked', 'Blocked']]} value={tab} onChange={setTab} />
         <Field icon="search" value={q} onChange={setQ} placeholder="Find a STEER ID" auto="none" right={<SmallButton label="Find" tone="dark" onPress={() => void search()} />} />
-        {found ? (found.length ? found.map((p) => <RowCard key={p.handle} icon="user" title={p.display_name || `@${p.handle}`} sub={`@${p.handle}${p.bio ? ` · ${p.bio}` : ''}`} right={<SmallButton label="Connect" tone="dark" onPress={() => o.confirm({ title: `Send @${p.handle} a connection request?`, note: 'They see your request. No message is sent.', lines: [['STEER ID', `@${p.handle}`]], confirm: 'Send request',
-          onConfirm: async () => { await call((api) => peopleApi.requestConnection(api, p.handle, p.connect_token)); setFound(null); reload(); return 'Request sent'; } })} />} />)
-          : <RowCard icon="search" title="No one found" sub="Check the STEER ID and try again." />) : null}
         <LoadNote loads={[acc, pen]} reload={reload} />
-        {tab === 'blocked' ? ((dataOf(blk) ?? []).length ? (dataOf(blk) ?? []).map((b) => <RowCard key={b.user_id} icon="shield" title={b.display_name || (b.handle ? `@${b.handle}` : 'Blocked person')} right={<SmallButton label="Unblock" onPress={() => o.confirm({ title: 'Unblock?', lines: [['Person', b.display_name || dash(b.handle)]], confirm: 'Unblock',
-          onConfirm: async () => { await call((api) => api.request(`/v1/people/blocks/${b.user_id}`, { method: 'DELETE' })); reload(); return 'Unblocked'; } })} />} />) : <RowCard icon="shield" title="Nobody blocked" />) : null}
-        {tab !== 'blocked' && rows.length === 0 ? <RowCard icon="user" title={tab === 'connections' ? 'No connections yet' : tab === 'incoming' ? 'No incoming requests' : 'No outgoing requests'} sub="Find people by their STEER ID above." /> : null}
-        {rows.map((p) => (
-          <Glass key={p.id} strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10, borderWidth: tab === 'incoming' ? 1.5 : 0, borderColor: 'rgba(255,91,18,0.4)' }}>
+        <FlatList data={visibleRows} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}
+          keyExtractor={(entry) => entry.kind === 'found' ? `found:${entry.item.handle}` : entry.kind === 'blocked' ? `blocked:${entry.item.user_id}` : entry.item.id}
+          initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={(acc.state === 'loading' || pen.state === 'loading') && visibleRows.length > 0}
+            onRefresh={reload} colors={[C.orange]} tintColor={C.orange} />}
+          ListEmptyComponent={found ? <RowCard icon="search" title="No one found" sub="Check the STEER ID and try again." />
+            : tab === 'blocked' ? <RowCard icon="shield" title="Nobody blocked" />
+            : <RowCard icon="user" title={tab === 'connections' ? 'No connections yet' : tab === 'incoming' ? 'No incoming requests' : 'No outgoing requests'} sub="Find people by their STEER ID above." />}
+          renderItem={({ item: entry }) => entry.kind === 'found' ? <RowCard icon="user"
+            title={entry.item.display_name || `@${entry.item.handle}`}
+            sub={`@${entry.item.handle}${entry.item.bio ? ` · ${entry.item.bio}` : ''}`}
+            right={<SmallButton label="Connect" tone="dark" onPress={() => o.confirm({ title: `Send @${entry.item.handle} a connection request?`, note: 'They see your request. No message is sent.', lines: [['STEER ID', `@${entry.item.handle}`]], confirm: 'Send request',
+              onConfirm: async () => { await call((api) => peopleApi.requestConnection(api, entry.item.handle, entry.item.connect_token)); setFound(null); reload(); return 'Request sent'; } })} />} />
+            : entry.kind === 'blocked' ? <RowCard icon="shield"
+            title={entry.item.display_name || (entry.item.handle ? `@${entry.item.handle}` : 'Blocked person')}
+            right={<SmallButton label="Unblock" onPress={() => o.confirm({ title: 'Unblock?', lines: [['Person', entry.item.display_name || dash(entry.item.handle)]], confirm: 'Unblock',
+              onConfirm: async () => { await call((api) => api.request(`/v1/people/blocks/${entry.item.user_id}`, { method: 'DELETE' })); reload(); return 'Unblocked'; } })} />} /> : (() => {
+            const p = entry.item;
+            return <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10, borderWidth: tab === 'incoming' ? 1.5 : 0, borderColor: 'rgba(255,91,18,0.4)' }}>
             <Avatar text={initials(p.display_name || p.handle)} />
             <View style={{ flex: 1 }}><Text style={type.rowTitle} numberOfLines={1}>@{p.handle}</Text><Text style={type.rowSub} numberOfLines={1}>{tab === 'incoming' ? 'Incoming request' : tab === 'outgoing' ? 'Request sent' : p.display_name || 'Connected'}</Text></View>
             {tab === 'connections' ? <><SmallButton label="" name={`Message @${p.handle}`} icon="chat" onPress={() => void openDirect(p.handle).catch((e: Error) => o.toast(e.message))} /><SmallButton label="" name={`Call @${p.handle}`} icon="phone" onPress={() => callP(p)} /><SmallButton label="" name="More options" icon="dots" onPress={() => more(p)} /></>
@@ -203,8 +225,8 @@ export function ConnectionsScreen() {
                 <View style={{ gap: 10 }}><Text style={type.body}>{p.display_name || `@${p.handle}`} wants to connect with you on STEER.</Text>
                   <GoButton label="Accept" onPress={() => { close(); decide(p, 'accept'); }} /><GoButton light label="Decline" onPress={() => { close(); decide(p, 'decline'); }} /></View>))} /></>
               : <SmallButton label="Cancel" onPress={() => decide(p, 'cancel')} />}
-          </Glass>))}
-        <View style={{ height: 16 }} />
+          </Glass>;
+          })()} />
       </Page>
     </Screen>
   );

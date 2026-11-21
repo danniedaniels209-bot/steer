@@ -61,6 +61,7 @@ ENGINES = [
     "opportunities",
     "support",
     "support_channels",
+    "usage",
     # Claude: @steer in chats (needs people and the agent runtime)
     "chatbridge",
     # Claude: platform admin, devices, app updates

@@ -338,6 +338,13 @@ async def delete_all_memories(
     if category is not None:
         stmt = stmt.where(MemoryItem.category == _normalize_category(category))
     res = await session.execute(stmt)
+    if category is None:
+        try:
+            from steer.usage.service import reset_user_usage
+
+            await reset_user_usage(session, user_id, clear_pins=True)
+        except Exception:  # noqa: BLE001
+            pass
     await session.commit()
     return int(res.rowcount or 0)
 

@@ -1,7 +1,7 @@
 // matches screens-final/S24-Sale-POS.jpg
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 import type { ShopProduct } from '@/api/shop';
 import {
   AgCard,
@@ -17,7 +17,8 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { TipTarget, color as C, font } from '@/ui';
+import { GoButton, TipTarget, color as C, font } from '@/ui';
+import { checkoutDockState } from '@/shop/checkoutDock';
 
 export default function SalePosScreen() {
   const { shop } = useSteerApis();
@@ -30,6 +31,7 @@ export default function SalePosScreen() {
   const [customerId, setCustomerId] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [autoPromo, setAutoPromo] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +80,15 @@ export default function SalePosScreen() {
 
   const taxCents = Math.round((subtotalCents * taxBps) / 10000);
   const totalCents = subtotalCents + taxCents;
+  const checkout = checkoutDockState(cart, totalCents);
+  const refreshProducts = () => {
+    setRefreshing(true);
+    void Promise.all([shop.listProducts(), shop.getProfile()]).then(([prods, profile]) => {
+      setProducts(prods);
+      setTaxBps(Number(profile?.tax_rate_bps ?? 0));
+    }).catch((error: unknown) => o.toast(describeDataError(error).message))
+      .finally(() => setRefreshing(false));
+  };
 
   const handleBarcodeSubmit = () => {
     const q = query.trim().toLowerCase();
@@ -159,9 +170,17 @@ export default function SalePosScreen() {
       tab="shop"
       backTo="/shop"
       headline={['New sale', 'at the counter.']}
-      ctaLabel="Review payment"
-      onCtaPress={reviewPayment}
+      scroll={false}
+      dock={<View style={{ gap: 8 }}>
+        <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink, textAlign: 'center' }}>{checkout.summary}</Text>
+        <GoButton label={checkout.action} onPress={reviewPayment} disabled={checkout.disabled} />
+      </View>}
     >
+      <FlatList data={filtered} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 18 }}
+        keyExtractor={(p) => p.id} initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshProducts} colors={[C.orange]} tintColor={C.orange} />}
+        ListHeaderComponent={<View style={{ gap: 6 }}>
       <AgCard>
         <AgRow first icon="store" title="Register" sub="Shift —" />
       </AgCard>
@@ -262,8 +281,8 @@ export default function SalePosScreen() {
               </Pressable>
             }
           />
-        ) : filtered.length > 0 ? (
-          filtered.slice(0, 6).map((p, idx) => {
+        ) : Object.keys(cart).length > 0 ? (
+          products.filter((p) => (cart[p.id] ?? 0) > 0).map((p, idx) => {
             const qty = cart[p.id] ?? 0;
             return (
               <AgRow
@@ -328,6 +347,18 @@ export default function SalePosScreen() {
           value={formatNairaCents(subtotalCents)}
         />
       </AgCard>
+      </View>}
+        renderItem={({ item: p }) => <AgCard tight style={{ marginTop: 6 }}>
+          <AgRow first icon="box" title={p.name}
+            sub={`${p.unit || 'Unit'} · Unit ${formatNairaCents(p.unit_price_cents ?? 0)}`}
+            right={<Pressable onPress={() => setQty(p.id, 1)} accessibilityRole="button"
+              accessibilityLabel={`Add ${p.name} to cart`}
+              style={{ minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center',
+                borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.75)' }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 20, color: C.ink }}>+</Text>
+            </Pressable>} />
+        </AgCard>}
+        ListFooterComponent={<View style={{ gap: 6, paddingTop: 6 }}>
 
       <PillTray
         title="Customer and discounts"
@@ -408,6 +439,8 @@ export default function SalePosScreen() {
           { label: 'Transfer', selected: payMethod === 'transfer', onPress: () => setPayMethod('transfer') },
           { label: 'Split', disabled: true, onPress: () => {} },
         ]}
+      />
+      </View>}
       />
     </AgScreen>
   );

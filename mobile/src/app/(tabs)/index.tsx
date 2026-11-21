@@ -40,7 +40,8 @@ export default function Today() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, borderRadius: 999, paddingHorizontal: 8, backgroundColor: 'rgba(14,14,14,0.86)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
             {flags.tools ? <><Pressable onPress={() => go('/tools')} accessibilityRole="button" accessibilityLabel="All tools" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" color="#fff" /></Pressable>
             <View style={{ width: 1, height: 26, backgroundColor: 'rgba(255,255,255,0.25)' }} /></> : null}
-            <Pressable onPress={() => go('/steer')} accessibilityRole="button" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}>
+            <Pressable onPress={() => go('/search')} accessibilityRole="search" accessibilityLabel="Search STEER: find a tool or ask STEER" style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="search" size={18} color="rgba(255,255,255,0.72)" />
               <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, color: 'rgba(255,255,255,0.72)' }}>Find a tool or ask STEER</Text>
             </Pressable>
             <Pressable onPress={() => go('/steer/voice')} accessibilityRole="button" accessibilityLabel="Talk to STEER" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" color="#fff" /></Pressable>

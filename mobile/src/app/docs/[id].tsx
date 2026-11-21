@@ -113,11 +113,13 @@ export default function DocumentDetailScreen() {
           right={
             <Pressable
               onPress={() => o.toast('Open Library to upload an updated file')}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel="Edit title"
               style={{
-                minHeight: 40,
-                paddingHorizontal: 10,
+                minHeight: 48,
+                minWidth: 48,
+                paddingHorizontal: 12,
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',

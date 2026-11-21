@@ -144,6 +144,7 @@ export default function DayPlanScreen() {
     >
       <Pressable
         onPress={() => router.navigate('/' as never)}
+        hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel="Back"
       >
@@ -151,7 +152,8 @@ export default function DayPlanScreen() {
           strong
           radius={radius.pill}
           style={{
-            minHeight: 44,
+            minHeight: 48,
+            minWidth: 48,
             paddingHorizontal: 14,
             flexDirection: 'row',
             alignItems: 'center',
@@ -178,13 +180,14 @@ export default function DayPlanScreen() {
 
       <Pressable
         onPress={guide.openWhereTo}
+        hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel="Menu"
       >
         <Glass
           strong
-          radius={22}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          radius={24}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="dots" size={18} color={C.ink} />
         </Glass>
@@ -193,6 +196,7 @@ export default function DayPlanScreen() {
       <Pressable
         onPress={() => void finishPlan(true)}
         disabled={!dirty}
+        hitSlop={4}
         accessibilityRole="button"
         accessibilityState={{ disabled: !dirty }}
         accessibilityLabel="Done"
@@ -203,7 +207,8 @@ export default function DayPlanScreen() {
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{
-            minHeight: 44,
+            minHeight: 48,
+            minWidth: 48,
             paddingHorizontal: 14,
             borderRadius: radius.pill,
             flexDirection: 'row',

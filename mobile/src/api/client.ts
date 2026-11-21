@@ -226,6 +226,10 @@ export class ApiClient {
     this.serverUrl = normalized;
   }
 
+  /** Browsers refuse fetch() when it is called as a method of another object ("Illegal invocation"); phones don't mind.
+      Calling it detached works everywhere. */
+  private fetchFn(...args: Parameters<Fetcher>): ReturnType<Fetcher> { const f = this.fetcher; return f(...args); }
+
   private async send(path: string, options: RequestOptions, token?: string): Promise<Response> {
     if (!path.startsWith('/v1/') || path.includes('://')) throw new Error('Only STEER API paths are allowed');
     const controller = new AbortController();
@@ -234,7 +238,7 @@ export class ApiClient {
     if (options.signal?.aborted) controller.abort();
     const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
     try {
-      const response = await this.fetcher(this.serverUrl + path, {
+      const response = await this.fetchFn(this.serverUrl + path, {
         method: options.method ?? 'GET', signal: controller.signal,
         headers: { Accept: options.responseType === 'mp3' ? 'audio/mpeg' : 'application/json', ...(options.body === undefined || options.multipart ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -277,7 +281,7 @@ export class ApiClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5_000);
     try {
-      await this.fetcher(previousUrl + '/v1/auth/logout', {
+      await this.fetchFn(previousUrl + '/v1/auth/logout', {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: previous.refresh_token }),
       });

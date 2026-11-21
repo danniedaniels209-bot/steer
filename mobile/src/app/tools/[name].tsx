@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { DirectToolSpec } from '@/api/find';
 import type { JsonObject } from '@/api/types';
+import { getToolUsageStore, toolKeyForDirectTool } from '@/features/usage';
 import {
   AgCard,
   AgScreen,
@@ -77,6 +78,8 @@ export default function DirectToolRunnerScreen() {
     setResult(null);
     try {
       const res = await find.runTool(tool.name, args, confirmed);
+      const usageKey = toolKeyForDirectTool(tool.name, tool.engine);
+      if (usageKey) getToolUsageStore().recordToolUse(usageKey);
       setResult(res);
     } catch (e) {
       setRunErr(describeDataError(e).message);
@@ -185,7 +188,7 @@ export default function DirectToolRunnerScreen() {
                 onPress={() => setShowOpt((v) => !v)}
                 accessibilityRole="button"
                 accessibilityLabel={`More options (${optKeys.length})`}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+                style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 }}
               >
                 <Text style={{ fontFamily: font.bodySemi, fontSize: 13.5, color: C.ink2 }}>
                   {showOpt ? `Hide options (${optKeys.length})` : `More options (${optKeys.length})`}

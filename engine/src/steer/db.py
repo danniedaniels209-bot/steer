@@ -57,6 +57,7 @@ MODEL_MODULES = [
     "steer.opportunities.models",
     "steer.support.models",
     "steer.support_channels.models",
+    "steer.usage.models",
     "steer.search.userkeys",
     "steer.search.web",
     "steer.admin.models",

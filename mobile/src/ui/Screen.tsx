@@ -3,6 +3,7 @@
    primary action docked just above the bar. */
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +33,7 @@ export function Screen({ bg, agent, chat, mistTop, nav = true, dock, children, s
   const bottom = kb ? 10 : (withBar ? BAR_SPACE : 12) + ins.bottom * (withBar ? 0.5 : 1);
   return (
     <View style={{ flex: 1, backgroundColor: agent || chat ? '#000' : C.mist }}>
+      <StatusBar style={agent || chat ? 'light' : 'dark'} />
       {bg ? <Image source={BACKGROUNDS[bg]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '55%' }} transition={450} accessible={false} /> : null}
       {agent ? <LinearGradient colors={agentGradient} locations={agentStops} start={{ x: 0.3, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {chat ? <View style={[StyleSheet.absoluteFill, { borderWidth: 0, shadowColor: C.orange }]}>
@@ -47,7 +49,11 @@ export function Screen({ bg, agent, chat, mistTop, nav = true, dock, children, s
           {dock ? <View style={{ paddingHorizontal: space.gutter, paddingTop: 14, paddingBottom: bottom }}>{dock}</View> : null}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: bottom }}>{children}</View>
+        <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: dock ? 0 : bottom }}>
+          {/* fills the height so a virtualized list (FlatList) can scroll inside it, above the pinned dock */}
+          <View style={{ flex: 1 }}>{children}</View>
+          {dock ? <View style={{ paddingHorizontal: space.gutter, paddingTop: 14, paddingBottom: bottom }}>{dock}</View> : null}
+        </View>
       )}
       </KeyboardAvoidingView>
       {/* the phone's status bar keeps a soft strip of the screen's own colour, so scrolled content fades out under it */}

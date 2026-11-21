@@ -33,8 +33,8 @@ export function BackTitle({ title, sub, backTo, backLabel, right }: { title: str
     <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56 }}>
         {backLabel ? (
-          <Pressable onPress={goBack(backTo)} accessibilityRole="button" accessibilityLabel={`Back to ${backLabel}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.82)' }}>
+          <Pressable onPress={goBack(backTo)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Back to ${backLabel}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.82)' }}>
             <Icon name="back" size={18} /><Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink }}>{backLabel}</Text>
           </Pressable>
         ) : <IconButton icon="back" label="Back" onPress={goBack(backTo)} />}
@@ -66,13 +66,37 @@ export function Pill({ label, tone = 'off', solid }: { label: string; tone?: 'on
   );
 }
 
+/* WCAG 1.4.1 non-colour overdue indicator: alert icon + "Overdue" text chip + high-contrast orangeInk colour. */
+export function OverdueChip({ label = 'Overdue' }: { label?: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 8,
+        minHeight: 26,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,91,18,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,91,18,0.38)',
+      }}
+    >
+      <Icon name="alert" size={13} color={C.orangeInk} />
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: C.orangeInk }}>{label}</Text>
+    </View>
+  );
+}
+
 /* Small pill button: outline (default), dark, orange or danger. */
 export function SmallButton({ label, icon, onPress, tone = 'outline', disabled, name }: { label: string; icon?: IconName; onPress: () => void; tone?: 'outline' | 'dark' | 'orange' | 'danger'; disabled?: boolean; name?: string }) {
   const bg = tone === 'dark' ? C.ink : tone === 'orange' ? C.orange : tone === 'danger' ? 'rgba(255,91,18,0.12)' : 'rgba(255,255,255,0.9)';
   const fg = tone === 'dark' || tone === 'orange' ? '#fff' : tone === 'danger' ? C.orangeInk : C.ink;
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={label || name || ICON_NAMES[icon ?? ''] || 'More'}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, minWidth: 44, paddingHorizontal: label ? 14 : 10, borderRadius: 999, backgroundColor: bg, borderWidth: tone === 'outline' ? 1 : 0, borderColor: 'rgba(0,0,0,0.1)', opacity: disabled ? 0.45 : 1 }}>
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={label || name || ICON_NAMES[icon ?? ''] || 'More'}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, minWidth: 48, paddingHorizontal: label ? 14 : 10, borderRadius: 999, backgroundColor: bg, borderWidth: tone === 'outline' ? 1 : 0, borderColor: 'rgba(0,0,0,0.1)', opacity: disabled ? 0.45 : 1 }}>
       {icon ? <Icon name={icon} size={17} color={fg} /> : null}
       <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: fg }} numberOfLines={1}>{label}</Text>
     </Pressable>

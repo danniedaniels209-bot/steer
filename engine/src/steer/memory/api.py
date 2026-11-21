@@ -120,6 +120,25 @@ async def memory_create(
     return _to_out(item)
 
 
+@router.get("/export")
+async def memory_export(
+    s: AsyncSession = Depends(get_session),
+    user: str = Depends(current_user),
+):
+    items = await list_memories(s, user, limit=1000, offset=0)
+    tool_usage: dict[str, Any] = {"adaptive_enabled": True, "manual_pins": [], "tools": []}
+    try:
+        from steer.usage.service import export_user_usage
+
+        tool_usage = await export_user_usage(s, user)
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "memories": [_to_out(i) for i in items],
+        "tool_usage": tool_usage,
+    }
+
+
 @router.get("/recall")
 async def memory_recall(
     query: str,

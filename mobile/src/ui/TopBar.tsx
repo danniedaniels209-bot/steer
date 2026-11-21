@@ -1,12 +1,12 @@
 /* Top bars from the final images:
-   - StTop: round back (or close), small STEER mark, round menu ("Where to?").
+   - StTop: round back (or close), small STEER mark, round search (Search STEER).
    - TitleTop: round back, a title (Briefing, Questions, Drafts, Captures...), optional right buttons. */
+import { router } from 'expo-router';
 import { goUp } from './navState';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { IconButton } from './Glass';
 import { Icon } from './Icon';
-import { useGuide } from './Guide';
 import { color as C, font, space } from './tokens';
 
 const back = (to?: string) => () => goUp(to);
@@ -21,13 +21,12 @@ export function SteerMark({ dark }: { dark?: boolean }) {
 }
 
 export function StTop({ close, backTo, dark }: { close?: boolean; backTo?: string; dark?: boolean }) {
-  const guide = useGuide();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: space.gutter - 6, paddingTop: 4 }}>
       <IconButton icon={close ? 'close' : 'back'} label={close ? 'Close' : 'Back'} onPress={back(backTo)} dark={dark} />
       <SteerMark dark={dark} />
       <View style={{ flex: 1 }} />
-      <IconButton icon="menu" label="Menu, where to" onPress={guide.openWhereTo} dark={dark} />
+      <IconButton icon="search" label="Search STEER" onPress={() => router.push('/search' as never)} dark={dark} />
     </View>
   );
 }

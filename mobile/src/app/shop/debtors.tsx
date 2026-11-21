@@ -1,5 +1,6 @@
 // matches screens-final/S26-Debtors.jpg
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
 import type { ShopDebtor } from '@/api/shop';
 import {
   AgCard,
@@ -13,6 +14,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { OverdueChip, color as C, font } from '@/ui';
 
 export default function DebtorsScreen() {
   const { shop } = useSteerApis();
@@ -135,16 +137,33 @@ export default function DebtorsScreen() {
 
       <AgCard title="Debtors">
         {filtered.length > 0 ? (
-          filtered.map((c, idx) => (
-            <AgRow
-              key={c.id}
-              first={idx === 0}
-              icon="userc"
-              title={c.name || 'Customer'}
-              sub={`Phone ${c.phone || '—'} · Days overdue ${c.days_overdue ?? '—'}`}
-              value={formatNairaCents(c.balance_cents ?? c.owed_cents ?? 0)}
-            />
-          ))
+          filtered.map((c, idx) => {
+            const isOverdue = Number(c.days_overdue ?? 0) > 0;
+            const amountText = formatNairaCents(c.balance_cents ?? c.owed_cents ?? 0);
+            return (
+              <AgRow
+                key={c.id}
+                first={idx === 0}
+                icon="userc"
+                title={c.name || 'Customer'}
+                sub={`Phone ${c.phone || '—'} · Days overdue ${c.days_overdue ?? '—'}`}
+                right={
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {isOverdue ? <OverdueChip /> : null}
+                    <Text
+                      style={{
+                        fontFamily: font.bodySemi,
+                        fontSize: 13,
+                        color: isOverdue ? C.orangeInk : C.ink2,
+                      }}
+                    >
+                      {amountText}
+                    </Text>
+                  </View>
+                }
+              />
+            );
+          })
         ) : (
           <AgRow
             first

@@ -11,6 +11,8 @@ import { Icon } from './Icon';
 import { useReducedMotion } from './motion';
 import { color as C, font } from './tokens';
 
+/* decorative drawings: hidden from screen readers (browsers take aria-hidden, phones accessible={false}) */
+const SVG_HIDDEN = Platform.OS === 'web' ? ({ 'aria-hidden': true } as object) : { accessible: false };
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -33,7 +35,7 @@ export function DrawTick({ size = 18, color = '#fff', on = true, width = 2.6, du
     Animated.timing(d, { toValue: on ? 0 : LEN, duration, easing: EASE, useNativeDriver: false }).start();
   }, [on, reduced, d, duration]);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...SVG_HIDDEN}>
       <AnimatedPath d="M5 12.5l4.2 4.2L19 7" fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round"
         strokeDasharray={`${LEN} ${LEN}`} strokeDashoffset={d} />
     </Svg>

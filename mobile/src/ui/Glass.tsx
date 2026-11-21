@@ -2,6 +2,7 @@
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { haptic } from './Animations';
 import { Icon, type IconName } from './Icon';
 import { color as C, radius, TAP, type } from './tokens';
 
@@ -75,8 +76,17 @@ export function IconButton({ icon, label, onPress, dark }: { icon: IconName; lab
 /* Chips: selected = filled black. Inside a card they wrap; elsewhere pass `scroll` to the parent. */
 export function Chip({ label, selected, onPress, disabled }: { label: string; selected?: boolean; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-      style={({ pressed }) => [s.chip, selected && s.chipOn, disabled && { opacity: 0.45 }, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+    <Pressable
+      onPress={() => {
+        if (!selected) haptic.select();
+        onPress();
+      }}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected, disabled: !!disabled }}
+      style={({ pressed }) => [s.chip, selected && s.chipOn, disabled && { opacity: 0.45 }, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
       <Text style={[type.chip, { color: selected ? '#fff' : C.ink }]}>{label}</Text>
     </Pressable>
   );
@@ -90,6 +100,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 8, paddingHorizontal: 2 },
   rowLine: { borderTopWidth: 1, borderTopColor: C.hairline },
   rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.78)' },
-  chip: { minHeight: 44, paddingHorizontal: 15, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' },
+  chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 15, borderRadius: radius.pill, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
 });

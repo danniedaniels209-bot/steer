@@ -93,11 +93,13 @@ export default function AllToolsHubScreen() {
           right={
             <Pressable
               onPress={() => router.navigate('/dayplan' as never)}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel="Edit pinned tools"
               style={{
-                minHeight: 40,
-                paddingHorizontal: 10,
+                minHeight: 48,
+                minWidth: 48,
+                paddingHorizontal: 12,
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',

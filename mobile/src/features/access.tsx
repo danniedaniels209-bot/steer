@@ -37,6 +37,11 @@ function friendly(e: unknown, fallback: string): string {
     display_name: 'Use a shorter name.', token: 'Check the code from your email.', confirm_password: 'Passwords must match.' };
   const said = [...new Set(fe.map((f) => words[f.field.split('.').pop() ?? ''] ).filter(Boolean))];
   if (said.length) return said.join(' ');
+  // The server answered: say what it meant instead of blaming the connection.
+  const status = (e as { status?: number })?.status ?? Number(/\((\d{3})\)/.exec(e instanceof Error ? e.message : '')?.[1]);
+  if (status === 401) return "That email and password don't match. Check them, or use Forgot password.";
+  if (status === 403) return 'This account is suspended. Contact the STEER administrator.';
+  if (status === 429) return 'Too many attempts. Wait a minute, then try again.';
   return e instanceof Error && !/rejected the request/.test(e.message) ? e.message : fallback;
 }
 const ErrorLine = ({ text }: { text: string }) => (text ? <Text accessibilityRole="alert" style={[type.body, { color: C.orangeInk, marginTop: 12 }]}>{text}</Text> : null);
