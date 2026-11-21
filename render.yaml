@@ -4,6 +4,7 @@ services:
     name: steer-engine
     runtime: python
     plan: free
+    region: frankfurt  # next to the Supabase Europe database, closest to Nigeria
     rootDir: engine
     buildCommand: uv sync --locked --no-dev --no-editable --python 3.11
     startCommand: uv run --locked --no-dev --no-editable --python 3.11 python scripts/start_server.py
