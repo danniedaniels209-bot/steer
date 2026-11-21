@@ -80,11 +80,12 @@
   async function api(path, opts = {}) {
     const headers = { ...(opts.headers || {}) };
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = opts.body instanceof FormData;
+    if (opts.body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
     const res = await fetch(path, {
       method: opts.method || 'GET',
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.body !== undefined ? (multipart ? opts.body : JSON.stringify(opts.body)) : undefined,
       credentials: 'omit',
       cache: 'no-store',
     });
@@ -607,7 +608,7 @@
 
   async function renderReleases() {
     pageTitle.textContent = 'App releases';
-    pageNote.textContent = 'Over-the-air updates signed on your computer. Widen rollout, pause, or inspect rollback directives here — private signing keys never touch this server.';
+    pageNote.textContent = 'Instant update (no reinstall): sign and stage it on your PC, then roll it out here. A paired signed directive lets you roll everyone back to the built-in version. Private keys stay on your PC.';
 
     const platSel = el(
       'select',
@@ -651,7 +652,7 @@
     if (!releases.length) {
       contentEl.replaceChildren(
         toolbar,
-        renderEmpty('No releases published yet', 'Sign and publish your first over-the-air release with engine/scripts/publish_update.py.'),
+        renderEmpty('No releases published yet', 'Run npm run publish-update -- --message "..." in mobile/ to stage an instant update.'),
       );
       return;
     }
@@ -680,11 +681,15 @@
           'tbody',
           null,
           releases.map((r) => {
+            const directive = r.kind === 'rollback' ? null : releases.find((candidate) => candidate.kind === 'rollback'
+              && candidate.status !== 'retired' && candidate.platform === r.platform
+              && candidate.runtime_version === r.runtime_version && candidate.channel === r.channel);
             const pctInput = el('input', {
               type: 'number',
-              min: '1',
+              min: '0',
               max: '100',
               value: String(r.rollout_percent ?? 100),
+              disabled: r.status === 'retired',
               'aria-label': `Rollout percentage for ${r.id}`,
               class: 'rollout-input',
             });
@@ -704,20 +709,23 @@
               el('td', null, el('div', { class: 'actions' }, pctInput, el('button', {
                 type: 'button',
                 text: 'Set %',
+                disabled: r.status === 'retired',
                 onclick: async () => {
                   const pct = Number.parseInt(pctInput.value, 10);
-                  if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
-                    showNotice('Rollout percent must be between 1 and 100.', true);
+                  if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
+                    showNotice('Rollout percent must be between 0 and 100.', true);
                     return;
                   }
                   const ok = await askConfirm({
                     title: 'Update rollout percentage?',
-                    note: `Release ${r.id} (${r.platform}) will target ${pct}% of matching phones.`,
+                    note: `Release ${r.id} (${r.platform}, runtime ${r.runtime_version}, channel ${r.channel}) will target ${pct}% of matching phones.${pct === 0 ? ' It will be staged and paused.' : ''}`,
                     confirmLabel: `Set to ${pct}%`,
                   });
                   if (!ok.confirmed) return;
                   try {
-                    await api(`/v1/admin/updates/releases/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { rollout_percent: pct } });
+                    await api(`/v1/admin/updates/releases/${encodeURIComponent(r.id)}`, {
+                      method: 'PATCH', body: { rollout_percent: pct, ...(r.rollout_percent === 0 && pct > 0 ? { status: 'active' } : {}) },
+                    });
                     showNotice(`Rollout updated to ${pct}%.`);
                     await renderCurrentPage();
                   } catch (err) {
@@ -734,14 +742,15 @@
                   el('button', {
                     type: 'button',
                     class: paused ? 'primary' : 'danger',
-                    text: paused ? 'Resume' : 'Pause',
+                    text: r.status === 'retired' ? 'Retired' : r.rollout_percent === 0 ? 'Staged' : paused ? 'Resume' : 'Pause',
+                    disabled: r.status === 'retired' || r.rollout_percent === 0,
                     onclick: async () => {
                       const next = paused ? 'active' : 'paused';
                       const ok = await askConfirm({
                         title: paused ? 'Resume this release?' : 'Pause this release?',
                         note: paused
                           ? `Phones on ${r.platform} (${r.runtime_version}) will resume receiving this release.`
-                          : 'Pausing stops new downloads while keeping already-installed copies in place. Use signed --rollback to revert.',
+                          : 'Pausing stops new downloads while keeping already-installed copies in place. Use Roll back everyone to return matching phones to the built-in version.',
                         confirmLabel: paused ? 'Resume' : 'Pause release',
                         danger: !paused,
                       });
@@ -757,8 +766,24 @@
                   }),
                   el('button', {
                     type: 'button',
-                    text: 'Rollback steps',
-                    onclick: () => publishingDialog.showModal(),
+                    text: r.kind === 'rollback' ? 'Signed directive' : directive ? 'Roll back everyone' : 'No signed rollback',
+                    disabled: !directive,
+                    onclick: async () => {
+                      if (!directive) return;
+                      const ok = await askConfirm({
+                        title: 'Roll everyone back to the built-in version?',
+                        note: `Platform: ${r.platform}\nRuntime: ${r.runtime_version}\nChannel: ${r.channel}\nCurrent release: ${r.id}\nSigned rollback: ${directive.id}\nAudience: 100% of matching phones. Active instant updates for this runtime will be paused.`,
+                        confirmLabel: 'Roll everyone back', danger: true,
+                      });
+                      if (!ok.confirmed) return;
+                      try {
+                        await api(`/v1/admin/updates/releases/${encodeURIComponent(directive.id)}`, {
+                          method: 'PATCH', body: { status: 'active', rollout_percent: 100 },
+                        });
+                        showNotice('Signed rollback activated for all matching phones.');
+                        await renderCurrentPage();
+                      } catch (err) { showNotice(err.message, true); }
+                    },
                   }),
                 ),
               ),
@@ -773,15 +798,14 @@
 
   async function renderPolicies() {
     pageTitle.textContent = 'Version policy';
-    pageNote.textContent = 'Control minimum supported and latest native versions per platform. Phones below the minimum see an honest update-required screen.';
+    pageNote.textContent = 'New app version (reinstall): announce a version and HTTPS download link. Every older installed app locks until updated. Share the new build through Google Drive or your app store.';
 
     const policies = await api('/v1/admin/dashboard/policies');
 
     const platSel = el('select', null, el('option', { value: 'android', text: 'Android' }), el('option', { value: 'ios', text: 'iOS' }), el('option', { value: 'web', text: 'Web' }));
     const chanIn = el('input', { type: 'text', value: 'production', required: 'true' });
-    const minIn = el('input', { type: 'text', placeholder: 'e.g. 1.0.0' });
-    const latestIn = el('input', { type: 'text', placeholder: 'e.g. 1.2.0' });
-    const urlIn = el('input', { type: 'url', placeholder: 'https://play.google.com/store/apps/details?id=...' });
+    const versionIn = el('input', { type: 'text', placeholder: 'e.g. 1.1.0', required: 'true' });
+    const urlIn = el('input', { type: 'url', placeholder: 'https://drive.google.com/file/d/.../view?usp=sharing', required: 'true' });
     const msgIn = el('input', { type: 'text', placeholder: 'Short message shown to users who need to update', maxlength: '300' });
 
     const form = el(
@@ -790,18 +814,23 @@
         class: 'panel',
         onsubmit: async (e) => {
           e.preventDefault();
+          const version = versionIn.value.trim();
+          const link = urlIn.value.trim();
+          if (!/^\d{1,4}(\.\d{1,4}){0,3}$/.test(version)) return showNotice('Use a version like 1.1.0.', true);
+          try { if (new URL(link).protocol !== 'https:') throw new Error('HTTPS required'); }
+          catch { return showNotice('Enter a complete HTTPS download link.', true); }
           const body = {
             platform: platSel.value,
             channel: chanIn.value.trim() || 'production',
-            min_supported_version: minIn.value.trim() || null,
-            latest_version: latestIn.value.trim() || null,
-            store_url: urlIn.value.trim(),
+            min_supported_version: version,
+            latest_version: version,
+            store_url: link,
             message: msgIn.value.trim(),
           };
           const ok = await askConfirm({
-            title: 'Save version policy?',
-            note: `Platform: ${body.platform} (${body.channel})\nMinimum supported: ${body.min_supported_version || 'unchanged'}\nLatest: ${body.latest_version || 'unchanged'}`,
-            confirmLabel: 'Save policy',
+            title: 'Announce new app version?',
+            note: `Every phone below ${version} will be locked until it installs this version.\nPlatform: ${body.platform}\nChannel: ${body.channel}\nDownload link: ${body.store_url}\nMessage: ${body.message || 'None'}`,
+            confirmLabel: 'Announce version',
           });
           if (!ok.confirmed) return;
           try {
@@ -813,18 +842,17 @@
           }
         },
       },
-      el('h2', { text: 'Set native version policy' }),
+      el('h2', { text: 'Announce new app version' }),
       el(
         'div',
         { class: 'form-grid' },
         el('label', null, 'Platform', platSel),
         el('label', null, 'Channel', chanIn),
-        el('label', null, 'Minimum supported version', minIn),
-        el('label', null, 'Latest version', latestIn),
-        el('label', { class: 'wide' }, 'Store / download link (HTTPS only)', urlIn),
+        el('label', null, 'New version number', versionIn),
+        el('label', { class: 'wide' }, 'Download link (HTTPS only)', urlIn),
         el('label', { class: 'wide' }, 'Message to users', msgIn),
       ),
-      el('div', { class: 'actions mt-20' }, el('button', { class: 'primary', type: 'submit', text: 'Save version policy' })),
+      el('div', { class: 'actions mt-20' }, el('button', { class: 'primary', type: 'submit', text: 'Announce new version' })),
     );
 
     const listPanel = el(

@@ -1,10 +1,10 @@
 # Admin and app updates
 
-Backend only: there are no admin screens yet. Everything below is an API you can call with any HTTP tool (or a small admin console later).
+Administrators can use Admin mode in the phone app or the dashboard at `/admin` with the same STEER account. Admin access is configured by account ID through `STEER_ADMIN_USER_IDS`.
 
 ## Activation and offline limit
 
-A fresh installation must sign in online and successfully call `POST /v1/devices/register` before the nonvisual mobile runtime opens SQLite, syncs, starts nearby pairing/sharing/calls or starts voice capture. Sign-in alone does not activate it. Registration appears in the owner's device list. The app exposes `needs_sign_in`, `needs_internet_to_activate`, `activated`, `deactivated` and `check_in_required`; screens remain unbuilt.
+A fresh installation must sign in online and successfully call `POST /v1/devices/register` before the mobile runtime opens SQLite, syncs, starts nearby pairing/sharing/calls or starts voice capture. Sign-in alone does not activate it. Registration appears in the owner's device list. The app exposes `needs_sign_in`, `needs_internet_to_activate`, `activated`, `deactivated` and `check_in_required` states.
 
 Registration returns `activated`, `device_id`, `user_id`, `install_id`, `activated_at`, `version`, `server_time`, `lease_until` and `max_offline_days`. The client validates account/install identity and stores the record in SecureStore under an account/server/install-specific key. SQLite opens lazily after validation. A small file marker detects a fresh installation even when iOS Keychain data survives uninstall; missing/mismatched markers rotate the install ID and remove old sign-in credentials. This marker is bootstrap metadata, not a token store. See [Expo SDK58 SecureStore](https://docs.expo.dev/versions/v58.0.0/sdk/securestore/).
 
@@ -60,54 +60,37 @@ Each time the app starts, it registers itself (`POST /v1/devices/register`) with
 
 ## 4. Updating everyone's app
 
-There are two kinds of change:
+Choose the update type based on what changed. JavaScript, screens, logic, images and fonts can use an **instant update (no reinstall)**. New native modules, permissions, Expo SDK or React Native upgrades require a **new app version (reinstall)**. An instant update cannot add native code to an installed app.
 
-- **App code and screens (JavaScript, images, fonts):** these go **over the air**. You publish and phones download it on their next start. No app store review is needed.
-- **Native changes** (new native libraries, permissions, an Expo SDK upgrade): these need a **new build** from the Play Store or App Store (or your own APK on Android, which the user still has to confirm installing). You can force old builds to update (step 4d).
+### 4a. One-time setup
 
-### 4a. One-time setup & release build environment
+1. Keep `private-key.pem` outside the repository, for example `C:\Users\USER\steer-private\update-keys\private-key.pem`. Never upload it to the engine or phone. The matching public certificate belongs in `mobile/certs/certificate.pem` and the server setting `STEER_UPDATES_PUBLIC_KEY_FILE` (or `STEER_UPDATES_PUBLIC_KEY`). The server and phone both verify signatures.
+2. Build the first Android/iOS release with `EXPO_PUBLIC_API_URL` set to the public HTTPS engine URL. `mobile/app.config.js` points expo-updates at `/v1/updates/manifest`. Development builds without a public HTTPS URL leave updates off.
+3. Ship that release build. Its `runtimeVersion` in `mobile/app.json` identifies compatible native code. If native code changes, change the runtime version and ship a new binary before publishing OTA updates for it.
+4. Set `STEER_ADMIN_USER_IDS` on the server to your real account ID. Admin mode appears under Me only after `/v1/admin/me` confirms that account.
 
-1. In `steer/mobile`, create the signing keys (keep `keys/private-key.pem` **secret and off the server**; never commit or upload it; back it up safely):
-   ```
-   npx expo-updates codesigning:generate --key-output-directory keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "STEER"
-   ```
-   The public certificate lives at `mobile/certs/certificate.pem` (`keyid: "main"`, `alg: "rsa-v1_5-sha256"`).
-2. **One build-time value to set at release:** `mobile/app.config.js` reads `EXPO_PUBLIC_API_URL` (or explicit `STEER_UPDATES_URL`) at build time and sets `expo.updates.url = "${EXPO_PUBLIC_API_URL}/v1/updates/manifest"` with `enabled: true` only when it is a public **HTTPS** URL (for example `EXPO_PUBLIC_API_URL=https://steer-engine.onrender.com`).
-   - When `EXPO_PUBLIC_API_URL` is unset or a local `http://` address (dev builds), `expo.updates.enabled` stays `false` so dev builds keep working with zero setup.
-   - Release builds (`EAS_BUILD=true` or `STEER_RELEASE_BUILD=1`) refuse to build without a valid public HTTPS URL.
-3. On the server, set `STEER_UPDATES_PUBLIC_KEY_FILE` (or `STEER_UPDATES_PUBLIC_KEY`) to a copy of `certs/certificate.pem`. Until this is set, the server refuses every release.
-4. Build and ship the app once from the store or as an APK (on Colab for Android; do not run Gradle locally on low-RAM PCs). From then on, JS/asset changes go over the air.
+### 4b. Instant update: one command on the PC
 
-### 4b. Publish an update
+Set `STEER_ADMIN_TOKEN` to a current signed-in admin access token and `STEER_UPDATES_PRIVATE_KEY_FILE` to the private key path on your PC. Set `STEER_UPDATES_SERVER` if your engine is not at the default `https://steer-engine.onrender.com`. In `mobile/`, run:
 
-```
-cd steer/mobile
-npx expo export --platform android
-python ../engine/scripts/publish_update.py --server https://<your-server> --token <your admin access token> \
-    --dist dist --platform android --runtime-version 1.0.0 --key keys/private-key.pem --message "Fixes the sale screen"
+```powershell
+npm run publish-update -- --message "What changed"
 ```
 
-The script uploads the files, builds the update, **signs it on your computer**, and publishes it. The server checks your signature, and the app checks it again before installing. So even if someone took over the server, they couldn't push code to phones. Phones get the update on their next start.
+The command exports both Android and iOS bundles, uploads their assets, signs each update on the PC, and stages both releases at **0%**. It also uploads a separate signed rollback directive for each platform/runtime/channel, paused until needed. Use `--platform android` or `--platform ios` to publish one platform; `--rollout 10` starts a 10% rollout immediately. The command fails if the key or admin token is absent. It never sends the private key to the server.
 
-Repeat with `--platform ios` for iPhones.
+Open **Me → Switch to Admin → App updates → Instant update** on the phone, or **App releases** in the web dashboard. Review the message, date, platform, runtime and channel. Choose 10%, 50% or 100% to roll out a staged release. Pause or resume it there. **Roll back everyone** activates the prepared signed directive for that runtime and pauses matching instant updates. The server checks the signature again and records each action in the audit log. A phone gets the release or rollback on its next update check; an already running screen does not change in place.
 
-### 4c. Staged rollout, pause, roll back
+Only phones whose native runtime matches the release `runtimeVersion` can receive it. A release for Android never reaches iOS. A staged 0% or paused release reaches no phones.
 
-- Release to some phones first with `--rollout 20` (20% of phones). Each phone stays in the same group.
-- Widen it: `PATCH /v1/admin/updates/releases/{id} {"rollout_percent": 100}`.
-- Pause a bad release: `PATCH /v1/admin/updates/releases/{id} {"status": "paused"}`.
-- Send everyone back to the version built into the app: run `publish_update.py ... --rollback`.
-- See releases: `GET /v1/admin/updates/releases`.
+### 4c. New app version: native changes and APKs
 
-### 4d. Require a newer native version
+1. Build and sign a new app binary. Native changes cannot be delivered by the instant-update command. Android can use a signed APK; iOS needs an App Store or approved distribution link.
+2. In **Admin mode → App updates → New app version**, or **Version policy** on the web dashboard, upload the Android APK (up to 150 MB) or enter the HTTPS store link. APK upload uses `POST /v1/admin/apks` and returns a public `/v1/downloads/apks/<hash>` link. The APK is stored under a `store://` key and served as an attachment. On Render, configure persistent R2/S3 storage; local disk is not durable across restarts.
+3. Set the platform/channel, latest version, minimum supported version, download link and a short message, then confirm the exact values. The engine saves them with `PUT /v1/admin/app-versions` and audits the change. Uploading an APK alone does not change any phone's policy.
+4. Phones below **minimum supported** get a full-screen **Update required** page with a download button and cannot continue until the native app is updated. Phones below **latest** get a dismissible **Update available** notice. The app checks `/v1/app/version-check` at startup and when it returns to the foreground. `GET /v1/admin/devices?outdated=true` lists phones behind the policy.
 
-```
-PUT /v1/admin/app-versions
-{"platform": "android", "min_supported_version": "1.2.0", "latest_version": "1.4.0",
- "store_url": "https://play.google.com/store/apps/details?id=...", "message": "Please update STEER"}
-```
-
-Phones below `min_supported_version` get `update_required`, and phones below `latest_version` get `update_available` (from `GET /v1/app/version-check` and from device registration). `GET /v1/admin/devices?outdated=true` lists who is behind.
+The app reads the installed binary's native version for this policy, even after a JavaScript update. Its version number and runtime version must match the binary actually shipped. An APK download still requires the user to approve installation in Android; iOS installation uses the distribution method behind its link.
 
 ## 5. What was changed in sign-in
 

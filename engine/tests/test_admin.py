@@ -214,6 +214,72 @@ async def test_staged_rollout_and_rollback_directive(setup):
 
 
 @pytest.mark.asyncio
+async def test_zero_rollout_stages_then_phone_admin_can_roll_out_and_revert(setup):
+    app, client = setup
+    key, pub = keypair()
+    app.settings.updates_public_key = pub
+    update, manifest, _ = await _publish(client, app, key, rollout=0)
+    assert update.status_code == 201 and update.json()["status"] == "paused"
+    assert update.json()["rollout_percent"] == 0
+    phone = {"Authorization": "", "expo-protocol-version": "1", "expo-platform": "android",
+             "expo-runtime-version": "1.0.0", "accept": "multipart/mixed"}
+    assert (await client.get("/v1/updates/manifest", headers=phone)).status_code == 204
+
+    rolled = await client.patch(f"/v1/admin/updates/releases/{manifest['id']}", headers=ADMIN,
+                                json={"status": "active", "rollout_percent": 100})
+    assert rolled.status_code == 200 and rolled.json()["status"] == "active"
+    assert manifest["id"] in (await client.get("/v1/updates/manifest", headers=phone)).text
+
+    rb_body = json.dumps({"type": "rollBackToEmbedded", "parameters": {"commitTime": "2026-11-16T12:00:00Z"}}, separators=(",", ":"))
+    rollback = await client.post("/v1/admin/updates/releases", headers=ADMIN, json={
+        "platform": "android", "runtime_version": "1.0.0", "kind": "rollback", "body": rb_body,
+        "signature": sign(key, rb_body), "rollout_percent": 0})
+    assert rollback.status_code == 201 and rollback.json()["status"] == "paused"
+    rb_id = rollback.json()["id"]
+    activated = await client.patch(f"/v1/admin/updates/releases/{rb_id}", headers=ADMIN,
+                                   json={"status": "active", "rollout_percent": 100})
+    assert activated.status_code == 200
+    response = await client.get("/v1/updates/manifest", headers=phone)
+    assert response.status_code == 200 and 'name="directive"' in response.text
+    releases = (await client.get("/v1/admin/updates/releases", headers=ADMIN)).json()
+    assert next(row for row in releases if row["id"] == manifest["id"])["status"] == "paused"
+    assert (await client.get("/v1/updates/manifest", headers={**phone, "expo-runtime-version": "2.0.0"})).status_code == 204
+
+    newer, newer_manifest, _ = await _publish(client, app, key)
+    assert newer.status_code == 201
+    releases = (await client.get("/v1/admin/updates/releases", headers=ADMIN)).json()
+    assert next(row for row in releases if row["id"] == rb_id)["status"] == "paused"
+    resumed = await client.patch(f"/v1/admin/updates/releases/{manifest['id']}", headers=ADMIN,
+                                 json={"status": "active"})
+    assert resumed.status_code == 200
+    releases = (await client.get("/v1/admin/updates/releases", headers=ADMIN)).json()
+    assert next(row for row in releases if row["id"] == newer_manifest["id"])["status"] == "paused"
+    assert manifest["id"] in (await client.get("/v1/updates/manifest", headers=phone)).text
+
+
+@pytest.mark.asyncio
+async def test_drive_link_policy_locks_below_announced_version(setup):
+    app, client = setup
+    url = "https://drive.google.com/file/d/example-id/view?usp=sharing"
+    policy = await client.put("/v1/admin/app-versions", headers=ADMIN, json={
+        "platform": "android", "min_supported_version": "1.2.0", "latest_version": "1.2.0",
+        "store_url": url, "message": "New version released"})
+    assert policy.status_code == 200
+    assert policy.json()["min_supported_version"] == policy.json()["latest_version"] == "1.2.0"
+    for version, expected in (("1.0.0", "update_required"), ("1.2.0", "ok"), ("1.3.0", "ok")):
+        check = await client.get("/v1/app/version-check", params={"platform": "android", "version": version},
+                                 headers={"Authorization": ""})
+        assert check.json()["status"] == expected
+        assert check.json()["store_url"] == url
+    bad = await client.put("/v1/admin/app-versions", headers=ADMIN, json={
+        "platform": "android", "min_supported_version": "1.3.0", "latest_version": "1.3.0",
+        "store_url": "http://drive.google.com/file/d/example-id/view"})
+    assert bad.status_code == 422
+    assert (await client.post("/v1/admin/apks", headers=ADMIN,
+                              files={"file": ("x.apk", b"PK\x03\x04", "application/octet-stream")})).status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_dev_token_can_never_be_admin_by_default(setup):
     app, client = setup
     app.settings.admin_allow_dev_token = False

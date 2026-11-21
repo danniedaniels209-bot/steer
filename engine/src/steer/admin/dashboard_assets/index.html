@@ -50,10 +50,11 @@
   </dialog>
   <dialog id="publishing" aria-labelledby="publish-title">
     <h2 id="publish-title">Publish from your computer</h2>
-    <p>Sign each update on the computer holding your private signing key. Upload the signed release using the publishing script.</p>
-    <pre>python engine/scripts/publish_update.py --help</pre>
-    <p>Use the script’s <code>--rollback</code> option to publish a signed rollback to the embedded build. A rollback reaches a phone when it next checks for updates. Pausing a release stops new downloads, and leaves already installed versions in place.</p>
-    <p>After publishing, refresh App releases to check the release status and widen its rollout.</p>
+    <p>Instant update (no reinstall): sign each JavaScript and asset update on the computer holding your private signing key.</p>
+    <pre>cd mobile
+npm run publish-update -- --message "What changed"</pre>
+    <p>The command stages the update at 0% and uploads a signed rollback directive. Refresh App releases, then choose a rollout percentage. “Roll back everyone” activates that prepared directive without sending the private key to the server.</p>
+    <p>New app version (reinstall): upload a signed Android APK or provide a store link in Version policy, then set the latest and minimum supported versions.</p>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 </body>

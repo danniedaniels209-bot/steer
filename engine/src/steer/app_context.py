@@ -61,9 +61,11 @@ class AppContext:
         return app
 
     async def start(self) -> None:
+        from . import storage
         from .plugins import load_engines
 
         await self.db.create_all()
+        await storage.self_check()
         load_engines(self)
         for engine in self.engines.values():
             start = getattr(engine, "start", None)

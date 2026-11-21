@@ -318,8 +318,10 @@ async def set_policy(s: AsyncSession, admin_id: str, data: dict) -> AppVersionPo
         if data.get(f) and not VERSION_RE.match(str(data[f])):
             raise AdminError(f"{f} must look like 1.2.3")
     url = str(data.get("store_url") or "")
-    if url and not url.startswith("https://"):
-        raise AdminError("store_url must start with https://")
+    from urllib.parse import urlsplit
+    parsed = urlsplit(url)
+    if url and (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password):
+        raise AdminError("store_url must be a complete HTTPS link")
     key = f"{platform}:{channel}"
     row = await s.get(AppVersionPolicy, key) or AppVersionPolicy(key=key, platform=platform, channel=channel)
     s.add(row)
@@ -342,7 +344,8 @@ async def version_check(s: AsyncSession, platform: str, version: str, channel: s
     if row.latest_version and v < parse_version(row.latest_version):
         return {"status": "update_available", "message": row.message or "A new version of STEER is available.", "store_url": row.store_url,
                 "latest_version": row.latest_version}
-    return {"status": "ok"}
+    return {"status": "ok", "min_supported_version": row.min_supported_version,
+            "latest_version": row.latest_version, "store_url": row.store_url, "message": row.message}
 
 
 # ------------------------------------------------------------------------------------------------ signed OTA updates
@@ -455,10 +458,20 @@ async def publish_release(s: AsyncSession, settings, admin_id: str, data: dict) 
         rid = str(uuid.UUID(str(data.get("id")))) if data.get("id") else str(uuid.uuid4())
     if await s.get(UpdateRelease, rid) is not None:
         raise AdminError("a release with this id already exists", 409)
-    pct = max(1, min(int(data.get("rollout_percent") or 100), 100))
+    try:
+        pct = int(data.get("rollout_percent", 100))
+    except (TypeError, ValueError) as exc:
+        raise AdminError("rollout_percent must be between 0 and 100") from exc
+    if not 0 <= pct <= 100:
+        raise AdminError("rollout_percent must be between 0 and 100")
     row = UpdateRelease(id=rid, platform=platform, runtime_version=runtime, channel=channel, kind=kind, body=body, signature=sig,
                         key_id=_clean(data.get("key_id") or "main", 64), rollout_percent=pct, message=_clean(data.get("message"), 300),
-                        created_by=admin_id, status="active")
+                        created_by=admin_id, status="paused" if pct == 0 else "active")
+    if pct > 0:
+        await s.execute(update(UpdateRelease).where(
+            UpdateRelease.platform == platform, UpdateRelease.runtime_version == runtime,
+            UpdateRelease.channel == channel,
+            UpdateRelease.status == "active").values(status="paused"))
     s.add(row)
     await s.flush()
     await audit(s, admin_id, "update.publish", "release", rid, platform=platform, runtime_version=runtime, channel=channel, kind=kind, rollout_percent=pct)
@@ -469,12 +482,26 @@ async def change_release(s: AsyncSession, admin_id: str, release_id: str, *, sta
     row = await s.get(UpdateRelease, release_id)
     if row is None:
         raise AdminError("release not found", 404)
+    if row.status == "retired":
+        raise AdminError("retired releases cannot be changed", 409)
     if status is not None:
         if status not in ("active", "paused", "retired"):
             raise AdminError("status must be active, paused or retired")
-        row.status = status
     if rollout_percent is not None:
-        row.rollout_percent = max(1, min(int(rollout_percent), 100))
+        if not 0 <= rollout_percent <= 100:
+            raise AdminError("rollout_percent must be between 0 and 100")
+        row.rollout_percent = rollout_percent
+        if rollout_percent == 0:
+            row.status = "paused"
+    if status == "active":
+        if row.rollout_percent == 0:
+            raise AdminError("set a rollout above 0 before resuming")
+        await s.execute(update(UpdateRelease).where(
+            UpdateRelease.platform == row.platform, UpdateRelease.runtime_version == row.runtime_version,
+            UpdateRelease.channel == row.channel, UpdateRelease.id != row.id,
+            UpdateRelease.status == "active").values(status="paused"))
+    if status is not None:
+        row.status = status
     await s.flush()
     await audit(s, admin_id, "update.change", "release", release_id, status=row.status, rollout_percent=row.rollout_percent)
     return row

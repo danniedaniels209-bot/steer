@@ -10,6 +10,10 @@ import httpx
 class TelegramAPIError(RuntimeError):
     """Raised when the Telegram Bot API returns an HTTP or ok=false error."""
 
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
 
 MAX_TELEGRAM_MEDIA_BYTES = 25 * 1024 * 1024
 
@@ -74,7 +78,8 @@ class TelegramClient:
         data = resp.json()
         if not isinstance(data, dict) or not data.get("ok"):
             desc = data.get("description") if isinstance(data, dict) else "unknown error"
-            raise TelegramAPIError(f"Telegram API {method} failed: {desc}")
+            code = data.get("error_code") if isinstance(data, dict) and isinstance(data.get("error_code"), int) else None
+            raise TelegramAPIError(f"Telegram API {method} failed: {desc}", status_code=code)
         return data.get("result")
 
     async def get_updates(

@@ -4,6 +4,10 @@ import { Mutex } from '../lib/mutex';
 import { hash } from '../nearby/crypto';
 import { getInstallId, normalizeVersion, type DeviceFacts, type SecureKV } from './device';
 
+/** How far the phone's clock may trail the server's before it counts as winding the clock back. */
+export const CLOCK_SKEW_MS = 5 * 60_000;
+const LOCAL_JITTER_MS = 1_000;
+
 export type ActivationState = 'needs_internet_to_activate' | 'needs_sign_in' | 'activated' | 'deactivated' | 'check_in_required';
 export interface ActivationStorage extends SecureKV { remove(key: string): Promise<void> }
 interface RecordData extends DeviceRegistration { scope: string; highest_server_time: number; highest_local_time: number; clock_locked?: boolean }
@@ -107,7 +111,9 @@ export class DeviceActivation {
     }
     if (row.version.status === 'update_required') { this.publish('deactivated', 'update_required'); return; }
     const now = this.now(), issued = Date.parse(row.server_time), until = Date.parse(row.lease_until);
-    if (!Number.isFinite(now) || row.clock_locked || now < row.highest_server_time || now < row.highest_local_time
+    // Phone and server clocks are never exactly equal (seconds apart is normal), so allow a small skew;
+    // winding the clock back further than that still locks the app until it checks in online.
+    if (!Number.isFinite(now) || row.clock_locked || now + CLOCK_SKEW_MS < row.highest_server_time || now + LOCAL_JITTER_MS < row.highest_local_time
       || now >= until || now - issued > row.max_offline_days * 86400000 + 1000) {
       const wasLocked = row.clock_locked;
       row.clock_locked = true;

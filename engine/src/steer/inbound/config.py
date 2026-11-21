@@ -1,8 +1,10 @@
 from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
+
+from steer.config import SteerBaseSettings
 
 
-class InboundSettings(BaseSettings):
+class InboundSettings(SteerBaseSettings):
     model_config = SettingsConfigDict(env_prefix="STEER_", env_file=".env", extra="ignore")
     inbound_domain: str = ""
     inbound_relay_secret: SecretStr = SecretStr("")

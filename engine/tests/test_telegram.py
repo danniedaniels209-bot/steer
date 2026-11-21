@@ -699,3 +699,87 @@ async def test_telegram_security_challenge_linking_private_chat_suspension_and_m
                 assert "limit" in str(exc)
 
             tg.client = None
+
+
+@pytest.mark.asyncio
+async def test_telegram_stops_polling_on_401_or_404_and_logs_once(app, client, monkeypatch, caplog) -> None:
+    import asyncio
+    import logging
+
+    await app.engines["scheduler"].stop()
+    tg = app.engines["telegram"]
+    await tg.stop()
+
+    # Empty or comment-placeholder token must not start the poller
+    monkeypatch.setattr(app.settings, "telegram_bot_token", "")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "# placeholder comment")
+    tg.client = None
+    await tg.start()
+    assert tg._poll_task is None
+
+    # On 404 or 401 from Telegram getUpdates, stop polling immediately and log once (never the token)
+    for code in (404, 401):
+        caplog.clear()
+        calls = 0
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(code, json={"ok": False, "error_code": code, "description": "Unauthorized/Not Found"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as http_client:
+            tg.client = TelegramClient("bad-secret-tok-123", http_client=http_client)
+            tg._stop_event = asyncio.Event()
+            tg._auth_failed = False
+            with caplog.at_level(logging.WARNING):
+                await tg._poll_loop()
+
+            assert calls == 1
+            assert tg._stop_event.is_set() is True
+            assert tg._auth_failed is True
+            warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+            assert len(warnings) == 1
+            assert str(code) in warnings[0]
+            assert "bad-secret-tok-123" not in warnings[0]
+
+            health = await client.get("/v1/health")
+            assert health.status_code == 200
+            assert health.json()["config"]["telegram"] == "off"
+
+    tg.client = None
+    tg._auth_failed = False
+
+
+@pytest.mark.asyncio
+async def test_telegram_poll_loop_exponential_backoff_capped_at_5_minutes(app, monkeypatch) -> None:
+    import asyncio
+
+    await app.engines["scheduler"].stop()
+    tg = app.engines["telegram"]
+    await tg.stop()
+
+    tg._stop_event = asyncio.Event()
+    recorded_delays: list[float] = []
+    attempts = 0
+
+    async def _fake_poll_once(*, timeout: int = 20, limit: int = 50):
+        nonlocal attempts
+        attempts += 1
+        if attempts <= 10:
+            raise httpx.ConnectError("transient network failure")
+        # 11th attempt succeeds -> resets backoff
+        if attempts == 11:
+            return []
+        # 12th attempt fails again -> backoff starts back at 2.0s and then we stop
+        raise httpx.ConnectError("transient network failure after recovery")
+
+    async def _fake_wait_backoff(delay: float) -> None:
+        recorded_delays.append(delay)
+        if len(recorded_delays) >= 11:
+            tg._stop_event.set()
+
+    monkeypatch.setattr(tg, "poll_once", _fake_poll_once)
+    monkeypatch.setattr(tg, "_wait_backoff", _fake_wait_backoff)
+
+    await tg._poll_loop()
+    assert recorded_delays == [2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 300.0, 300.0, 2.0]

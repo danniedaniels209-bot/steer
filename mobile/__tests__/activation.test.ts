@@ -1,6 +1,6 @@
 import { ApiClient } from '../src/api/client';
 import type { Session } from '../src/api/types';
-import { DeviceActivation, type ActivationStorage } from '../src/device/activation';
+import { CLOCK_SKEW_MS, DeviceActivation, type ActivationStorage } from '../src/device/activation';
 import { ensureInstallMarker } from '../src/device/install';
 import { MobileRuntime } from '../src/runtime';
 import type { SQLiteStore } from '../src/offline/store';
@@ -80,12 +80,21 @@ test('lease expires, cannot be unlocked by clock rollback, and renews only on ch
 });
 
 test('clock moved behind server or behind latest observed local time locks until online', async () => {
-  for (const offset of [-1, 3000]) {
+  for (const offset of [-(CLOCK_SKEW_MS + 1), 3000]) {
     const f = fixture(); await f.activation.checkIn();
     f.time(base + 5000); expect(f.activation.active).toBe(true);
     f.time(base + offset); expect(f.activation.state).toBe('check_in_required');
     f.activation.dispose();
   }
+});
+
+test('a phone clock a few seconds behind the server still activates (normal clock skew)', async () => {
+  const f = fixture();
+  f.server(base + 2000);  // the live server's clock runs 2 s ahead of this phone
+  await f.activation.checkIn();
+  expect(f.activation.active).toBe(true);
+  f.time(base + 60_000); expect(f.activation.active).toBe(true);
+  f.activation.dispose();
 });
 
 test('owner offline-days changes apply at next check-in and required updates block', async () => {

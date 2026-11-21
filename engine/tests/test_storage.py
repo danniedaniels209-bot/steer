@@ -148,3 +148,86 @@ def test_s3_backend_needs_https_and_all_settings(monkeypatch):
         S3Backend("http://insecure.example/storage/v1/s3", "us-east-1", "AK", "SK", "b")
     b = S3Backend("https://abc.supabase.co/storage/v1/s3", "", "AK", "SK", "steer", client=object())
     assert b.bucket == "steer" and b.name == "s3"
+
+
+@pytest.mark.asyncio
+async def test_storage_startup_self_check_and_health_config_booleans_only(app, client, monkeypatch):
+    # 1. Default test setup: sqlite, local storage, no telegram token, no updates key, no admins
+    r0 = await client.get("/v1/health")
+    assert r0.status_code == 200
+    cfg0 = r0.json()["config"]
+    assert cfg0["database"] == "sqlite"
+    assert cfg0["storage"] == "local"
+    assert cfg0["storage_status"] == "ok"
+    assert cfg0["storage_ok"] is True
+    assert cfg0["telegram"] == "off"
+    assert cfg0["updates_signing_key"] == "missing"
+    assert cfg0["admins_configured"] is False
+
+    # 2. Boot self-check with S3 backend does put/get/delete under healthcheck/ and leaves bucket clean
+    class SpyS3(FakeS3):
+        def __init__(self):
+            super().__init__()
+            self.ops = []
+
+        def put_object(self, Bucket, Key, Body, ContentType):
+            self.ops.append(("put", Bucket, Key, Body))
+            super().put_object(Bucket, Key, Body, ContentType)
+
+        def get_object(self, Bucket, Key):
+            self.ops.append(("get", Bucket, Key))
+            return super().get_object(Bucket, Key)
+
+        def delete_object(self, Bucket, Key):
+            self.ops.append(("delete", Bucket, Key))
+            super().delete_object(Bucket, Key)
+
+    spy = SpyS3()
+    storage.set_backend(storage.S3Backend("https://abc.supabase.co/storage/v1/s3", "eu-west-1", "AK-SECRET", "SK-SECRET", "steer", client=spy))
+    status = await storage.self_check()
+    assert status == "ok"
+    assert [op[0] for op in spy.ops] == ["put", "get", "delete"]
+    assert all(op[2].startswith("healthcheck/") for op in spy.ops)
+    assert spy.objects == {}
+
+    # Configure postgres URL, telegram token, updates public key, and admin IDs -> check booleans/enums only, never values
+    monkeypatch.setattr(app.settings, "database_url", "postgresql+asyncpg://u:topsecret@db.example.com:5432/steer")
+    monkeypatch.setattr(app.settings, "telegram_bot_token", "999888:secret-bot-tok")
+    monkeypatch.setattr(app.settings, "updates_public_key", "-----BEGIN PUBLIC KEY-----\nFAKEKEY\n-----END PUBLIC KEY-----")
+    monkeypatch.setattr(app.settings, "admin_user_ids", "admin-user-1,admin-user-2")
+
+    r1 = await client.get("/v1/health")
+    assert r1.status_code == 200
+    body_text = r1.text
+    cfg1 = r1.json()["config"]
+    assert cfg1["database"] == "postgres"
+    assert cfg1["storage"] == "s3"
+    assert cfg1["storage_status"] == "ok"
+    assert cfg1["storage_ok"] is True
+    assert cfg1["telegram"] == "on"
+    assert cfg1["updates_signing_key"] == "set"
+    assert cfg1["admins_configured"] is True
+    for secret in ("topsecret", "999888:secret-bot-tok", "FAKEKEY", "admin-user-1", "AK-SECRET", "SK-SECRET"):
+        assert secret not in body_text
+
+    # 3. Failing S3 self-check does not crash the app and reports storage failed in config
+    class BrokenS3:
+        def put_object(self, **kwargs):
+            raise RuntimeError("S3 bucket unreachable")
+
+        def get_object(self, **kwargs):
+            raise RuntimeError("S3 bucket unreachable")
+
+        def delete_object(self, **kwargs):
+            raise RuntimeError("S3 bucket unreachable")
+
+    storage.set_backend(storage.R2Backend("acct", "AK", "SK", "steer", client=BrokenS3()))
+    failed_status = await storage.self_check()
+    assert failed_status == "failed"
+
+    r2 = await client.get("/v1/health")
+    assert r2.status_code == 200
+    cfg2 = r2.json()["config"]
+    assert cfg2["storage"] == "r2"
+    assert cfg2["storage_status"] == "failed"
+    assert cfg2["storage_ok"] is False

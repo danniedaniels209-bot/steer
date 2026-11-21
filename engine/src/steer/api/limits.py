@@ -19,8 +19,8 @@ class BodySizeLimit:
         self.app = app
         self.max_bytes = max_bytes or int(float(os.environ.get("STEER_MAX_BODY_MB", "40")) * 1024 * 1024)
 
-    async def _reject(self, send) -> None:
-        body = json.dumps({"detail": f"That upload is too big (limit {self.max_bytes // (1024 * 1024)} MB)."}).encode()
+    async def _reject(self, send, limit: int) -> None:
+        body = json.dumps({"detail": f"That upload is too big (limit {limit // (1024 * 1024)} MB)."}).encode()
         await send({"type": "http.response.start", "status": 413,
                     "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})
@@ -28,13 +28,14 @@ class BodySizeLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        max_bytes = self.max_bytes
         for name, value in scope.get("headers", []):
             if name == b"content-length":
                 try:
-                    if int(value) > self.max_bytes:
-                        return await self._reject(send)
+                    if int(value) > max_bytes:
+                        return await self._reject(send, max_bytes)
                 except ValueError:
-                    return await self._reject(send)
+                    return await self._reject(send, max_bytes)
         seen = 0
         started = False
 
@@ -43,7 +44,7 @@ class BodySizeLimit:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.max_bytes:
+                if seen > max_bytes:
                     raise BodyTooLarge()
             return message
 
@@ -57,4 +58,4 @@ class BodySizeLimit:
             await self.app(scope, limited_receive, tracking_send)
         except BodyTooLarge:
             if not started:
-                await self._reject(send)
+                await self._reject(send, max_bytes)

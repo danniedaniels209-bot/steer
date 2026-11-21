@@ -22,10 +22,15 @@ Keys are built by the caller from IDs, never from raw user input (see safe_key).
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 from pathlib import Path
 from typing import Protocol
+
+from steer.config import clean_env_value
+
+logger = logging.getLogger(__name__)
 
 PREFIX = "store://"
 _KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,500}$")
@@ -131,21 +136,43 @@ class S3Backend(R2Backend):
 
 
 _backend: Backend | None = None
+_health_status: str = "ok"
+
+
+def backend_name() -> str:
+    """Return configured storage kind ('s3', 'r2', or 'local') without raising on missing credentials."""
+    if _backend is not None and getattr(_backend, "name", None) in ("local", "r2", "s3"):
+        return _backend.name
+    kind = clean_env_value("STEER_STORAGE_BACKEND", os.environ.get("STEER_STORAGE_BACKEND"), default="local", warn=False).lower()
+    return kind if kind in ("local", "r2", "s3") else "local"
+
+
+def health_status() -> str:
+    """Return 'ok' or 'failed' from the latest startup storage self-check."""
+    return _health_status
 
 
 def backend() -> Backend:
     global _backend
     if _backend is None:
-        kind = os.environ.get("STEER_STORAGE_BACKEND", "local").lower()
+        kind = clean_env_value("STEER_STORAGE_BACKEND", os.environ.get("STEER_STORAGE_BACKEND"), default="local").lower()
         if kind == "r2":
-            _backend = R2Backend(os.environ.get("STEER_R2_ACCOUNT_ID", ""), os.environ.get("STEER_R2_ACCESS_KEY_ID", ""),
-                                 os.environ.get("STEER_R2_SECRET_ACCESS_KEY", ""), os.environ.get("STEER_R2_BUCKET", ""))
+            _backend = R2Backend(
+                clean_env_value("STEER_R2_ACCOUNT_ID", os.environ.get("STEER_R2_ACCOUNT_ID")),
+                clean_env_value("STEER_R2_ACCESS_KEY_ID", os.environ.get("STEER_R2_ACCESS_KEY_ID")),
+                clean_env_value("STEER_R2_SECRET_ACCESS_KEY", os.environ.get("STEER_R2_SECRET_ACCESS_KEY")),
+                clean_env_value("STEER_R2_BUCKET", os.environ.get("STEER_R2_BUCKET")),
+            )
         elif kind == "s3":
-            _backend = S3Backend(os.environ.get("STEER_S3_ENDPOINT", ""), os.environ.get("STEER_S3_REGION", ""),
-                                 os.environ.get("STEER_S3_ACCESS_KEY_ID", ""), os.environ.get("STEER_S3_SECRET_ACCESS_KEY", ""),
-                                 os.environ.get("STEER_S3_BUCKET", ""))
+            _backend = S3Backend(
+                clean_env_value("STEER_S3_ENDPOINT", os.environ.get("STEER_S3_ENDPOINT")),
+                clean_env_value("STEER_S3_REGION", os.environ.get("STEER_S3_REGION")),
+                clean_env_value("STEER_S3_ACCESS_KEY_ID", os.environ.get("STEER_S3_ACCESS_KEY_ID")),
+                clean_env_value("STEER_S3_SECRET_ACCESS_KEY", os.environ.get("STEER_S3_SECRET_ACCESS_KEY")),
+                clean_env_value("STEER_S3_BUCKET", os.environ.get("STEER_S3_BUCKET")),
+            )
         elif kind == "local":
-            _backend = LocalBackend(os.environ.get("STEER_STORAGE_DIR", "./data/store"))
+            _backend = LocalBackend(clean_env_value("STEER_STORAGE_DIR", os.environ.get("STEER_STORAGE_DIR"), default="./data/store"))
         else:
             raise StorageError("STEER_STORAGE_BACKEND must be local, r2 or s3")
     return _backend
@@ -153,8 +180,43 @@ def backend() -> Backend:
 
 def set_backend(b: Backend | None) -> None:
     """Tests and startup can swap the backend (None = rebuild from the environment next time)."""
-    global _backend
+    global _backend, _health_status
     _backend = b
+    _health_status = "ok"
+
+
+async def self_check() -> str:
+    """On boot with s3/r2, perform a tiny put/get/delete under healthcheck/ and record ok/failed without crashing."""
+    global _health_status
+    kind = backend_name()
+    try:
+        b = backend()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Storage startup self-check (%s) failed: %s", kind, type(exc).__name__)
+        _health_status = "failed"
+        return _health_status
+
+    if b.name not in ("s3", "r2"):
+        _health_status = "ok"
+        return _health_status
+
+    key = "healthcheck/probe"
+    probe = b"ok"
+    try:
+        await asyncio.to_thread(b.put, key, probe, "text/plain")
+        got = await asyncio.to_thread(b.get, key)
+        await asyncio.to_thread(b.delete, key)
+        if got != probe:
+            raise StorageError("storage healthcheck read mismatch")
+        _health_status = "ok"
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Storage startup self-check (%s) failed: %s", b.name, type(exc).__name__)
+        try:
+            await asyncio.to_thread(b.delete, key)
+        except Exception:  # noqa: BLE001
+            pass
+        _health_status = "failed"
+    return _health_status
 
 
 async def put(key: str, data: bytes, content_type: str = "application/octet-stream") -> str:

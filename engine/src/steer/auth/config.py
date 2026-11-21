@@ -2,10 +2,12 @@
 from typing import Literal
 
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
+
+from steer.config import SteerBaseSettings
 
 
-class AuthSettings(BaseSettings):
+class AuthSettings(SteerBaseSettings):
     model_config = SettingsConfigDict(env_prefix="STEER_", env_file=".env", extra="ignore")
 
     auth_mode: Literal["dev", "prod"] = "dev"

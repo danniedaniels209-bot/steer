@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 import { useEffect, useState } from 'react';
@@ -10,8 +11,17 @@ export interface UpdateSnapshot {
   version: VersionState | null;
   error?: string;
 }
+
+export function updateNoticeKind(snapshot: UpdateSnapshot, dismissedVersion: string | null): 'required' | 'ready' | 'available' | 'none' {
+  if (snapshot.version?.status === 'update_required') return 'required';
+  const key = `${snapshot.version?.latest_version || 'new'}:${snapshot.version?.store_url || ''}`;
+  if (snapshot.version?.status === 'update_available' && dismissedVersion !== key) return 'available';
+  if (snapshot.phase === 'ready') return 'ready';
+  return 'none';
+}
 export interface UpdateAdapter {
   enabled: boolean;
+  cachedVersion?(): Promise<unknown | null>;
   installId(): Promise<string>;
   setExtraParam(key: string, value: string): Promise<void>;
   version(): Promise<unknown>;
@@ -40,18 +50,25 @@ export class UpdateController {
   }
   check = (): Promise<void> => {
     if (this.work) return this.work;
-    if (this.disposed || this.snapshot.phase === 'ready') return Promise.resolve();
+    if (this.disposed) return Promise.resolve();
     this.work = this.run().finally(() => { this.work = null; });
     return this.work;
   };
   private async run(): Promise<void> {
+    const alreadyDownloaded = this.snapshot.phase === 'ready';
     this.publish({ ...this.snapshot, phase: 'checking', error: undefined });
     try {
+      const cached = await this.adapter.cachedVersion?.();
+      if (cached && !this.disposed) this.publish({ phase: 'checking', version: normalizeVersion(cached) });
       const version = normalizeVersion(await this.adapter.version());
       if (this.disposed) return;
       this.publish({ phase: 'checking', version });
       if (version.status === 'update_required' || !this.adapter.enabled) {
         this.publish({ phase: this.adapter.enabled ? 'current' : 'unavailable', version });
+        return;
+      }
+      if (alreadyDownloaded) {
+        this.publish({ phase: 'ready', version });
         return;
       }
       await setUpdateInstallId(this.adapter.setExtraParam, await this.adapter.installId());
@@ -92,6 +109,59 @@ export async function checkNativeVersion(api: Requester, facts: VersionCheckFact
   return normalizeVersion(raw);
 }
 
+export interface NativePolicyCache {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+}
+
+function policyKey(server: string, facts: VersionCheckFacts): string {
+  let hash = 2166136261;
+  for (const char of server) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return `steer.native-policy.v1.${(hash >>> 0).toString(16)}.${facts.platform}.${facts.channel || 'production'}`;
+}
+
+function compareVersions(a: string, b: string): number | null {
+  const pattern = /^\d{1,4}(\.\d{1,4}){0,3}$/;
+  if (!pattern.test(a) || !pattern.test(b)) return null;
+  const left = a.split('.').map(Number), right = b.split('.').map(Number);
+  for (let i = 0; i < 4; i++) {
+    const delta = (left[i] || 0) - (right[i] || 0);
+    if (delta) return delta;
+  }
+  return 0;
+}
+
+export function policyForInstalledVersion(raw: unknown, installedVersion: string): VersionState {
+  const policy = normalizeVersion(raw);
+  const minimum = policy.min_supported_version;
+  if (minimum && (compareVersions(installedVersion, minimum) ?? 0) < 0)
+    return { ...policy, status: 'update_required' };
+  const latest = policy.latest_version;
+  if (latest && (compareVersions(installedVersion, latest) ?? 0) < 0)
+    return { ...policy, status: 'update_available' };
+  return { ...policy, status: 'ok' };
+}
+
+export async function cachedNativeVersion(store: NativePolicyCache, server: string, facts: VersionCheckFacts): Promise<VersionState | null> {
+  try {
+    const raw = await store.get(policyKey(server, facts));
+    return raw ? policyForInstalledVersion(JSON.parse(raw), facts.appVersion) : null;
+  } catch { return null; }
+}
+
+export async function checkNativeVersionCached(api: Requester, facts: VersionCheckFacts, server: string,
+                                               store: NativePolicyCache): Promise<VersionState> {
+  try {
+    const current = await checkNativeVersion(api, facts);
+    try { await store.set(policyKey(server, facts), JSON.stringify(current)); } catch { /* online response remains valid */ }
+    return current;
+  } catch (error) {
+    const cached = await cachedNativeVersion(store, server, facts);
+    if (cached) return cached;
+    throw error;
+  }
+}
+
 interface ExpoUpdatesModule {
   isEnabled?: boolean;
   updateId?: string | null;
@@ -124,7 +194,7 @@ export interface RuntimeUpdateInfo {
 
 export async function getRuntimeUpdateInfo(): Promise<RuntimeUpdateInfo> {
   const mod = await loadExpoUpdates();
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = Application.nativeApplicationVersion || Constants.expoConfig?.version || '1.0.0';
   const cfgRuntime = typeof Constants.expoConfig?.runtimeVersion === 'string' ? Constants.expoConfig.runtimeVersion : '';
   return {
     enabled: Boolean(mod?.isEnabled),
@@ -143,19 +213,26 @@ export async function createExpoUpdateAdapter(
   const mod = await loadExpoUpdates();
   const platform: 'android' | 'ios' | 'web' =
     facts?.platform ?? (Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web');
-  const appVersion = facts?.appVersion ?? Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = facts?.appVersion ?? Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
   const channel = facts?.channel ?? mod?.channel ?? 'production';
   const enabled = Boolean(mod?.isEnabled && mod.checkForUpdateAsync && mod.fetchUpdateAsync && mod.reloadAsync);
+  const versionFacts = { platform, appVersion, channel };
+  const cache: NativePolicyCache = {
+    get: async (key) => (await import('expo-secure-store')).getItemAsync(key),
+    set: async (key, value) => (await import('expo-secure-store')).setItemAsync(key, value),
+  };
+  const server = () => 'baseUrl' in api && typeof api.baseUrl === 'string' ? api.baseUrl : 'default';
 
   return {
     enabled,
+    cachedVersion: () => cachedNativeVersion(cache, server(), versionFacts),
     installId: resolveInstallId,
     setExtraParam: async (key, value) => {
       if (mod?.setExtraParamAsync) {
         await mod.setExtraParamAsync(key, value);
       }
     },
-    version: () => checkNativeVersion(api, { platform, appVersion, channel }),
+    version: () => checkNativeVersionCached(api, versionFacts, server(), cache),
     available: async () => {
       if (!mod?.checkForUpdateAsync) return false;
       const res = await mod.checkForUpdateAsync();

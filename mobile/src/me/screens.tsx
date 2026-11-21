@@ -732,15 +732,17 @@ export function ReleasesScreen() {
   const list = dataOf(rl) ?? [], top = list[0];
   const forbidden = rl.state === 'error' && /403|admin/i.test(rl.error.message);
   const changeRelease = (release: Rel, patch: { status?: string; rollout_percent?: number }) => {
+    if (release.rollout_percent === 0 && patch.rollout_percent && !patch.status) patch = { ...patch, status: 'active' };
     const isPause = patch.status === 'paused';
     o.confirm({
-      title: patch.status ? `${patch.status === 'active' ? 'Resume' : 'Pause'} this release?` : 'Change rollout audience?',
+      title: patch.status ? `${patch.status === 'active' ? release.rollout_percent === 0 ? 'Roll out' : 'Resume' : 'Pause'} this release?` : 'Change rollout audience?',
       note: isPause ? 'Phones will stop receiving this release until it is resumed.' : 'The change takes effect for new update checks.',
       lines: [['Release ID', release.id], ['Platform', dash(release.platform)], ['Channel', dash(release.channel)],
         ['Current status', dash(release.status)], ['New status', patch.status ?? dash(release.status)],
         ['Current rollout', release.rollout_percent == null ? '—' : `${release.rollout_percent}%`],
         ['New rollout', patch.rollout_percent == null && release.rollout_percent == null ? '—' : `${patch.rollout_percent ?? release.rollout_percent}%`]],
-      confirm: patch.status === 'paused' ? 'Pause release' : patch.status === 'active' ? 'Resume release' : 'Change rollout',
+      confirm: patch.status === 'paused' ? 'Pause release' : patch.status === 'active'
+        ? release.rollout_percent === 0 ? 'Roll out release' : 'Resume release' : 'Change rollout',
       onConfirm: async () => {
         await call((api) => api.request(`/v1/admin/updates/releases/${encodeURIComponent(release.id)}`, { method: 'PATCH', body: patch }));
         rl.reload();
@@ -748,6 +750,19 @@ export function ReleasesScreen() {
       },
     });
   };
+  const rollBack = (release: Rel, directive: Rel) => o.confirm({
+    title: 'Roll everyone back to the built-in version?',
+    note: 'Matching phones will receive the signed rollback directive. Active instant updates for this runtime will be paused.',
+    lines: [['Platform', dash(release.platform)], ['Runtime', dash(release.runtime_version)], ['Channel', dash(release.channel)],
+      ['Current release', release.id], ['Signed rollback', directive.id], ['Audience', '100% of matching phones']],
+    confirm: 'Roll everyone back',
+    onConfirm: async () => {
+      await call((api) => api.request(`/v1/admin/updates/releases/${encodeURIComponent(directive.id)}`,
+        { method: 'PATCH', body: { status: 'active', rollout_percent: 100 } }));
+      rl.reload();
+      return 'Signed rollback activated';
+    },
+  });
   return (
     <Screen bg="admin" mistTop dock={<GoButton label="View latest release" disabled={!top} onPress={() => top && o.sheet('Release', () => (
       <Card>{([['Platform', top.platform], ['Runtime', top.runtime_version], ['Channel', top.channel], ['Status', top.status], ['Rollout', top.rollout_percent != null ? `${top.rollout_percent}%` : undefined], ['Note', top.message]] as [string, unknown][]).map(([k, v], i) => <Row key={k} first={i === 0} icon="doc" title={k} value={dash(v)} />)}</Card>))} />}>
@@ -762,14 +777,24 @@ export function ReleasesScreen() {
         {rl.state === 'ok' && list.length === 0 ? <RowCard icon="grid" title="No releases yet" sub="Signed releases are published from the PC." /> : null}
         {list.map((release) => <Card key={release.id} title={`${humanize(release.platform)} ${dash(release.runtime_version)}`}>
           <Row first icon="grid" title={release.id} sub={`${dash(release.channel)} · ${dash(release.kind)}`} value={dash(release.status)} />
+          <Row icon="doc" title={release.kind === 'rollback' ? 'Built-in rollback directive' : 'Instant update (no reinstall)'}
+            sub={`${release.message || 'No release note'} · ${when(release.created_at)}`} />
           <Row icon="user" title="Rollout" sub={release.rollout_percent == null ? 'Not available' : `${release.rollout_percent}% of installations`} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             <SmallButton label={release.status === 'paused' ? 'Resume' : release.status === 'active' ? 'Pause' : 'Retired'} tone="outline"
-              disabled={release.status !== 'active' && release.status !== 'paused'}
+              disabled={(release.status !== 'active' && release.status !== 'paused') || release.rollout_percent === 0}
               onPress={() => changeRelease(release, { status: release.status === 'paused' ? 'active' : 'paused' })} />
             {[10, 25, 50, 100].map((percent) => <SmallButton key={percent} label={`${percent}%`} tone={release.rollout_percent === percent ? 'dark' : 'outline'}
               disabled={release.rollout_percent === percent || release.status === 'retired'}
               onPress={() => changeRelease(release, { rollout_percent: percent })} />)}
+            {release.kind !== 'rollback' ? <SmallButton label="Roll back everyone" tone="danger"
+              disabled={!list.some((r) => r.kind === 'rollback' && r.status !== 'retired' && r.platform === release.platform
+                && r.runtime_version === release.runtime_version && r.channel === release.channel)}
+              onPress={() => {
+                const directive = list.find((r) => r.kind === 'rollback' && r.status !== 'retired' && r.platform === release.platform
+                  && r.runtime_version === release.runtime_version && r.channel === release.channel);
+                if (directive) rollBack(release, directive);
+              }} /> : null}
           </View>
         </Card>)}
         <Card title="Publish and audit">

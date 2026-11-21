@@ -24,9 +24,52 @@ from .deps import current_user, get_app, get_session
 router = APIRouter(prefix="/v1", tags=["core"])
 
 
+def health_config(app: AppContext) -> dict[str, Any]:
+    import os
+    from pathlib import Path
+
+    from steer import storage
+    from steer.admin.service import admin_ids
+    from steer.config import clean_env_value
+
+    db_url = (getattr(app.settings, "database_url", "") or "").lower()
+    db_kind = "postgres" if "postgres" in db_url else "sqlite"
+
+    tg_engine = app.engines.get("telegram")
+    if tg_engine is not None:
+        has_tg = bool(tg_engine.resolve_token() or getattr(tg_engine, "client", None) is not None)
+        tg_ok = has_tg and not getattr(tg_engine, "_auth_failed", False)
+    else:
+        raw_tok = getattr(app.settings, "telegram_bot_token", "") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+        tg_ok = bool(clean_env_value("TELEGRAM_BOT_TOKEN", raw_tok, warn=False))
+
+    pem = (getattr(app.settings, "updates_public_key", "") or "").strip()
+    pem_file = (getattr(app.settings, "updates_public_key_file", "") or "").strip()
+    has_updates_key = bool(pem or (pem_file and Path(pem_file).is_file()))
+    st_status = storage.health_status()
+
+    return {
+        "database": db_kind,
+        "storage": storage.backend_name(),
+        "storage_status": st_status,
+        "storage_ok": st_status == "ok",
+        "telegram": "on" if tg_ok else "off",
+        "updates_signing_key": "set" if has_updates_key else "missing",
+        "admins_configured": bool(admin_ids(app.settings)),
+    }
+
+
 @router.get("/health")
 async def health(app: AppContext = Depends(get_app)):
-    return {"ok": True, "name": "STEER", "version": __version__, "engines": sorted(app.engines), "engine_errors": app.engine_errors, "tools": app.registry.names()}
+    return {
+        "ok": True,
+        "name": "STEER",
+        "version": __version__,
+        "engines": sorted(app.engines),
+        "engine_errors": app.engine_errors,
+        "tools": app.registry.names(),
+        "config": health_config(app),
+    }
 
 
 @router.get("/gateway/status")

@@ -2,17 +2,207 @@
 
 from __future__ import annotations
 
+import logging
+import os
+import re
+from collections.abc import Iterable, MutableMapping
 from functools import lru_cache
+from typing import Any
 
 from dotenv import load_dotenv
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 # Load .env into os.environ so provider key variables (NIM_API_KEYS, OPENROUTER_API_KEYS, ...)
 # are visible to the LLM provider loader, not only to Settings.
 load_dotenv(override=False)
 
+KNOWN_ENV_KEYS: frozenset[str] = frozenset(
+    {
+        "TELEGRAM_BOT_TOKEN",
+        "NIM_API_KEYS",
+        "NIM_RPM",
+        "OPENROUTER_API_KEYS",
+        "OPENROUTER_RPM",
+        "TAVILY_API_KEY",
+        "TAVILY_API_KEYS",
+        "SEARXNG_URL",
+        "SEARCH_PROVIDERS",
+        "GROQ_API_KEYS",
+        "OPENAI_API_KEYS",
+        "OPENALEX_API_KEY",
+        "PEXELS_API_KEY",
+        "UNSPLASH_ACCESS_KEY",
+        "OPENROUTESERVICE_API_KEY",
+        "PIPER_MODEL_PATH",
+        "PORT",
+        "HOST",
+        "RENDER_EXTERNAL_HOSTNAME",
+    }
+)
 
-class Settings(BaseSettings):
+
+def _candidate_names(name: str, aliases: Iterable[str] = ()) -> list[str]:
+    out: list[str] = []
+    for item in (name, *aliases):
+        clean = (item or "").strip()
+        if not clean:
+            continue
+        variants = [clean, clean.upper()]
+        upper = clean.upper()
+        if upper.startswith("STEER_"):
+            variants.append(clean[6:])
+            variants.append(upper[6:])
+        else:
+            variants.append(f"STEER_{clean}")
+            variants.append(f"STEER_{upper}")
+        for v in variants:
+            if v and v not in out:
+                out.append(v)
+    return out
+
+
+def clean_setting_raw(name: str, raw: Any, *, aliases: Iterable[str] = ()) -> tuple[Any, str | None]:
+    """Clean copy-paste mistakes from a raw setting value.
+
+    - Strips surrounding whitespace/newlines.
+    - Treats values starting with '#' (placeholder notes) as unset (returns None).
+    - Strips a leading '<NAME>=' prefix if the full line was pasted as the value.
+    Returns (cleaned_value_or_None_if_unset, warning_reason_or_None).
+    """
+    if raw is None or not isinstance(raw, str) or raw == "":
+        return raw, None
+
+    reasons: list[str] = []
+    s = raw.strip()
+    if s != raw:
+        reasons.append("stripped surrounding whitespace")
+    if not s:
+        return "", "whitespace-only value cleared"
+    if s.startswith("#"):
+        return None, "placeholder comment treated as unset"
+
+    for cand in _candidate_names(name, aliases):
+        m = re.match(rf"^{re.escape(cand)}\s*=\s*(.*)$", s, flags=re.IGNORECASE | re.DOTALL)
+        if m:
+            s = m.group(1).strip()
+            reasons.append("stripped pasted variable name prefix")
+            break
+
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'") and reasons:
+        s = s[1:-1].strip()
+
+    if s.startswith("#"):
+        return None, "placeholder comment treated as unset"
+
+    return s, (", ".join(reasons) if reasons else None)
+
+
+def _warn_setting_once(name: str, reason: str) -> None:
+    logger.warning("Sanitized configuration setting %s (%s)", name, reason)
+
+
+def clean_env_value(
+    name: str,
+    raw: str | None = None,
+    *,
+    default: str = "",
+    aliases: Iterable[str] = (),
+    warn: bool = True,
+    environ: MutableMapping[str, str] | None = None,
+) -> str:
+    """Clean one environment/setting value, optionally updating os.environ in-place so it warns only once."""
+    env = os.environ if environ is None else environ
+    source_is_env = raw is None or env.get(name) == raw
+    val = env.get(name) if raw is None else raw
+    if val is None or val == "":
+        return default
+
+    cleaned, reason = clean_setting_raw(name, val, aliases=aliases)
+    if reason:
+        if warn:
+            _warn_setting_once(name, reason)
+        if source_is_env and name in env:
+            if cleaned is None:
+                env.pop(name, None)
+            else:
+                env[name] = cleaned
+
+    if cleaned is None or cleaned == "":
+        return default
+    return str(cleaned)
+
+
+def _should_inspect_env_key(key: str, raw: str) -> bool:
+    upper = key.upper()
+    if upper.startswith("STEER_") or upper in KNOWN_ENV_KEYS:
+        return True
+    stripped = raw.strip()
+    return bool(re.match(rf"^{re.escape(key)}\s*=", stripped, flags=re.IGNORECASE))
+
+
+def sanitize_environ(environ: MutableMapping[str, str] | None = None, *, warn: bool = True) -> list[str]:
+    """Sanitize STEER and provider environment variables in-place. Returns names of sanitized settings."""
+    env = os.environ if environ is None else environ
+    touched: list[str] = []
+    for key in list(env.keys()):
+        raw = env.get(key)
+        if not isinstance(raw, str) or raw == "":
+            continue
+        if not _should_inspect_env_key(key, raw):
+            continue
+        cleaned, reason = clean_setting_raw(key, raw)
+        if reason:
+            touched.append(key)
+            if warn:
+                _warn_setting_once(key, reason)
+            if cleaned is None:
+                env.pop(key, None)
+            else:
+                env[key] = cleaned
+    return touched
+
+
+class SteerBaseSettings(BaseSettings):
+    """BaseSettings subclass that cleans copy-paste mistakes from os.environ, .env, and init kwargs."""
+
+    def __init__(self, **values: Any) -> None:
+        sanitize_environ()
+        super().__init__(**values)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clean_pasted_values(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        prefix = str(cls.model_config.get("env_prefix") or "STEER_")
+        out = dict(data)
+        for field_name, raw_val in list(out.items()):
+            setting_name = f"{prefix}{field_name}".upper() if not field_name.upper().startswith(prefix.upper()) else field_name.upper()
+            aliases = (field_name, field_name.upper(), setting_name)
+            if isinstance(raw_val, SecretStr):
+                secret_raw = raw_val.get_secret_value()
+                cleaned, reason = clean_setting_raw(setting_name, secret_raw, aliases=aliases)
+                if reason:
+                    _warn_setting_once(setting_name, reason)
+                if cleaned is None:
+                    out.pop(field_name, None)
+                elif reason:
+                    out[field_name] = SecretStr(cleaned)
+            elif isinstance(raw_val, str):
+                cleaned, reason = clean_setting_raw(setting_name, raw_val, aliases=aliases)
+                if reason:
+                    _warn_setting_once(setting_name, reason)
+                if cleaned is None:
+                    out.pop(field_name, None)
+                elif reason:
+                    out[field_name] = cleaned
+        return out
+
+
+class Settings(SteerBaseSettings):
     model_config = SettingsConfigDict(env_prefix="STEER_", env_file=".env", extra="ignore")
 
     database_url: str = "sqlite+aiosqlite:///./steer.db"
@@ -46,6 +236,12 @@ class Settings(BaseSettings):
     updates_public_key: str = ""
     updates_public_key_file: str = ""
     updates_dir: str = "./data/updates"
+
+    @model_validator(mode="after")
+    def _fallback_telegram_token(self) -> "Settings":
+        if not self.telegram_bot_token and os.environ.get("TELEGRAM_BOT_TOKEN"):
+            self.telegram_bot_token = clean_env_value("TELEGRAM_BOT_TOKEN")
+        return self
 
 
 @lru_cache
