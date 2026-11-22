@@ -48,8 +48,8 @@ export function GoButton({ label, sub, onPress, disabled, light, accessibilityHi
       onPressIn={() => setNudge(true)} onPressOut={() => setNudge(false)}
       style={({ pressed }) => [s.go, light && s.light, disabled && { opacity: 0.45 }, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[type.button, { color: light ? C.ink : '#fff' }]} numberOfLines={1}>{label}</Text>
-        {sub ? <Text style={[s.sub, { color: light ? C.ink3 : 'rgba(255,255,255,0.65)' }]} numberOfLines={1}>{sub}</Text> : null}
+        <Text style={[type.button, { color: light ? C.ink : '#fff' }]} numberOfLines={2}>{label}</Text>
+        {sub ? <Text style={[s.sub, { color: light ? C.ink3 : 'rgba(255,255,255,0.65)' }]} numberOfLines={2}>{sub}</Text> : null}
       </View>
       <LinearGradient colors={knobGradient} start={{ x: 0.3, y: 0.2 }} end={{ x: 0.9, y: 1 }} style={[s.knob, nudge ? { transform: [{ translateX: 3 }] } : null]}>
         {shine ? (

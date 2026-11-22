@@ -78,11 +78,13 @@ export default function CreateImageScreen() {
       o.toast('Describe the image first');
       return;
     }
-    const fullPrompt = style ? `${raw}, ${style.toLowerCase()} style` : raw;
+    const fullPrompt = (style ? `${raw}, ${style.toLowerCase()} style` : raw).slice(0, 2000);
     setGalleryText('Generating...');
     try {
       const chosenModel: ImageModel | undefined =
-        model === 'flux.1-dev' || model === 'flux.1-schnell' ? model : undefined;
+        model === 'flux.1-dev' || model === 'flux.1-schnell' || model === 'recraft-v4.1-flash'
+          ? (model as ImageModel)
+          : undefined;
       const res = await make.generateImage({
         prompt: fullPrompt,
         size,
@@ -103,7 +105,7 @@ export default function CreateImageScreen() {
       backTo="/make"
       headline={['Create', 'an image.']}
       ctaLabel="Generate visual asset"
-      onCtaPress={() => void runGenerate()}
+      onCtaPress={runGenerate}
     >
       <SearchPill
         icon="image"

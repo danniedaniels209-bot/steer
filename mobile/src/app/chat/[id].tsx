@@ -4,7 +4,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { peopleApi, type PeopleMessage, type PeopleRoom } from '@/api/people';
 import {
@@ -64,6 +64,12 @@ export default function ConversationScreen() {
   const [sel, setSel] = useState('');
   const title = titleFor(r, uid);
   const others = (r?.members ?? []).filter((m) => m.user_id !== uid);
+  /* tell the engine this chat has been read, so unread counts and "Seen" stay true */
+  useEffect(() => {
+    if (!r || r.state !== 'active' || r.last_seq <= (r.read_seq ?? 0)) return;
+    void call((api) => api.request(`/v1/people/conversations/${encodeURIComponent(id)}/receipts`, { method: 'POST', body: { read_seq: r.last_seq } })).catch(() => {});
+  }, [id, r?.state, r?.last_seq, r?.read_seq]);  // eslint-disable-line react-hooks/exhaustive-deps -- r itself changes identity on every reload
+  const cannotWrite = r?.state === 'left' || r?.role === 'viewer';
   const status = !r ? '—' : r.kind === 'group' ? `Group · ${r.members.length} member${r.members.length === 1 ? '' : 's'}` : r.state === 'requested' ? 'Direct · message request' : 'Direct · connected';
 
   const send = () => {
@@ -98,7 +104,13 @@ export default function ConversationScreen() {
     lines: [['Conversation', title], ['Action', action === 'accept' ? 'Accept future messages' : 'Decline and close the request']], confirm: action === 'accept' ? 'Accept request' : 'Decline request',
     onConfirm: async () => { await call((api) => peopleApi.decideRequest(api, id, action)); room.reload(); if (action === 'decline') router.replace('/(tabs)/chat' as never); return action === 'accept' ? 'Request accepted' : 'Request declined'; } });
 
-  const dock = r?.state === 'requested' ? (
+  const dock = cannotWrite ? (
+    <Glass strong radius={22} style={{ padding: 16 }}>
+      <Text style={{ fontFamily: font.body, fontSize: 15, color: C.ink, textAlign: 'center' }}>
+        {r?.state === 'left' ? 'You left this conversation. You can still read it.' : 'You can read this conversation but not send messages.'}
+      </Text>
+    </Glass>
+  ) : r?.state === 'requested' ? (
     <Glass strong radius={26} style={{ padding: 14, gap: 8 }}>
       <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: C.ink }}>Message request</Text>
       <GoButton label="Accept request" onPress={() => decide('accept')} />

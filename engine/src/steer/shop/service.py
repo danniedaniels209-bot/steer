@@ -2338,11 +2338,17 @@ async def get_today_summary(
     from .operations import list_batches
 
     expiring_batches = await list_batches(session, user_id, expiring_within_days=7, include_expired=True, open_only=True, now=ref_now)
+    open_shift = await session.scalar(
+        select(ShopShift)
+        .where(ShopShift.user_id == user_id, ShopShift.status == "open")
+        .order_by(ShopShift.opened_at.desc())
+    )
 
     return {
         "date": day_start.date().isoformat(),
         "shop_name": prof.shop_name,
         "currency": prof.currency,
+        "active_shift": open_shift.to_dict() if open_shift else None,
         "sales_count": len(sales),
         "voided_count": len(all_sales) - len(sales),
         "refunds_today_cents": refunds_today,

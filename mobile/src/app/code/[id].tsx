@@ -19,6 +19,7 @@ export default function CodeProject() {
   const [cur, setCur] = useState('');
   const [code, setCode] = useState('');
   const [chk, setChk] = useState('Not run yet.');
+  const [busy, setBusy] = useState(false);
   const run = useCallback((msg?: string) => call((api) => api.request<{ html: string }>(`/v1/webcode/projects/${id}/bundle`))
     .then((b) => { setHtml(b.html); setChk(msg ?? 'Project ran successfully.'); }).catch((e: Error) => setChk(e.message)), [id]);
   const take = useCallback((np: Project, file?: string, msg?: string) => {
@@ -26,17 +27,48 @@ export default function CodeProject() {
     setCur(f); setCode(np.files[f] ?? ''); void run(msg);
   }, [run]);
   useEffect(() => { call((api) => api.request<Project>(`/v1/webcode/projects/${id}`)).then((np) => take(np)).catch((e: Error) => setErr(e.message)); }, [id, take]);
-  const save = () => p && call((api) => api.request<Project>(`/v1/webcode/projects/${id}`, { method: 'PATCH', body: { files: { [cur]: code } } }))
-    .then((np) => take(np, cur, 'Saved. Checks passed. Running the new version.')).catch((e: Error) => setChk(`Not saved: ${e.message} Your edit is kept.`));
+  const save = async () => {
+    if (!p || busy) return;
+    setBusy(true);
+    try {
+      const np = await call((api) => api.request<Project>(`/v1/webcode/projects/${id}`, { method: 'PATCH', body: { files: { [cur]: code } } }));
+      take(np, cur, 'Saved. Checks passed. Running the new version.');
+    } catch (e) {
+      setChk(`Not saved: ${(e as Error).message} Your edit is kept.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const shareProject = async () => {
+    if (!p || busy) return;
+    setBusy(true);
+    try {
+      const h = await call((api) => api.request<string>(`/v1/webcode/projects/${id}/export`, { responseType: 'text' }));
+      o.confirm({
+        title: 'Share exported HTML?',
+        note: 'This leaves STEER. Review the exported project details.',
+        lines: [['Project', p.title], ['Version', `v${p.version}`], ['Size', `${h.length} chars`]],
+        confirm: 'Share HTML',
+        onConfirm: async () => {
+          await Share.share({ title: p.title, message: h });
+          return 'HTML shared';
+        },
+      });
+    } catch (e) {
+      o.toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const btn = (icon: IconName, label: string, onPress: () => void, orange?: boolean) => (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: orange ? C.orange2 : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: orange ? C.orange2 : 'rgba(255,255,255,0.18)' }}>
+    <Pressable disabled={busy} onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: orange ? C.orange2 : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: orange ? C.orange2 : 'rgba(255,255,255,0.18)', opacity: busy ? 0.6 : 1 }}>
       <Icon name={icon} size={16} color="#fff" /><Text style={{ fontFamily: font.bodySemi, fontSize: 13.5, color: '#fff' }}>{label}</Text>
     </Pressable>
   );
   return (
     <Screen nav={false} chat>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" color="#fff" /></Pressable>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/code' as never))} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" color="#fff" /></Pressable>
         <Text style={{ fontFamily: font.headBold, fontSize: 22, color: C.orange }}>STEER</Text>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, color: 'rgba(255,255,255,0.7)', paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.2)' }}>Code project</Text>
       </View>
@@ -46,8 +78,8 @@ export default function CodeProject() {
             <Text style={{ fontFamily: font.head, fontSize: 19, color: '#fff', marginTop: 16 }}>{p.title}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>{p.description || 'Runs inside STEER'}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              {btn('play', 'Run', () => void run(), true)}{btn('save', 'Save', save)}
-              {btn('share', 'Share', () => call((api) => api.request<string>(`/v1/webcode/projects/${id}/export`)).then((h) => Share.share({ title: p.title, message: h })).catch((e: Error) => o.toast(e.message)))}
+              {btn('play', 'Run', () => void run(), true)}{btn('save', 'Save', () => void save())}
+              {btn('share', 'Share', () => void shareProject())}
             </View>
             <View style={{ flexDirection: 'row', gap: 4, padding: 4, marginTop: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
               {([['p', 'Preview'], ['c', 'Code']] as const).map(([k, l]) => (

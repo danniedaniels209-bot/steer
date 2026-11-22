@@ -19,7 +19,11 @@ import {
 type J = Record<string, unknown>;
 const go = (p: string) => () => router.push(p as never);
 const useJ = <T,>(path: string) => useEngine((api) => api.request<T>(path), [path]);
-const when = (iso?: unknown) => (typeof iso === 'string' && iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const when = (iso?: unknown) => {
+  if (typeof iso !== 'string' || !iso) return '—';
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
 const hour = (h?: unknown) => (typeof h === 'number' ? new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '—');
 
 /* ---------------- S27 Settings (Me tab) ---------------- */
@@ -35,7 +39,7 @@ export function SettingsScreen() {
     <Card>
       <Row first icon="cloud" title="Offline & sync" sub="Connection and pending changes" onPress={() => { close(); router.push('/me/sync' as never); }} />
       {flags.plan ? <Row icon="cal" title="Routines" sub="Recurring scheduled work" onPress={() => { close(); router.push('/me/routines' as never); }} /> : null}
-      <Row icon="moon" title="Night work" sub="Schedule and limits" onPress={() => { close(); router.push('/me/night' as never); }} />
+      <Row icon="moon" title="Overnight tasks" sub="Schedule and limits" onPress={() => { close(); router.push('/me/night' as never); }} />
     </Card>));
   const signOut = () => o.confirm({ title: 'Sign out of STEER on this phone?', note: 'Your data stays on your STEER server. Sign in again any time.', lines: [['Account', m?.email ?? '—']], confirm: 'Sign out',
     onConfirm: async () => { const rt = await getMobileRuntime(); await rt.api.logout(); router.replace('/sign-in' as never); return 'Signed out'; } });
@@ -54,6 +58,7 @@ export function SettingsScreen() {
     ['cloud', 'Offline & automation', 'Offline access, sync, and automated tasks', automation],
     ['grid', 'Spaces', 'Manage your spaces and members', go('/spaces')],
     ['help', 'Customer care', 'Get help, report an issue, or give feedback', go('/care')],
+    ['book', 'Learn STEER', 'Short guided tours and where to find things', go('/guide')],
   ];
   return (
     <Screen bg="me-settings" mistTop>
@@ -88,68 +93,116 @@ export function SettingsScreen() {
 type PeopleMe = { handle?: string; display_name?: string; bio?: string; discoverability?: string; allow_message_requests?: boolean; share_presence?: boolean };
 export function EditProfileScreen() {
   const o = useOverlay();
+  const { flags } = useFeatureFlags();
   const [tab, setTab] = useState<'account' | 'people' | 'ai'>('account');
   const me = useEngine((api) => api.me() as Promise<Me>, []);
-  const pm = useJ<PeopleMe>('/v1/people/me');
+  const pm = useEngine((api) => (flags.people ? api.request<PeopleMe>('/v1/people/me') : Promise.resolve(null)), [flags.people]);
   const ai = useJ<J>('/v1/ai/preferences');
   const em = useJ<{ verified?: boolean; email_verified?: boolean }>('/v1/auth/email/status');
   const m = dataOf(me), p = dataOf(pm), a = dataOf(ai);
   const [f, setF] = useState<Record<string, string>>({});
   const [t, setT] = useState<Record<string, boolean>>({});
+  const noSteerId = pm.state === 'error' && /409/.test(pm.error.message);
   const v = (k: string, d?: unknown) => (f[k] ?? (typeof d === 'string' ? d : ''));
   const b = (k: string, d?: unknown) => (t[k] ?? d === true);
+  const isDiscoverable = (d?: unknown) => d === 'everyone' || d === 'public' || d === 'discoverable';
   const save = () => {
-    const acct = { display_name: v('display_name', m?.display_name), locale: v('locale', m?.locale), timezone: v('timezone', m?.timezone) };
-    const ppl = { handle: v('handle', p?.handle), display_name: v('public', p?.display_name), bio: v('bio', p?.bio), discoverability: b('disc', p?.discoverability === 'public' || p?.discoverability === 'discoverable') ? 'public' : 'connections',
-      allow_message_requests: b('req', p?.allow_message_requests), share_presence: b('pres', p?.share_presence) };
-    o.confirm({ title: 'Save your profile?', lines: [['Display name', dash(acct.display_name)], ['Locale', dash(acct.locale)], ['Timezone', dash(acct.timezone)], ['Handle', ppl.handle ? `@${ppl.handle}` : '—'], ['Discoverable', ppl.discoverability === 'public' ? 'Yes' : 'No']], confirm: 'Save',
+    const acctBody: Record<string, string> = {};
+    if (f.display_name !== undefined || m?.display_name) acctBody.display_name = v('display_name', m?.display_name);
+    if (f.locale !== undefined || m?.locale) acctBody.locale = v('locale', m?.locale);
+    if (f.timezone !== undefined || m?.timezone) acctBody.timezone = v('timezone', m?.timezone);
+    const disc = b('disc', isDiscoverable(p?.discoverability));
+    const ppl = {
+      handle: v('handle', p?.handle),
+      display_name: v('public', p?.display_name),
+      bio: v('bio', p?.bio),
+      discoverability: disc ? 'everyone' : 'nobody',
+      allow_message_requests: b('req', p?.allow_message_requests),
+      share_presence: b('pres', p?.share_presence),
+    };
+    o.confirm({
+      title: 'Save your profile?',
+      lines: [
+        ['Display name', dash(v('display_name', m?.display_name))],
+        ['Locale', dash(v('locale', m?.locale))],
+        ['Timezone', dash(v('timezone', m?.timezone))],
+        ['Handle', ppl.handle ? `@${ppl.handle}` : '—'],
+        ['Discoverable', disc ? 'Yes' : 'No'],
+      ],
+      confirm: 'Save',
       onConfirm: async () => {
-        await call((api) => api.request('/v1/auth/me', { method: 'PATCH', body: Object.fromEntries(Object.entries(acct).filter(([, x]) => x)) }));
-        if (ppl.handle) await call((api) => api.request('/v1/people/me', { method: 'PUT', body: ppl }));
-        me.reload(); pm.reload(); return 'Profile saved';
-      } });
+        if (Object.keys(acctBody).length > 0) {
+          await call((api) => api.request('/v1/auth/me', { method: 'PATCH', body: acctBody }));
+          me.reload();
+        }
+        if (flags.people && ppl.handle) {
+          await call((api) => api.request('/v1/people/me', { method: 'PUT', body: ppl }));
+          pm.reload();
+        }
+        setF({});
+        setT({});
+        return 'Profile saved';
+      },
+    });
   };
   const verified = dataOf(em)?.verified ?? dataOf(em)?.email_verified;
-  const row = (icon: IconName, label: string, sub: string, k: string, d?: unknown) => (
+  const row = (icon: IconName, label: string, sub: string, k: string, d?: unknown, maxLength = 120) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.hairline }}>
       <Icon name={icon} />
       <View style={{ width: 108 }}><Text style={type.rowTitle}>{label}</Text><Text style={[type.rowSub, { fontSize: 12 }]}>{sub}</Text></View>
-      <Field inline value={v(k, d)} onChange={(x) => setF({ ...f, [k]: x })} placeholder={label} />
+      <Field inline maxLength={maxLength} value={v(k, d)} onChange={(x) => setF({ ...f, [k]: x })} placeholder={label} />
     </View>);
+  const tabs: [typeof tab, string][] = flags.people
+    ? [['account', 'Account'], ['people', 'People'], ['ai', 'AI preferences']]
+    : [['account', 'Account'], ['ai', 'AI preferences']];
+  const visibleLoads = noSteerId ? [me] : flags.people ? [me, pm] : [me];
   return (
     <Screen bg="me-settings" mistTop nav={false}>
       <BigTop title="Edit profile" backTo="/me" right={<View style={{ flexDirection: 'row', gap: 6 }}><SmallButton label="Cancel" onPress={() => router.back()} /><SmallButton label="Save" tone="dark" onPress={save} /></View>} />
       <Page>
-        <Segmented options={[['account', 'Account'], ['people', 'People'], ['ai', 'AI preferences']]} value={tab} onChange={setTab} />
-        <LoadNote loads={[me, pm]} reload={() => { me.reload(); pm.reload(); }} />
+        <Segmented options={tabs} value={tab} onChange={setTab} />
+        <LoadNote loads={visibleLoads} reload={() => { me.reload(); if (flags.people) pm.reload(); }} />
         {tab === 'account' ? (
           <Card style={{ paddingBottom: 8 }}>
-            {row('me', 'Display name', 'Enter a display name', 'display_name', m?.display_name)}
-            {row('grid', 'Locale', 'Select your locale', 'locale', m?.locale)}
-            {row('hour', 'Timezone', 'Select your timezone', 'timezone', m?.timezone)}
+            {row('me', 'Display name', 'Enter a display name', 'display_name', m?.display_name, 120)}
+            {row('grid', 'Locale', 'Select your locale', 'locale', m?.locale, 32)}
+            {row('hour', 'Timezone', 'IANA timezone, e.g. Africa/Lagos', 'timezone', m?.timezone, 64)}
           </Card>
         ) : null}
-        {tab !== 'ai' ? (
+        {tab === 'people' && flags.people ? (
           <Card title="People profile" style={{ paddingBottom: 8 }}>
             <Text style={[type.rowSub, { marginBottom: 6 }]}>How you appear to others across STEER.</Text>
-            {row('user', 'Handle', 'Your STEER ID', 'handle', p?.handle)}
-            {row('me', 'Public name', 'Shown to people', 'public', p?.display_name)}
-            {row('pen', 'Short bio', 'A line about you', 'bio', p?.bio)}
-            <ToggleRow icon="search" title="Discoverable" sub="Let others find your profile in search." value={b('disc', p?.discoverability === 'public' || p?.discoverability === 'discoverable')} onChange={(x) => setT({ ...t, disc: x })} />
+            {noSteerId ? <Row first icon="user" title="No STEER ID yet" sub="Tap to claim your handle first." onPress={go('/steer-id')} /> : null}
+            {row('user', 'Handle', 'Your STEER ID', 'handle', p?.handle, 40)}
+            {row('me', 'Public name', 'Shown to people', 'public', p?.display_name, 120)}
+            {row('pen', 'Short bio', 'A line about you', 'bio', p?.bio, 280)}
+            <ToggleRow icon="search" title="Discoverable" sub="Let others find your profile in search." value={b('disc', isDiscoverable(p?.discoverability))} onChange={(x) => setT({ ...t, disc: x })} />
             <ToggleRow icon="chat" title="Message requests" sub="Allow people you don't follow to message you." value={b('req', p?.allow_message_requests)} onChange={(x) => setT({ ...t, req: x })} />
             <ToggleRow icon="wave" title="Presence" sub="Show when you're active on STEER." value={b('pres', p?.share_presence)} onChange={(x) => setT({ ...t, pres: x })} />
           </Card>
         ) : null}
-        <Card title="AI preferences">
-          <Text style={type.rowSub}>Choose how you interact with AI in STEER.</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, marginBottom: 8 }}>
-            <Pill label={`Smart: ${dash(a?.smart)}`} tone={a?.smart ? 'on' : 'off'} /><Pill label={`Fast: ${dash(a?.fast)}`} tone={a?.fast ? 'on' : 'off'} />
-            <Pill label={a?.own_keys_only ? 'Own keys only' : 'STEER keys allowed'} tone={a?.own_keys_only ? 'on' : 'off'} />
-          </View>
-          <SmallButton label="Change in My AI" onPress={go('/me/ai')} />
-        </Card>
+        {tab === 'ai' ? (
+          <Card title="AI preferences">
+            <Text style={type.rowSub}>Choose how you interact with AI in STEER.</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, marginBottom: 8 }}>
+              <Pill label={`Smart: ${dash(a?.smart)}`} tone={a?.smart ? 'on' : 'off'} /><Pill label={`Fast: ${dash(a?.fast)}`} tone={a?.fast ? 'on' : 'off'} />
+              <Pill label={a?.own_keys_only ? 'Own keys only' : 'STEER keys allowed'} tone={a?.own_keys_only ? 'on' : 'off'} />
+            </View>
+            <SmallButton label="Change in My AI" onPress={go('/me/ai')} />
+          </Card>
+        ) : null}
         <RowCard icon="mail" title="Email" sub={m?.email ?? 'Your account email.'} right={<Pill label={verified ? 'Verified' : verified === false ? 'Not verified' : '—'} tone={verified ? 'ok' : 'off'} />} onPress={go('/email-verification')} />
-        <RowCard icon="refresh" title="Restart onboarding" sub="You'll reset your setup and guided preferences, and can go through onboarding again." right={<SmallButton label="Restart" onPress={go('/onboarding')} />} />
+        <RowCard icon="refresh" title="Restart onboarding" sub="You'll reset your setup and guided preferences, and can go through onboarding again." right={<SmallButton label="Restart" onPress={() => o.confirm({
+          title: 'Restart onboarding?',
+          note: 'This takes you back through initial STEER setup.',
+          lines: [['Action', 'Reset onboarding state']],
+          confirm: 'Restart',
+          onConfirm: async () => {
+            await call((api) => api.request('/v1/onboarding/restart', { method: 'POST' }));
+            router.replace('/onboarding' as never);
+            return 'Onboarding reset';
+          },
+        })} />} />
         <View style={{ height: 20 }} />
       </Page>
     </Screen>
@@ -215,38 +268,109 @@ export function AppearanceScreen() {
 }
 
 /* ---------------- S28 My AI ---------------- */
-type PKey = { id: string; provider: string; label: string; last4: string; enabled: boolean; priority: number; created_at: string };
+type PKey = { id: string; provider: string; label: string; last4: string; enabled: boolean; priority: number; models?: Record<string, string>; created_at: string };
 type Prefs = { smart?: string | null; fast?: string | null; embed?: string | null; own_keys_only?: boolean; natural_voice?: boolean };
+
+function ProviderModelPicker({
+  provider,
+  route,
+  presetModel,
+  onPick,
+}: {
+  provider: string;
+  route: 'smart' | 'fast' | 'embed';
+  presetModel?: string;
+  onPick: (fullModel: string) => void;
+}) {
+  const models = useEngine((api) => api.request<{ models?: string[] }>(`/v1/ai/models?provider=${encodeURIComponent(provider)}`).catch(() => ({ models: [] })), [provider]);
+  const [custom, setCustom] = useState(presetModel ?? '');
+  const list = dataOf(models)?.models ?? [];
+  const toFull = (m: string) => {
+    const clean = m.trim();
+    return clean.includes(':') ? clean : `${provider}:${clean}`;
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      <Field value={custom} onChange={setCustom} placeholder={`${provider}:model-id`} auto="none" />
+      <GoButton
+        label={`Use ${route} model`}
+        disabled={!custom.trim()}
+        onPress={() => onPick(toFull(custom))}
+      />
+      {list.length > 0 ? (
+        <Card>
+          {list.slice(0, 10).map((id, i) => (
+            <Row key={id} first={i === 0} icon="spark" title={id} sub={`${provider}:${id}`} onPress={() => onPick(toFull(id))} />
+          ))}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
 export function MyAIScreen() {
   const o = useOverlay();
   const keys = useJ<PKey[]>('/v1/providers/keys');
   const prefs = useJ<Prefs>('/v1/ai/preferences');
   const [route, setRoute] = useState<'smart' | 'fast' | 'embed'>('smart');
+  const [testingId, setTestingId] = useState<string | null>(null);
   const ks = dataOf(keys) ?? [], pf = dataOf(prefs);
   const setPref = (body: Prefs, what: string) => o.confirm({ title: 'Change AI preferences?', lines: Object.entries(body).map(([k, v]) => [humanize(k), typeof v === 'boolean' ? (v ? 'On' : 'Off') : dash(v)]), confirm: 'Save', note: what,
     onConfirm: async () => { await call((api) => api.request('/v1/ai/preferences', { method: 'PUT', body: { ...pf, ...body } })); prefs.reload(); return 'Saved'; } });
-  const providers = [...new Set(ks.filter((k) => k.enabled).map((k) => k.provider))];
+  const activeKeys = ks.filter((k) => k.enabled);
+  const pickModel = (provider: string, r: 'smart' | 'fast' | 'embed', preset?: string) => {
+    o.sheet(`${humanize(provider)} · ${humanize(r)}`, (close) => (
+      <ProviderModelPicker
+        provider={provider}
+        route={r}
+        presetModel={preset}
+        onPick={(full) => {
+          close();
+          setPref({ [r]: full }, `Uses ${full} for ${humanize(r)} tasks.`);
+        }}
+      />
+    ));
+  };
   const pick = (r: 'smart' | 'fast' | 'embed') => o.sheet(`${humanize(r)} provider`, (close) => (
     <Card>
       <Row first icon="spark" title="STEER default" sub="Let STEER choose" onPress={() => { close(); setPref({ [r]: null }, 'STEER picks the provider.'); }} />
-      {providers.map((p) => <Row key={p} icon="shield" title={humanize(p)} sub="Your key" onPress={() => { close(); setPref({ [r]: p }, `Uses your ${humanize(p)} key.`); }} />)}
+      {activeKeys.map((k) => (
+        <Row
+          key={k.id}
+          icon="shield"
+          title={k.label || humanize(k.provider)}
+          sub={k.models?.[r] ? `${k.provider}:${k.models[r]}` : `Choose ${humanize(k.provider)} model`}
+          onPress={() => { close(); pickModel(k.provider, r, k.models?.[r]); }}
+        />
+      ))}
     </Card>));
   const toggleKey = (k: PKey) => o.confirm({ title: `${k.enabled ? 'Turn off' : 'Turn on'} ${k.label || humanize(k.provider)}?`, lines: [['Key', `•••• ${k.last4}`], ['Enabled', k.enabled ? 'Off' : 'On']], confirm: k.enabled ? 'Turn off' : 'Turn on',
     onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'PATCH', body: { enabled: !k.enabled } })); keys.reload(); return 'Saved'; } });
-  const test = (k: PKey) => call((api) => api.request<J>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' })).then((r) => o.toast(r.ok === false ? `Test failed: ${dash(r.error)}` : 'Key works')).catch((e: Error) => o.toast(e.message));
+  const test = async (k: PKey) => {
+    if (testingId) return;
+    setTestingId(k.id);
+    try {
+      const r = await call((api) => api.request<J>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
+      o.toast(r.ok === false ? `Test failed: ${dash(r.error)}` : 'Key works');
+    } catch (e) {
+      o.toast((e as Error).message);
+    } finally {
+      setTestingId(null);
+    }
+  };
   return (
     <Screen bg="me-settings" mistTop nav={false} dock={<GoButton label="Add key" onPress={go('/me/ai/keys')} />}>
       <BackTitle title="My AI" sub="Manage your AI providers and model preferences." backTo="/me" />
       <Page>
         <LoadNote loads={[keys, prefs]} reload={() => { keys.reload(); prefs.reload(); }} />
-        <SectionLabel>Provider keys</SectionLabel>
-        {ks.length === 0 ? <RowCard icon="shield" title="No provider keys yet" sub="STEER uses its own AI until you add a key." onPress={go('/me/ai/keys')} /> : ks.map((k) => (
+        <SectionLabel>AI keys</SectionLabel>
+        {ks.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add your own key, like 'Groq - Llama 3', or let STEER use its own AI." right={<SmallButton label="Add key" tone="dark" onPress={go('/me/ai/keys')} />} onPress={go('/me/ai/keys')} /> : ks.map((k) => (
           <Glass key={k.id} strong radius={22} style={{ padding: 16, marginTop: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink }}>{k.label || humanize(k.provider)}</Text><Text style={type.rowSub}>•••• •••• {k.last4} · Priority {k.priority}</Text></View>
               <Text style={[type.rowSub, { marginRight: 8 }]}>Enabled</Text><Switch value={k.enabled} onValueChange={() => toggleKey(k)} trackColor={{ false: 'rgba(0,0,0,0.18)', true: C.orange }} thumbColor="#fff" accessibilityLabel={`${k.label} enabled`} />
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><SmallButton label="Edit" icon="pen" onPress={go('/me/ai/keys')} /><SmallButton label="Test" icon="play" tone="dark" onPress={() => void test(k)} /></View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><SmallButton label="Manage" icon="pen" onPress={go('/me/ai/keys')} /><SmallButton label={testingId === k.id ? 'Testing…' : 'Test'} icon="play" tone="dark" disabled={testingId === k.id} onPress={() => void test(k)} /></View>
           </Glass>))}
         <SectionLabel>Model preferences</SectionLabel>
         <Segmented options={[['smart', 'Smart'], ['fast', 'Fast'], ['embed', 'Embed']]} value={route} onChange={setRoute} />
@@ -267,19 +391,59 @@ export function MyAIScreen() {
 }
 
 /* ---------------- S76 Web search key ---------------- */
-type SearchKeys = { tavily?: { label?: string; last4?: string; enabled?: boolean } | null; storage_available?: boolean; using?: string };
+type SearchKeys = { tavily?: { label?: string; key_hint?: string; last4?: string; enabled?: boolean } | null; storage_available?: boolean; using?: string };
 type Guide = { title?: string; why?: string; free_plan?: string; signup_url?: string; steps?: { n: number; title: string }[] };
 export function WebSearchScreen() {
   const o = useOverlay();
   const keys = useJ<SearchKeys>('/v1/search/keys');
   const guide = useJ<Guide>('/v1/search/keys/guide');
   const k = dataOf(keys), g = dataOf(guide), cur = k?.tavily;
-  const [label, setLabel] = useState(''), [secret, setSecret] = useState(''), [valid, setValid] = useState<string>('');
+  const keyHint = cur?.key_hint || (cur?.last4 ? `•••• ${cur.last4}` : '•••• —');
+  const [label, setLabel] = useState(''), [secret, setSecret] = useState(''), [valid, setValid] = useState<string>(''), [testing, setTesting] = useState(false);
   const save = () => {
-    if (!secret.trim() && !cur) return o.toast('Paste your key first');
-    o.confirm({ title: 'Save this search key?', lines: [['Provider', 'Tavily'], ['Label', label || cur?.label || 'Tavily search'], ['Key', secret ? `•••• ${secret.slice(-4)}` : `•••• ${dash(cur?.last4)}`]], confirm: 'Save key',
-      onConfirm: async () => { await call((api) => api.request('/v1/search/keys/tavily', { method: secret ? 'PUT' : 'PATCH', body: secret ? { api_key: secret.trim(), label: label || 'Tavily search', test: true } : { label } })); setSecret(''); keys.reload(); return 'Key saved'; } });
+    if (!secret.trim()) return o.toast(cur ? 'Paste a new key to replace the saved one' : 'Paste your key first');
+    o.confirm({
+      title: 'Save this search key?',
+      lines: [['Provider', 'Tavily'], ['Label', label.trim() || cur?.label || 'Tavily search'], ['Key', `•••• ${secret.trim().slice(-4)}`]],
+      confirm: 'Save key',
+      onConfirm: async () => {
+        await call((api) => api.request('/v1/search/keys/tavily', {
+          method: 'PUT',
+          body: { api_key: secret.trim(), label: label.trim() || 'Tavily search', test: true },
+        }));
+        setSecret('');
+        setValid('');
+        keys.reload();
+        return 'Key saved';
+      },
+    });
   };
+  const toggleEnabled = (next: boolean) => {
+    if (!cur) return;
+    o.confirm({
+      title: `${next ? 'Enable' : 'Turn off'} your search key?`,
+      lines: [['Key', keyHint], ['Use your key', next ? 'Yes' : 'No (use free search)']],
+      confirm: next ? 'Enable' : 'Turn off',
+      onConfirm: async () => {
+        await call((api) => api.request('/v1/search/keys/tavily', { method: 'PATCH', body: { enabled: next } }));
+        keys.reload();
+        return next ? 'Key enabled' : 'Key paused';
+      },
+    });
+  };
+  const runTest = async () => {
+    if (testing || !cur) return;
+    setTesting(true);
+    try {
+      const r = await call((api) => api.request<J>('/v1/search/keys/tavily/test', { method: 'POST' }));
+      setValid(r.ok === false ? 'Not valid' : 'Valid');
+    } catch (e) {
+      o.toast((e as Error).message);
+    } finally {
+      setTesting(false);
+    }
+  };
+  const usingOwn = k?.using === 'your_key';
   return (
     <Screen bg="me-settings" mistTop nav={false}>
       <BackTitle title="Web search key" sub="Connect a provider key to enable web search in STEER." backTo="/me/ai" backLabel="My AI" />
@@ -290,21 +454,28 @@ export function WebSearchScreen() {
           <Text style={{ fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>{g?.free_plan ?? '—'}</Text>
           <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: '#fff', marginTop: 12 }}>Setup steps</Text>
           {(g?.steps ?? []).slice(0, 4).map((s) => <Text key={s.n} style={{ fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{s.n}. {s.title}</Text>)}
-          <View style={{ marginTop: 10 }}><Pill label={k?.using === 'tavily' ? 'Using your key' : `Using: ${dash(k?.using)}`} tone={k?.using === 'tavily' ? 'on' : 'off'} /></View>
+          <View style={{ marginTop: 10 }}><Pill label={usingOwn ? 'Using your key' : `Using: ${dash(k?.using)}`} tone={usingOwn ? 'on' : 'off'} /></View>
         </Glass>
-        <RowCard icon="share" title="Open provider site" onPress={() => g?.signup_url && void Linking.openURL(g.signup_url)} />
+        <RowCard icon="share" title="Open provider site" onPress={() => g?.signup_url && o.confirm({
+          title: 'Open provider site?',
+          note: 'This opens an external website.',
+          lines: [['URL', g.signup_url]],
+          confirm: 'Open',
+          onConfirm: async () => { await Linking.openURL(g.signup_url!); return 'Opened browser'; },
+        })} />
         <SectionLabel>Key</SectionLabel>
         <Card style={{ paddingBottom: 14 }}>
-          <Field label="Label" value={label} onChange={setLabel} placeholder={cur?.label || 'Tavily search'} />
-          <Field label="Secret key" value={secret} onChange={setSecret} placeholder={cur ? `•••• ${dash(cur.last4)} (saved)` : 'Paste your key'} secure />
-          <Text style={[type.rowSub, { marginTop: 10 }]}>Enabled: {cur ? (cur.enabled === false ? 'Off' : 'On') : 'No key saved'}</Text>
+          <Field label="Label" maxLength={80} value={label} onChange={setLabel} placeholder={cur?.label || 'Tavily search'} />
+          <Field label="Secret key" maxLength={200} value={secret} onChange={setSecret} placeholder={cur ? `${keyHint} (saved)` : 'Paste your key'} secure />
+          {cur ? <ToggleRow icon="search" title="Key active" sub="Turn off to fall back to STEER's shared free search." value={cur.enabled !== false} onChange={toggleEnabled} />
+            : <Text style={[type.rowSub, { marginTop: 10 }]}>No key saved yet</Text>}
         </Card>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
           <View style={{ flex: 1 }}><GoButton label="Save key" onPress={save} /></View>
-          <SmallButton label={valid || 'Test key'} icon={valid === 'Valid' ? 'check' : undefined} onPress={() => call((api) => api.request<J>('/v1/search/keys/tavily/test', { method: 'POST' })).then((r) => setValid(r.ok === false ? 'Not valid' : 'Valid')).catch((e: Error) => o.toast(e.message))} disabled={!cur} />
+          <SmallButton label={testing ? 'Testing…' : (valid || 'Test key')} icon={valid === 'Valid' ? 'check' : undefined} onPress={() => void runTest()} disabled={!cur || testing} />
         </View>
-        <RowCard icon="trash" title="Remove key" sub="This will delete the key from STEER and disable web search." onPress={() => cur ? o.confirm({ title: 'Remove your search key?', lines: [['Key', `•••• ${dash(cur.last4)}`], ['Can it be undone', 'No']], confirm: 'Remove',
-          onConfirm: async () => { await call((api) => api.request('/v1/search/keys/tavily', { method: 'DELETE' })); keys.reload(); return 'Key removed'; } }) : o.toast('No key saved')} />
+        <RowCard icon="trash" title="Remove key" sub="This will delete the key from STEER and disable your custom search key." onPress={() => cur ? o.confirm({ title: 'Remove your search key?', lines: [['Key', keyHint], ['Can it be undone', 'No']], confirm: 'Remove',
+          onConfirm: async () => { await call((api) => api.request('/v1/search/keys/tavily', { method: 'DELETE' })); setValid(''); keys.reload(); return 'Key removed'; } }) : o.toast('No key saved')} />
         <View style={{ height: 20 }} />
       </Page>
     </Screen>
@@ -313,19 +484,55 @@ export function WebSearchScreen() {
 
 /* ---------------- S29 What STEER knows ---------------- */
 type Mem = { id: string; category: string; content: string; summary?: string | null; source: string; pinned: boolean; updated_at: string };
-const CATS: [string, string][] = [['all', 'All'], ['preference', 'Preferences'], ['person', 'People'], ['goal', 'Goals'], ['routine', 'Routines']];
+const CATS: [string, string][] = [['all', 'All'], ['fact', 'Facts'], ['decision', 'Decisions'], ['preference', 'Preferences'], ['person', 'People'], ['goal', 'Goals'], ['routine', 'Routines']];
+
+function AddMemoryBody({ onSubmit }: { onSubmit: (text: string) => void }) {
+  const o = useOverlay();
+  const [text, setText] = useState('');
+  return (
+    <View style={{ gap: 12 }}>
+      <Field multiline maxLength={2000} value={text} onChange={setText} placeholder="Something STEER should remember" />
+      <GoButton label="Save memory" onPress={() => {
+        if (!text.trim()) { o.toast('Write something STEER should remember first'); return; }
+        onSubmit(text.trim());
+      }} />
+    </View>
+  );
+}
+
 export function MemoryScreen() {
   const o = useOverlay();
   const [q, setQ] = useState(''), [cat, setCat] = useState('all');
+  const [pinningId, setPinningId] = useState<string | null>(null);
   const mem = useEngine((api) => api.request<Mem[]>(`/v1/memory?limit=100${cat !== 'all' ? `&category=${cat}` : ''}${q.trim().length > 1 ? `&q=${encodeURIComponent(q.trim())}` : ''}`), [cat, q]);
   const list = dataOf(mem) ?? [];
-  const add = () => { let text = ''; o.sheet('Add a memory', (close) => (
-    <View style={{ gap: 12 }}>
-      <Field multiline value="" onChange={(x) => { text = x; }} placeholder="Something STEER should remember" />
-      <GoButton label="Save memory" onPress={() => { close(); if (!text.trim()) return; o.confirm({ title: 'Save this memory?', lines: [['Memory', text.trim()]], confirm: 'Save',
-        onConfirm: async () => { await call((api) => api.request('/v1/memory', { method: 'POST', body: { content: text.trim(), category: cat === 'all' ? 'fact' : cat } })); mem.reload(); return 'Saved'; } }); }} />
-    </View>)); };
-  const pin = (m: Mem) => call((api) => api.request(`/v1/memory/${m.id}`, { method: 'PATCH', body: { pinned: !m.pinned } })).then(() => mem.reload()).catch((e: Error) => o.toast(e.message));
+  const add = () => o.sheet('Add a memory', (close) => (
+    <AddMemoryBody onSubmit={(text) => {
+      close();
+      o.confirm({
+        title: 'Save this memory?',
+        lines: [['Memory', text], ['Category', humanize(cat === 'all' ? 'fact' : cat)]],
+        confirm: 'Save',
+        onConfirm: async () => {
+          await call((api) => api.request('/v1/memory', { method: 'POST', body: { content: text, category: cat === 'all' ? 'fact' : cat } }));
+          mem.reload();
+          return 'Saved';
+        },
+      });
+    }} />
+  ));
+  const pin = async (m: Mem) => {
+    if (pinningId === m.id) return;
+    setPinningId(m.id);
+    try {
+      await call((api) => api.request(`/v1/memory/${m.id}`, { method: 'PATCH', body: { pinned: !m.pinned } }));
+      mem.reload();
+    } catch (e) {
+      o.toast((e as Error).message);
+    } finally {
+      setPinningId(null);
+    }
+  };
   return (
     <Screen bg="memory" mistTop nav={false}>
       <BigTop title="What STEER knows" backTo="/me/ai" />
@@ -335,20 +542,30 @@ export function MemoryScreen() {
           {CATS.map(([k, l]) => <SmallButton key={k} label={l} tone={cat === k ? 'dark' : 'outline'} onPress={() => setCat(k)} />)}
         </View>
         <LoadNote loads={[mem]} reload={mem.reload} />
-        {mem.state === 'ok' && list.length === 0 ? <RowCard icon="book" title="Nothing saved yet" sub="Memories STEER keeps about you appear here. Add one any time." /> : null}
+        {mem.state === 'ok' && list.length === 0 ? <RowCard icon="book" title="Nothing saved yet" sub="Save something STEER should remember, like 'I close the shop on Sundays'." right={<SmallButton label="Add memory" tone="dark" onPress={add} />} onPress={add} /> : null}
         {list.map((m) => (
           <Pressable key={m.id} onPress={go(`/me/memory/${m.id}`)} accessibilityRole="button">
             <Glass strong radius={22} style={{ padding: 14, marginTop: 10, borderWidth: m.pinned ? 1.5 : 0, borderColor: C.orange }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                 <Text style={[type.rowTitle, { flex: 1 }]} numberOfLines={2}>{m.summary || m.content}</Text>
-                <Pressable onPress={() => void pin(m)} accessibilityRole="button" accessibilityLabel={m.pinned ? 'Unpin' : 'Pin'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={18} color={m.pinned ? C.orange : C.ink} /></Pressable>
+                <Pressable disabled={pinningId === m.id} onPress={(e) => { e.stopPropagation?.(); void pin(m); }} accessibilityRole="button" accessibilityLabel={m.pinned ? 'Unpin' : 'Pin'} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={18} color={m.pinned ? C.orange : C.ink} /><Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: m.pinned ? C.orangeInk : C.ink3, marginTop: 2 }}>{m.pinned ? 'Pinned' : 'Pin'}</Text></Pressable>
               </View>
               <Text style={[type.rowSub, { fontSize: 12 }]}>{humanize(m.category)} · Source: {humanize(m.source)} · Updated {when(m.updated_at)}</Text>
             </Glass>
           </Pressable>))}
         <View style={{ marginTop: 14 }}><GoButton label="Add a memory" onPress={add} /></View>
-        <RowCard icon="share" title="Export my memories" sub="Exporting is not available right now." right={<Pill label="Unavailable" />} />
-        <RowCard icon="trash" title="Forget all" sub="Permanently remove all memories STEER has about you." onPress={() => o.confirm({ title: 'Forget everything STEER knows about you?', lines: [['Memories', String(list.length || 'All')], ['Can it be undone', 'No']], confirm: 'Forget all',
+        <RowCard icon="share" title="Export my memories" sub="Download or share your saved memories." onPress={() => o.confirm({
+          title: 'Export saved memories?',
+          note: 'This prepares a JSON export of your saved memories.',
+          lines: [['Destination', 'Share sheet']],
+          confirm: 'Export',
+          onConfirm: async () => {
+            const exported = await call((api) => api.request<J>('/v1/memory/export'));
+            await Share.share({ message: JSON.stringify(exported, null, 2), title: 'STEER Memories Export' });
+            return 'Memories exported';
+          },
+        })} />
+        <RowCard icon="trash" title="Forget all" sub="Permanently remove all memories STEER has about you." onPress={() => o.confirm({ title: 'Forget everything STEER knows about you?', lines: [['Memories', 'All saved memories'], ['Can it be undone', 'No']], confirm: 'Forget all',
           onConfirm: async () => { await call((api) => api.request('/v1/memory', { method: 'DELETE' })); mem.reload(); return 'Forgotten'; } })} />
         <View style={{ height: 20 }} />
       </Page>
@@ -361,20 +578,35 @@ type NPrefs = { quiet_enabled?: boolean; quiet_start_hour?: number; quiet_end_ho
 export function NotificationsScreen() {
   const o = useOverlay();
   const prefs = useJ<NPrefs>('/v1/notifications/prefs');
-  const held = useJ<J[] | { notifications?: J[] }>('/v1/notifications?held=true&limit=50');
+  const held = useJ<J[] | { notifications?: J[] }>('/v1/notifications?status=held&limit=50');
   const p = dataOf(prefs);
   const [d, setD] = useState<NPrefs>({});
+  const [flushing, setFlushing] = useState(false);
   const cur = { ...p, ...d };
   const heldN = (() => { const h = dataOf(held); return Array.isArray(h) ? h.length : h?.notifications?.length ?? 0; })();
   const pickHour = (k: 'quiet_start_hour' | 'quiet_end_hour') => o.sheet(k === 'quiet_start_hour' ? 'Quiet hours start' : 'Quiet hours end', (close) => (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Array.from({ length: 24 }, (_, h) => <SmallButton key={h} label={hour(h)} tone={cur[k] === h ? 'dark' : 'outline'} onPress={() => { setD({ ...d, [k]: h }); close(); }} />)}</View>));
   const save = () => o.confirm({ title: 'Save notification settings?', lines: [['Quiet hours', cur.quiet_enabled ? 'On' : 'Off'], ['From', hour(cur.quiet_start_hour)], ['To', hour(cur.quiet_end_hour)], ['Timezone', dash(cur.timezone)], ['Hold non-urgent', cur.digest_non_urgent ? 'Yes' : 'No']], confirm: 'Save',
     onConfirm: async () => { await call((api) => api.request('/v1/notifications/prefs', { method: 'PUT', body: cur })); setD({}); prefs.reload(); return 'Saved'; } });
+  const flushHeld = async () => {
+    if (flushing) return;
+    setFlushing(true);
+    try {
+      const res = await call((api) => api.request<{ delivered_count?: number }>('/v1/notifications/flush', { method: 'POST' }));
+      held.reload();
+      const count = Number(res?.delivered_count ?? 0);
+      o.toast(count > 0 ? `Delivered ${count} alert${count === 1 ? '' : 's'}` : 'Still inside quiet hours — alerts remain held');
+    } catch (e) {
+      o.toast((e as Error).message);
+    } finally {
+      setFlushing(false);
+    }
+  };
   return (
     <Screen bg="quiet-hours" mistTop nav={false} dock={<GoButton label="Save preferences" onPress={save} />}>
       <BigTop title="Notifications" backTo="/me" />
       <Page>
-        <LoadNote loads={[prefs]} reload={prefs.reload} />
+        <LoadNote loads={[prefs, held]} reload={() => { prefs.reload(); held.reload(); }} />
         <Glass strong radius={28} style={{ padding: 18, marginTop: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 26, color: C.ink }}>Quiet hours</Text><Text style={type.rowSub}>Pause non-urgent notifications and stay focused.</Text></View>
@@ -394,7 +626,7 @@ export function NotificationsScreen() {
         <Card>
           <ToggleRow first icon="bellx" title="Hold non-urgent alerts" sub="Briefings, reminders and updates wait for a digest during quiet hours." value={!!cur.digest_non_urgent} onChange={(x) => setD({ ...d, digest_non_urgent: x })} />
         </Card>
-        <RowCard dark icon="list" title={`${heldN} notification${heldN === 1 ? '' : 's'} held`} sub="During quiet hours." right={heldN ? <SmallButton label="Show now" tone="orange" onPress={() => call((api) => api.request('/v1/notifications/flush', { method: 'POST' })).then(() => { held.reload(); o.toast('Delivered'); }).catch((e: Error) => o.toast(e.message))} /> : undefined} />
+        <RowCard dark icon="list" title={`${heldN} notification${heldN === 1 ? '' : 's'} held`} sub="During quiet hours." right={heldN ? <SmallButton label={flushing ? 'Checking…' : 'Show now'} tone="orange" disabled={flushing} onPress={() => void flushHeld()} /> : undefined} />
         <RowCard icon="phone" title="Phone permission" sub="Allow notifications from STEER." right={<SmallButton label="Open OS settings" icon="share" onPress={() => void Linking.openSettings()} />} />
         <View style={{ height: 20 }} />
       </Page>
@@ -405,10 +637,10 @@ export function NotificationsScreen() {
 /* ---------------- N14 Connected services ---------------- */
 export function ServicesScreen() {
   const { flags } = useFeatureFlags();
-  const mail = useJ<{ accounts: J[] }>('/v1/email/accounts');
-  const smtp = useJ<{ configured?: boolean }>('/v1/outbound/smtp');
+  const mail = useEngine((api) => (flags.email ? api.request<{ accounts: J[] }>('/v1/email/accounts') : Promise.resolve(null)), [flags.email]);
+  const smtp = useEngine((api) => (flags.email ? api.request<{ configured?: boolean }>('/v1/outbound/smtp') : Promise.resolve(null)), [flags.email]);
   const tg = useJ<{ links?: J[]; configured?: boolean }>('/v1/telegram/status');
-  const ws = useJ<J[]>('/v1/support/workspaces');
+  const ws = useEngine((api) => (flags.care ? api.request<J[]>('/v1/support/workspaces') : Promise.resolve(null)), [flags.care]);
   const loads = [...(flags.email ? [mail, smtp] : []), tg, ...(flags.care ? [ws] : [])];
   const st = (ok: boolean | undefined, on: string, off: string) => (ok === undefined ? <Pill label="—" /> : <Pill label={ok ? on : off} tone={ok ? 'on' : 'off'} />);
   const accounts = dataOf(mail)?.accounts;
@@ -438,8 +670,15 @@ export function TelegramScreen() {
   const o = useOverlay();
   const st = useJ<{ configured?: boolean; links?: { chat_id: string; username?: string; created_at?: string }[] }>('/v1/telegram/status');
   const [code, setCode] = useState<J | null>(null);
+  const [genBusy, setGenBusy] = useState(false);
   const s = dataOf(st), linked = (s?.links?.length ?? 0) > 0;
-  const gen = () => call((api) => api.request<J>('/v1/telegram/link', { method: 'POST' })).then(setCode).catch((e: Error) => o.toast(e.message));
+  const gen = async () => {
+    if (genBusy) return;
+    setGenBusy(true);
+    try { setCode(await call((api) => api.request<J>('/v1/telegram/link', { method: 'POST' }))); }
+    catch (e) { o.toast((e as Error).message); }
+    finally { setGenBusy(false); }
+  };
   const codeText = code ? String(code.code ?? code.token ?? '') : '';
   const steps: [IconName, string][] = [['code', 'Generate code'], ['send', 'Open Telegram'], ['chat', 'Send code to STEER bot'], ['refresh', 'Return and refresh']];
   return (
@@ -458,8 +697,14 @@ export function TelegramScreen() {
             <View style={{ flex: 1, minHeight: 50, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,0.9)' }}>
               <Text selectable style={{ fontFamily: font.headBold, fontSize: 20, letterSpacing: 3, color: C.ink }}>{codeText || '••••••'}</Text>
             </View>
-            <SmallButton label="Share" icon="share" disabled={!codeText} onPress={() => void Share.share({ message: `/link ${codeText}` })} />
-            <SmallButton label={codeText ? 'Regenerate' : 'Generate'} icon="refresh" onPress={() => void gen()} disabled={s?.configured === false} />
+            <SmallButton label="Share" icon="share" disabled={!codeText} onPress={() => o.confirm({
+              title: 'Share Telegram link command?',
+              note: 'Anyone with this code can link their Telegram chat while it is valid.',
+              lines: [['Command', `/link ${codeText}`]],
+              confirm: 'Share',
+              onConfirm: async () => { await Share.share({ message: `/link ${codeText}` }); return 'Shared'; },
+            })} />
+            <SmallButton label={genBusy ? 'Generating…' : (codeText ? 'Regenerate' : 'Generate')} icon="refresh" onPress={() => void gen()} disabled={genBusy || s?.configured === false} />
           </View>
           <View style={{ marginTop: 12 }}><GoButton label="Open Telegram" disabled={!codeText} onPress={() => void Linking.openURL(typeof code?.bot_url === 'string' ? code.bot_url : 'https://t.me')} /></View>
         </Card>
@@ -480,12 +725,37 @@ export function SyncScreen() {
   const o = useOverlay();
   const [info, setInfo] = useState<SyncInfo | null>(null);
   const [err, setErr] = useState('');
-  const load = () => getMobileRuntime().then(async (rt) => {
-    const [pending, conflicts] = await Promise.all([rt.pendingCount().catch(() => 0), rt.syncConflicts().catch(() => [])]);
-    setInfo({ status: rt.syncState.status, message: rt.syncState.message, pending, conflicts: conflicts.map((c) => ({ id: c.id, table: String((c.local as { table?: string }).table ?? 'record'), createdAt: c.createdAt })) });
-  }).catch(() => setErr("STEER couldn't start on this device. Close the app and open it again."));
-  useEffect(() => { void load(); }, []);
+  const load = async () => {
+    try {
+      const rt = await getMobileRuntime();
+      const [pending, conflicts] = await Promise.all([rt.pendingCount(), rt.syncConflicts()]);
+      setErr('');
+      setInfo({ status: rt.syncState.status, message: rt.syncState.message, pending, conflicts: conflicts.map((c) => ({ id: c.id, table: String((c.local as { table?: string }).table ?? 'record'), createdAt: c.createdAt })) });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "STEER couldn't read offline storage on this device.");
+    }
+  };
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    // load() only sets state after its awaits finish, so this is not a synchronous update
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+    void getMobileRuntime().then((rt) => {
+      unsub = rt.subscribe(() => { void load(); });
+    }).catch(() => {});
+    return () => unsub?.();
+  }, []);
   const online = info?.status === 'idle' || info?.status === 'syncing';
+  const syncNow = async () => {
+    try {
+      const rt = await getMobileRuntime();
+      await rt.refresh();
+      await load();
+      o.toast(rt.syncState.status === 'idle' ? 'Synced' : (rt.syncState.message || 'Could not reach server'));
+    } catch (e) {
+      o.toast((e as Error).message);
+    }
+  };
   const resolve = (id: string, how: 'server' | 'copy' | 'discard') => o.confirm({ title: how === 'server' ? 'Keep the server version?' : how === 'copy' ? 'Keep your phone version as a copy?' : 'Discard your pending change?', lines: [['Record', id.slice(0, 8)]], confirm: 'Confirm',
     onConfirm: async () => { const rt = await getMobileRuntime(); if (how === 'copy') await rt.restoreConflictAsCopy(id); else await rt.discardConflict(id); void load(); return 'Done'; } });
   return (
@@ -505,7 +775,7 @@ export function SyncScreen() {
               <View key={l} style={{ flex: 1, borderRadius: 16, padding: 12, backgroundColor: l === 'Conflict' && Number(v) > 0 ? 'rgba(255,91,18,0.12)' : 'rgba(255,255,255,0.85)' }}>
                 <Text style={{ fontFamily: font.headBold, fontSize: 24, color: C.ink }}>{v}</Text><Text style={type.rowSub}>{l}</Text></View>))}
           </View>
-          <View style={{ marginTop: 12 }}><GoButton label="Sync now" onPress={() => getMobileRuntime().then((rt) => rt.refresh()).then(() => { void load(); o.toast('Synced'); }).catch((e: Error) => o.toast(e.message))} /></View>
+          <View style={{ marginTop: 12 }}><GoButton label="Sync now" onPress={syncNow} /></View>
         </Glass>
         <SectionLabel>Pending records</SectionLabel>
         {info && info.pending === 0 && info.conflicts.length === 0 ? <RowCard icon="check" title="Everything is synced" sub="Changes you make offline wait here until they reach the server." /> : null}
@@ -539,7 +809,7 @@ export function PhonesScreen() {
         <LoadNote loads={[devs]} reload={devs.reload} />
         <Card title="Signed-in devices">
           {list.length === 0 ? <Row first icon="phone" title="This phone" sub={devs.state === 'ok' ? 'No other devices signed in' : 'Current device · Platform —'} /> : list.map((d, i) => (
-            <Row key={d.id} first={i === 0} icon="phone" title={d.model || humanize(d.platform) || 'Phone'} sub={`${humanize(d.platform) || '—'} · Version ${dash(d.app_version)} · Last seen ${d.last_seen ? ago(d.last_seen) : '—'}`} onPress={go(`/me/devices/${d.id}`)} />))}
+            <Row key={d.id} first={i === 0} icon="phone" title={d.model || humanize(d.platform) || 'Phone'} sub={`${humanize(d.platform) || '—'} · Version ${dash(d.app_version)} · ${d.signed_out_at ? `Signed out ${ago(d.signed_out_at)}` : `Last seen ${d.last_seen ? ago(d.last_seen) : '—'}`}`} onPress={go(`/me/devices/${d.id}`)} />))}
         </Card>
         <Card title="Device actions">
           <Row first icon="back" title="Sign out phone" sub="Ends the session on this device" onPress={() => o.confirm({ title: 'Sign out this phone?', lines: [['Device', 'This phone']], confirm: 'Sign out',
@@ -553,11 +823,12 @@ export function PhonesScreen() {
 
 /* ---------------- S80 Routines ---------------- */
 type Sched = { id: string; name: string; kind?: string; cron_expr: string; timezone?: string; enabled: boolean; next_run_at?: string | null; last_run_at?: string | null };
-const cronText = (c: string) => {
-  const [m, h, , , dow] = c.split(' ');
+const cronText = (c: string, tz?: string) => {
+  const [m, h, dom, mon, dow] = c.split(' ');
   const t = /^\d+$/.test(h ?? '') && /^\d+$/.test(m ?? '') ? new Date(2000, 0, 1, Number(h), Number(m)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : c;
-  const days = dow === '*' ? 'Every day' : dow === '1-5' ? 'Weekdays' : dow === '0' || dow === '7' ? 'Sunday' : dow === '6' ? 'Saturday' : `Days ${dow}`;
-  return `${days} · ${t}`;
+  const cal = dom !== '*' || mon !== '*' ? `${dom !== '*' ? `Day ${dom}` : ''}${mon !== '*' ? ` Month ${mon}` : ''}`.trim() : null;
+  const days = cal ?? (dow === '*' ? 'Every day' : dow === '1-5' ? 'Weekdays' : dow === '0' || dow === '7' ? 'Sunday' : dow === '6' ? 'Saturday' : `Days ${dow}`);
+  return `${days} · ${t}${tz ? ` (${tz})` : ''}`;
 };
 export function RoutinesScreen() {
   const o = useOverlay();
@@ -565,7 +836,7 @@ export function RoutinesScreen() {
   const sc = useJ<Sched[]>('/v1/scheduler/schedules');
   const all = dataOf(sc) ?? [];
   const rows = tab === 'active' ? all.filter((s) => s.enabled) : tab === 'paused' ? all.filter((s) => !s.enabled) : all.filter((s) => s.last_run_at);
-  const toggle = (s: Sched) => o.confirm({ title: `${s.enabled ? 'Pause' : 'Resume'} ${s.name}?`, lines: [['Routine', s.name], ['When', cronText(s.cron_expr)]], confirm: s.enabled ? 'Pause' : 'Resume',
+  const toggle = (s: Sched) => o.confirm({ title: `${s.enabled ? 'Pause' : 'Resume'} ${s.name}?`, lines: [['Routine', s.name], ['When', cronText(s.cron_expr, s.timezone)]], confirm: s.enabled ? 'Pause' : 'Resume',
     onConfirm: async () => { await call((api) => api.request(`/v1/scheduler/schedules/${s.id}`, { method: 'PATCH', body: { enabled: !s.enabled } })); sc.reload(); return s.enabled ? 'Paused' : 'Resumed'; } });
   const create = () => router.push({ pathname: '/steer', params: { prefill: 'Set up a routine: ' } } as never);
   return (
@@ -575,13 +846,13 @@ export function RoutinesScreen() {
         <Text accessibilityRole="header" style={{ fontFamily: font.headBold, fontSize: 38, letterSpacing: -1.2, color: C.ink, marginTop: 6 }}>Routines</Text>
         <Segmented options={[['active', 'Active'], ['paused', 'Paused'], ['history', 'History']]} value={tab} onChange={setTab} />
         <LoadNote loads={[sc]} reload={sc.reload} />
-        {sc.state === 'ok' && rows.length === 0 ? <RowCard icon="cal" title={tab === 'active' ? 'No active routines' : tab === 'paused' ? 'Nothing paused' : 'No runs yet'} sub="Ask STEER to do something on a schedule, like a morning brief." /> : null}
+        {sc.state === 'ok' && rows.length === 0 ? <RowCard icon="cal" title={tab === 'active' ? 'No active routines' : tab === 'paused' ? 'Nothing paused' : 'No runs yet'} sub="Ask STEER to run a routine, like 'Send my sales summary every evening at 8pm'." right={<SmallButton label="Add routine" tone="dark" onPress={create} />} onPress={create} /> : null}
         {rows.map((s) => (
           <Glass key={s.id} strong radius={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginTop: 12 }}>
             <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' }}><Icon name={s.kind === 'briefing' ? 'spark' : 'cal'} size={26} /></View>
-            <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink }}>{s.name}</Text><Text style={type.rowSub}>{cronText(s.cron_expr)} · {s.enabled ? 'On' : 'Paused'}</Text></View>
+            <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink }}>{s.name}</Text><Text style={type.rowSub}>{cronText(s.cron_expr, s.timezone)} · {s.enabled ? 'On' : 'Paused'}</Text></View>
             <Switch value={s.enabled} onValueChange={() => toggle(s)} trackColor={{ false: 'rgba(0,0,0,0.18)', true: C.orange }} thumbColor="#fff" accessibilityLabel={`${s.name} on`} />
-            <Pressable onPress={go(`/me/routines/${s.id}`)} accessibilityRole="button" accessibilityLabel={`More for ${s.name}`} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="dots" /></Pressable>
+            <Pressable onPress={go(`/me/routines/${s.id}`)} accessibilityRole="button" accessibilityLabel={`More for ${s.name}`} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="dots" /><Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: C.ink3, marginTop: 2 }}>More</Text></Pressable>
           </Glass>))}
       </Page>
     </Screen>
@@ -589,34 +860,65 @@ export function RoutinesScreen() {
 }
 
 /* ---------------- S81 Night work ---------------- */
-type NConf = { config?: { enabled?: boolean; max_tasks_per_night?: number; max_ai_calls_per_night?: number; focus_areas?: string[] }; window?: { window_start_hour?: number; window_end_hour?: number; in_window?: boolean } };
+type NConf = { config?: { enabled?: boolean; max_tasks_per_night?: number; max_ai_calls_per_night?: number; focus_areas?: string[] }; window?: { window_start_hour?: number; window_end_hour?: number; timezone?: string; in_window?: boolean } };
 type NReport = { cycle?: J | null; tasks?: J[]; approvals?: J[]; pending_questions?: J[] };
+
+function QueueNightTaskBody({ onSubmit }: { onSubmit: (goal: string) => void }) {
+  const o = useOverlay();
+  const [goal, setGoal] = useState('');
+  return (
+    <View style={{ gap: 12 }}>
+      <Field multiline maxLength={2000} value={goal} onChange={setGoal} placeholder="What should STEER prepare tonight?" />
+      <GoButton label="Queue task" onPress={() => {
+        if (!goal.trim()) { o.toast('Enter what STEER should prepare'); return; }
+        onSubmit(goal.trim());
+      }} />
+    </View>
+  );
+}
+
 export function NightScreen() {
   const o = useOverlay();
   const cf = useJ<NConf>('/v1/nightshift/config');
   const rp = useJ<NReport>('/v1/nightshift/report');
   const c = dataOf(cf), r = dataOf(rp);
   const n = (a?: unknown[]) => a?.length ?? 0;
-  const save = (body: J, lines: [string, string][]) => o.confirm({ title: 'Change night work?', lines, confirm: 'Save', onConfirm: async () => { await call((api) => api.request('/v1/nightshift/config', { method: 'PUT', body: { ...c?.config, ...body } })); cf.reload(); return 'Saved'; } });
-  const queue = () => { let goal = ''; o.sheet('Queue a task', (close) => (
-    <View style={{ gap: 12 }}><Field multiline value="" onChange={(x) => { goal = x; }} placeholder="What should STEER prepare tonight?" />
-      <GoButton label="Queue task" onPress={() => { close(); if (!goal.trim()) return; o.confirm({ title: 'Queue this for tonight?', lines: [['Task', goal.trim()]], confirm: 'Queue', note: 'STEER prepares it. Nothing is sent without your approval.',
-        onConfirm: async () => { await call((api) => api.request('/v1/nightshift/tasks', { method: 'POST', body: { title: goal.trim().slice(0, 80), goal: goal.trim() } })); rp.reload(); return 'Queued'; } }); }} /></View>)); };
+  const save = (body: J, lines: [string, string][]) => o.confirm({ title: 'Change overnight tasks?', lines, confirm: 'Save', onConfirm: async () => { await call((api) => api.request('/v1/nightshift/config', { method: 'PUT', body: { ...c?.config, ...body } })); cf.reload(); return 'Saved'; } });
+  const queue = () => o.sheet('Queue a task', (close) => (
+    <QueueNightTaskBody onSubmit={(goal) => {
+      close();
+      o.confirm({
+        title: 'Queue this for tonight?',
+        lines: [['Task', goal]],
+        confirm: 'Queue',
+        note: 'STEER prepares it. Nothing is sent without your approval.',
+        onConfirm: async () => {
+          await call((api) => api.request('/v1/nightshift/tasks', { method: 'POST', body: { title: goal.slice(0, 80), goal } }));
+          rp.reload();
+          return 'Queued';
+        },
+      });
+    }} />
+  ));
   const cell = (label: string, value: string, icon: IconName, onPress: () => void) => (
     <View style={{ flex: 1 }}><Text style={[type.rowSub, { fontSize: 12 }]}>{label}</Text>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 12, paddingHorizontal: 10, marginTop: 4, backgroundColor: 'rgba(255,255,255,0.9)' }}>
         <Text style={[type.rowSub, { flex: 1, color: C.ink }]}>{value}</Text><Icon name={icon} size={16} /></Pressable></View>);
   return (
-    <Screen bg="me-settings" mistTop dock={<GoButton label="Run now" onPress={() => o.confirm({ title: 'Run night work now?', lines: [['Queued tasks', String(n(r?.tasks))]], confirm: 'Run now', note: 'Results wait for your review in Decisions.',
-      onConfirm: async () => { await call((api) => api.request('/v1/nightshift/run', { method: 'POST' })); rp.reload(); return 'Started'; } })} />}>
+    <Screen bg="me-settings" mistTop dock={<GoButton label="Run now" onPress={() => o.confirm({ title: 'Run overnight tasks now?', lines: [['Queued tasks', String(n(r?.tasks))]], confirm: 'Run now', note: 'Results wait for your review in Decisions.',
+      onConfirm: async () => {
+        const res = await call((api) => api.request<{ slices_executed?: number }>('/v1/nightshift/run', { method: 'POST', body: { force: true } }));
+        rp.reload();
+        return Number(res?.slices_executed ?? 0) > 0 ? 'Overnight run started' : 'No overnight slices executed';
+      } })} />}>
       <StTop backTo="/me" />
       <Page>
-        <Headline lines={[['Night', 'k'], ['work.', 'g']]} />
+        <Headline lines={[['Overnight', 'k'], ['tasks.', 'g']]} />
         <LoadNote loads={[cf, rp]} reload={() => { cf.reload(); rp.reload(); }} />
         <Card title="Schedule and limits" style={{ paddingBottom: 14 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {cell('Night work', c ? (c.config?.enabled ? 'On' : 'Off') : '—', 'ring', () => c && save({ enabled: !c.config?.enabled }, [['Night work', c.config?.enabled ? 'Off' : 'On']]))}
-            {cell('Window', c?.window ? `${hour(c.window.window_start_hour)} – ${hour(c.window.window_end_hour)}` : 'Set schedule', 'hour', () => c && o.sheet('Night work window', (close) => (
+            {cell('Overnight tasks', c ? (c.config?.enabled ? 'On' : 'Off') : '—', 'ring', () => c && save({ enabled: !c.config?.enabled }, [['Overnight tasks', c.config?.enabled ? 'Off' : 'On']]))}
+            {cell('Window', c?.window ? `${hour(c.window.window_start_hour)} – ${hour(c.window.window_end_hour)}${c.window.timezone ? ` (${c.window.timezone})` : ''}` : 'Set schedule', 'hour', () => c && o.sheet('Overnight tasks window', (close) => (
               <View style={{ gap: 10 }}>
                 <Text style={type.rowSub}>Starts</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[19, 20, 21, 22, 23, 0, 1].map((h) => <SmallButton key={h} label={hour(h)} tone={c.window?.window_start_hour === h ? 'dark' : 'outline'} onPress={() => { close(); save({ window_start_hour: h, window_end_hour: c.window?.window_end_hour ?? 7 }, [['Starts', hour(h)], ['Ends', hour(c.window?.window_end_hour ?? 7)]]); }} />)}</View>
@@ -642,6 +944,21 @@ export function NightScreen() {
 
 /* ---------------- N13 Security ---------------- */
 type AKey = { id: string; name: string; prefix?: string; created_at: string; expires_at?: string | null; revoked_at?: string | null };
+
+function CreateApiKeyBody({ onSubmit }: { onSubmit: (name: string) => void }) {
+  const o = useOverlay();
+  const [name, setName] = useState('');
+  return (
+    <View style={{ gap: 12 }}>
+      <Field maxLength={120} value={name} onChange={setName} placeholder="Key name, for example Automation" />
+      <GoButton label="Create key" onPress={() => {
+        if (!name.trim()) { o.toast('Enter a name for the API key'); return; }
+        onSubmit(name.trim());
+      }} />
+    </View>
+  );
+}
+
 export function SecurityScreen() {
   const o = useOverlay();
   const em = useJ<{ email?: string; verified?: boolean; email_verified?: boolean }>('/v1/auth/email/status');
@@ -651,11 +968,23 @@ export function SecurityScreen() {
   const ks = (dataOf(keys) ?? []).filter((k) => !k.revoked_at);
   const pick = ks.find((k) => k.id === sel) ?? ks[0];
   const verified = dataOf(em)?.verified ?? dataOf(em)?.email_verified;
-  const create = () => { let name = ''; o.sheet('Create API key', (close) => (
-    <View style={{ gap: 12 }}><Field value="" onChange={(x) => { name = x; }} placeholder="Key name, for example Automation" />
-      <GoButton label="Create key" onPress={() => { close(); if (!name.trim()) return; o.confirm({ title: 'Create this API key?', lines: [['Name', name.trim()], ['Expires', 'In 90 days']], confirm: 'Create',
-        onConfirm: async () => { const k = await call((api) => api.request<J>('/v1/auth/api-keys', { method: 'POST', body: { name: name.trim(), expires_in_days: 90 } })); keys.reload();
-          const secret = String(k.key ?? k.secret ?? k.token ?? ''); if (secret) o.sheet('Copy your key now', () => <Text selectable style={type.body}>{secret}{'\n\n'}This is the only time STEER shows it.</Text>); return 'Key created'; } }); }} /></View>)); };
+  const create = () => o.sheet('Create API key', (close) => (
+    <CreateApiKeyBody onSubmit={(keyName) => {
+      close();
+      o.confirm({
+        title: 'Create this API key?',
+        lines: [['Name', keyName], ['Expires', 'In 90 days']],
+        confirm: 'Create',
+        onConfirm: async () => {
+          const k = await call((api) => api.request<J>('/v1/auth/api-keys', { method: 'POST', body: { name: keyName, expires_in_days: 90 } }));
+          keys.reload();
+          const secret = String(k.api_key ?? k.key ?? k.secret ?? k.token ?? '');
+          if (secret) o.sheet('Copy your key now', () => <Text selectable style={type.body}>{secret}{'\n\n'}This is the only time STEER shows it.</Text>);
+          return 'Key created';
+        },
+      });
+    }} />
+  ));
   return (
     <Screen bg="security" mistTop nav={false}>
       <BigTop title="Security" sub="Keep your account, access, and devices secure." backTo="/me" />
@@ -841,7 +1170,7 @@ export function SteerIdScreen() {
     <Screen bg="steer-id" mistTop nav={false}>
       <BigTop title="My STEER ID" backTo="/me" />
       <Page>
-        <LoadNote loads={[pm]} reload={pm.reload} />
+        <LoadNote loads={[pm, con]} reload={() => { pm.reload(); con.reload(); }} />
         <Glass strong radius={28} style={{ flexDirection: 'row', gap: 16, padding: 18, marginTop: 14 }}>
           <View style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}><Icon name="me" size={34} /></View>
           <View style={{ flex: 1 }}>
@@ -852,12 +1181,17 @@ export function SteerIdScreen() {
           </View>
         </Glass>
         <SectionLabel>Your STEER ID</SectionLabel>
+        <TipTarget tip={{ key: 'S48:id', title: 'Your STEER ID', text: 'Share it so people can find you. Rotate the link any time to stop old ones working.' }}>
         <Glass strong radius={26} style={{ padding: 16, marginTop: 10 }}>
           <View style={{ minHeight: 64, borderRadius: 18, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: 'rgba(255,255,255,0.92)' }}>
             <Text selectable style={{ fontFamily: font.headBold, fontSize: 26, color: C.ink }}>{p?.handle ?? '—'}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <View style={{ flex: 1 }}><SmallButton label="Copy link" icon="clip" tone="dark" disabled={!link} onPress={() => void Share.share({ message: link })} /></View>
+            <View style={{ flex: 1 }}><SmallButton label="Copy link" icon="clip" tone="dark" disabled={!link} onPress={async () => {
+              const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (s: string) => Promise<void> } } }).navigator?.clipboard;
+              if (clip?.writeText) { await clip.writeText(link); o.toast('Link copied'); return; }
+              await Share.share({ message: link });
+            }} /></View>
             <View style={{ flex: 1 }}><SmallButton label="Share" icon="share" tone="orange" disabled={!link} onPress={() => void Share.share({ message: p?.handle ? `Find me on STEER: @${p.handle}\n${link}` : link })} /></View>
           </View>
           <Pressable onPress={() => o.confirm({ title: 'Rotate your STEER ID link?', note: 'Old links stop working. People already connected stay connected.', lines: [['STEER ID', p?.handle ? `@${p.handle}` : '—']], confirm: 'Rotate',
@@ -865,12 +1199,207 @@ export function SteerIdScreen() {
             <Icon name="refresh" size={18} /><Text style={{ fontFamily: font.bodySemi, textDecorationLine: 'underline', color: C.ink }}>Rotate</Text><Text style={[type.rowSub, { flex: 1 }]}>Rotating creates a new STEER ID link.</Text>
           </Pressable>
         </Glass>
+        </TipTarget>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <Pressable style={{ flex: 1 }} onPress={go('/connections')} accessibilityRole="button"><Glass strong radius={22} style={{ padding: 16 }}><Icon name="user" /><Text style={[type.rowTitle, { marginTop: 8 }]}>Connections</Text><Text style={{ fontFamily: font.headBold, fontSize: 26, color: C.ink }}>{dataOf(con)?.length ?? 0}</Text></Glass></Pressable>
           {flags.nearby && <Pressable style={{ flex: 1 }} onPress={go('/nearby')} accessibilityRole="button"><Glass strong radius={22} style={{ padding: 16 }}><Icon name="pin" /><Text style={[type.rowTitle, { marginTop: 8 }]}>Nearby</Text><Text style={{ fontFamily: font.headBold, fontSize: 26, color: C.ink }}>—</Text></Glass></Pressable>}
         </View>
-        <TipTarget tip={{ key: 'S48:id', title: 'Your STEER ID', text: 'Share it so people can find you. Rotate the link any time to stop old ones working.' }}><View /></TipTarget>
         <View style={{ height: 20 }} />
+      </Page>
+    </Screen>
+  );
+}
+
+/* ---------------- Dedicated Me sub-screens replacing MePage stubs ---------------- */
+export function AIKeysScreen() {
+  const o = useOverlay();
+  const keys = useJ<PKey[]>('/v1/providers/keys');
+  const list = dataOf(keys) ?? [];
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const openAdd = () => o.sheet('Add AI provider key', (close) => (
+    <AddAIKeyBody onSubmit={async (body) => {
+      await call((api) => api.request('/v1/providers/keys', { method: 'POST', body }));
+      close();
+      keys.reload();
+      o.toast('AI key added');
+    }} />
+  ));
+  const toggleKey = (k: PKey) => o.confirm({
+    title: `${k.enabled ? 'Pause' : 'Enable'} ${k.label || humanize(k.provider)}?`,
+    lines: [['Key', `•••• ${k.last4}`], ['Enabled', k.enabled ? 'Off' : 'On']],
+    confirm: k.enabled ? 'Pause' : 'Enable',
+    onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'PATCH', body: { enabled: !k.enabled } })); keys.reload(); return 'Updated'; },
+  });
+  const revokeKey = (k: PKey) => o.confirm({
+    title: `Remove ${k.label || humanize(k.provider)}?`,
+    note: 'STEER will stop using this key immediately.',
+    lines: [['Provider', humanize(k.provider)], ['Last 4', k.last4]],
+    confirm: 'Remove key',
+    onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'DELETE' })); keys.reload(); return 'Key removed'; },
+  });
+  return (
+    <Screen bg="security" mistTop nav={false} dock={<GoButton label="Add AI key" onPress={openAdd} />}>
+      <BackTitle title="AI keys" sub="Connect and manage your own provider keys." backTo="/me/ai" />
+      <Page>
+        <LoadNote loads={[keys]} reload={keys.reload} />
+        {keys.state === 'ok' && list.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add a provider key such as Groq, OpenAI, Gemini, or OpenRouter." onPress={openAdd} /> : null}
+        {list.map((k) => (
+          <Glass key={k.id} strong radius={22} style={{ padding: 16, marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 18, color: C.ink }}>{k.label || humanize(k.provider)}</Text><Text style={type.rowSub}>{humanize(k.provider)} · •••• {k.last4} · Priority {k.priority}</Text></View>
+              <Switch value={k.enabled} onValueChange={() => toggleKey(k)} trackColor={{ false: 'rgba(0,0,0,0.18)', true: C.orange }} thumbColor="#fff" accessibilityLabel={`${k.label || k.provider} enabled`} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <SmallButton label={testingId === k.id ? 'Testing…' : 'Test'} icon="play" disabled={testingId === k.id || !k.enabled} onPress={async () => {
+                setTestingId(k.id);
+                try {
+                  await call((api) => api.request(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
+                  o.toast('Key works');
+                } catch (e) { o.toast((e as Error).message); } finally { setTestingId(null); }
+              }} />
+              <SmallButton label="Remove" icon="trash" tone="danger" onPress={() => revokeKey(k)} />
+            </View>
+          </Glass>
+        ))}
+        <View style={{ height: 20 }} />
+      </Page>
+    </Screen>
+  );
+}
+
+function AddAIKeyBody({ onSubmit }: { onSubmit: (body: { provider: string; secret: string; label: string }) => Promise<void> }) {
+  const o = useOverlay();
+  const [provider, setProvider] = useState('groq');
+  const [secret, setSecret] = useState('');
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {(['groq', 'openai', 'gemini', 'openrouter', 'anthropic', 'custom'] as const).map((p) => (
+          <SmallButton key={p} label={humanize(p)} tone={provider === p ? 'dark' : 'outline'} onPress={() => setProvider(p)} />
+        ))}
+      </View>
+      <Field label="Label" maxLength={120} value={label} onChange={setLabel} placeholder="e.g. Work Groq key" />
+      <Field label="Secret API key" maxLength={4096} value={secret} onChange={setSecret} placeholder="Paste provider API key" secure />
+      <GoButton label={busy ? 'Saving…' : 'Save AI key'} disabled={busy} onPress={async () => {
+        if (!secret.trim() || secret.trim().length < 8) { o.toast('Enter a valid provider API key'); return; }
+        setBusy(true);
+        try { await onSubmit({ provider, secret: secret.trim(), label: label.trim() }); }
+        catch (e) { o.toast((e as Error).message); }
+        finally { setBusy(false); }
+      }} />
+    </View>
+  );
+}
+
+export function DeviceDetailScreen({ id }: { id?: string }) {
+  const o = useOverlay();
+  const devs = useJ<Dev[]>('/v1/devices');
+  const list = dataOf(devs) ?? [];
+  const dev = list.find((d) => String(d.id) === String(id ?? ''));
+  return (
+    <Screen bg="me-settings" mistTop nav={false} dock={dev && !dev.signed_out_at ? <GoButton label="Sign out this phone" onPress={() => o.confirm({
+      title: 'Sign out this device?',
+      note: 'This installation will lose access until signed in again.',
+      lines: [['Device', dev.model || humanize(dev.platform) || dev.id]],
+      confirm: 'Sign out',
+      onConfirm: async () => {
+        const rt = await getMobileRuntime();
+        await rt.api.signOutDevice(dev.id);
+        router.back();
+        return 'Device signed out';
+      },
+    })} /> : undefined}>
+      <BackTitle title="Signed-in device" sub="Review installation activity and sessions." backTo="/me/devices" />
+      <Page>
+        <LoadNote loads={[devs]} reload={devs.reload} />
+        <Card>
+          <Row first icon="phone" title={dev ? (dev.model || humanize(dev.platform) || 'Phone') : 'Not found'} sub={dev ? `${humanize(dev.platform)} · OS ${dash(dev.os_version)} · App ${dash(dev.app_version)}` : 'Device not returned by server'} />
+          {dev ? <Row icon="hour" title={dev.signed_out_at ? 'Signed out' : 'Last seen'} value={dev.signed_out_at ? ago(dev.signed_out_at) : (dev.last_seen ? ago(dev.last_seen) : '—')} /> : null}
+        </Card>
+      </Page>
+    </Screen>
+  );
+}
+
+export function MemoryDetailScreen({ id }: { id?: string }) {
+  const o = useOverlay();
+  const mem = useEngine((api) => (id ? api.request<Mem>(`/v1/memory/${encodeURIComponent(id)}`) : Promise.reject(new Error('Missing memory id'))), [id]);
+  const m = dataOf(mem);
+  return (
+    <Screen bg="memory" mistTop nav={false} dock={m ? <GoButton label="Forget memory" onPress={() => o.confirm({
+      title: 'Forget this memory?',
+      lines: [['Memory', (m.summary || m.content).slice(0, 100)]],
+      confirm: 'Forget',
+      onConfirm: async () => {
+        await call((api) => api.request(`/v1/memory/${encodeURIComponent(m.id)}`, { method: 'DELETE' }));
+        router.back();
+        return 'Memory forgotten';
+      },
+    })} /> : undefined}>
+      <BackTitle title="Memory detail" backTo="/me/memory" />
+      <Page>
+        <LoadNote loads={[mem]} reload={mem.reload} />
+        {m ? (
+          <Card>
+            <Row first icon="book" title={m.summary || humanize(m.category)} sub={`${humanize(m.category)} · ${when(m.updated_at)}`} />
+            <Text style={[type.body, { paddingVertical: 12, color: C.ink }]}>{m.content}</Text>
+            <ToggleRow icon="pin" title="Pinned" value={m.pinned} onChange={() => void call((api) => api.request(`/v1/memory/${encodeURIComponent(m.id)}`, { method: 'PATCH', body: { pinned: !m.pinned } })).then(() => mem.reload()).catch((e: Error) => o.toast(e.message))} />
+          </Card>
+        ) : null}
+      </Page>
+    </Screen>
+  );
+}
+
+export function RoutineDetailScreen({ id }: { id?: string }) {
+  const o = useOverlay();
+  const sc = useEngine((api) => (id ? api.request<Sched>(`/v1/scheduler/schedules/${encodeURIComponent(id)}`) : Promise.reject(new Error('Missing routine id'))), [id]);
+  const s = dataOf(sc);
+  return (
+    <Screen bg="me-settings" mistTop nav={false} dock={s ? <GoButton label="Delete routine" onPress={() => o.confirm({
+      title: `Delete ${s.name}?`,
+      lines: [['Routine', s.name], ['Schedule', cronText(s.cron_expr, s.timezone)]],
+      confirm: 'Delete',
+      onConfirm: async () => {
+        await call((api) => api.request(`/v1/scheduler/schedules/${encodeURIComponent(s.id)}`, { method: 'DELETE' }));
+        router.back();
+        return 'Routine deleted';
+      },
+    })} /> : undefined}>
+      <BackTitle title="Routine detail" backTo="/me/routines" />
+      <Page>
+        <LoadNote loads={[sc]} reload={sc.reload} />
+        {s ? (
+          <Card>
+            <Row first icon="cal" title={s.name} sub={cronText(s.cron_expr, s.timezone)} value={s.enabled ? 'On' : 'Paused'} />
+            <Row icon="hour" title="Next run" value={s.next_run_at ? when(s.next_run_at) : '—'} />
+            <Row icon="history" title="Last run" value={s.last_run_at ? when(s.last_run_at) : '—'} />
+            <ToggleRow icon="ring" title="Enabled" value={s.enabled} onChange={() => o.confirm({
+              title: `${s.enabled ? 'Pause' : 'Resume'} ${s.name}?`,
+              lines: [['Routine', s.name]],
+              confirm: s.enabled ? 'Pause' : 'Resume',
+              onConfirm: async () => {
+                await call((api) => api.request(`/v1/scheduler/schedules/${encodeURIComponent(s.id)}`, { method: 'PATCH', body: { enabled: !s.enabled } }));
+                sc.reload();
+                return s.enabled ? 'Paused' : 'Resumed';
+              },
+            })} />
+          </Card>
+        ) : null}
+      </Page>
+    </Screen>
+  );
+}
+
+export function PasswordHelpScreen() {
+  return (
+    <Screen bg="security" mistTop nav={false} dock={<GoButton label="Reset password" onPress={() => router.push('/forgot-password' as never)} />}>
+      <BackTitle title="Password" sub="Reset your STEER password using an email verification code." backTo="/me/security" />
+      <Page>
+        <RowCard icon="shield" title="Send a password reset code" sub="We email a verification code so you can choose a new password." onPress={() => router.push('/forgot-password' as never)} />
+        <RowCard icon="key" title="Already have a reset code?" sub="Enter your code and choose a new password." onPress={() => router.push('/set-new-password' as never)} />
       </Page>
     </Screen>
   );

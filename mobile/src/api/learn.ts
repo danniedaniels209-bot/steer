@@ -37,6 +37,7 @@ export interface CreateCardInput {
 
 export interface CardReviewResult {
   id?: string;
+  interval_days?: number;
   next_interval_days?: number;
   due_at?: string;
 }
@@ -46,6 +47,7 @@ export interface StudyPlan {
   exam_name: string;
   exam_date: string;
   daily_minutes?: number;
+  sessions?: { date?: string; topic?: string; duration_minutes?: number }[];
 }
 
 export interface LearningGoal {
@@ -53,20 +55,31 @@ export interface LearningGoal {
   goal: string;
   title?: string;
   deadline?: string | null;
-  course?: string | null;
+  days_left?: number;
+  course?: string | Record<string, unknown> | null;
   target_daily_minutes?: number | null;
+  resources?: { title?: string; url?: string; kind?: string }[];
+  plan?: { milestones?: { title?: string; date?: string; status?: string }[] };
+  progress?: {
+    total_tasks?: number;
+    completed_tasks?: number;
+    overdue_tasks?: number;
+    completion_pct?: number;
+    pace?: string;
+  };
 }
 
 export interface CreateGoalInput {
   goal: string;
   deadline: string;
-  course?: string;
+  course?: string | Record<string, unknown>;
   target_daily_minutes?: number;
 }
 
 export interface GoalResourceInput {
   title: string;
   url?: string;
+  kind?: string;
 }
 
 export interface ClassroomShare {
@@ -74,41 +87,53 @@ export interface ClassroomShare {
   code: string;
   kind?: 'quiz' | 'deck' | 'worksheet' | 'document' | string;
   title: string;
-  join_rule?: 'open' | 'code' | 'approval' | string;
+  join_rule?: 'open' | 'code' | 'approved' | 'approval' | string;
+  public_url?: string;
+  qr_payload?: string;
   payload?: JsonObject;
 }
 
 export interface CreateShareInput {
   kind: 'quiz' | 'deck' | 'worksheet' | 'document' | string;
   title: string;
-  join_rule?: 'open' | 'code' | 'approval';
+  join_rule?: 'open' | 'code' | 'approved' | 'approval';
   payload?: JsonObject;
 }
 
 export interface GradebookEntry {
+  id?: string;
+  student_id?: string;
   student_name: string;
   assessment: string;
+  grade_title?: string;
   score: number;
   max_score?: number;
   class_name?: string;
+  falling_behind?: boolean;
 }
 
 export interface GradebookResponse {
   grades?: GradebookEntry[];
   entries?: GradebookEntry[];
+  students?: { id?: string; student_name: string; class_name?: string; average_grade_pct?: number; falling_behind?: boolean }[];
 }
 
 export interface EducationQuizQuestion {
   id?: string;
+  type?: string;
   prompt?: string;
   question?: string;
   options?: string[];
+  items?: string[];
+  left?: string[];
+  right?: string[];
   answer?: string;
 }
 
 export interface EducationQuiz {
   id: string;
   title?: string;
+  subject?: string;
   topic?: string;
   document_id?: string | null;
   questions?: EducationQuizQuestion[];
@@ -116,12 +141,20 @@ export interface EducationQuiz {
 
 export interface CreateQuizInput {
   title: string;
+  subject?: string;
+  notes?: string;
   document_id?: string;
   topic?: string;
   num_questions?: number;
 }
 
 export interface QuizMarkResult {
+  id?: string;
+  quiz_id?: string;
+  total_score?: number;
+  max_score?: number;
+  percentage?: number;
+  marked_items?: JsonObject[];
   score_pct?: number;
   correct?: number;
   total?: number;
@@ -261,7 +294,23 @@ export class LearnApi {
   }
 
   createGoal(input: CreateGoalInput): Promise<LearningGoal> {
-    return this.api.request('/v1/education/goals', { method: 'POST', body: input });
+    const course =
+      typeof input.course === 'string'
+        ? input.course.trim()
+          ? { title: input.course.trim() }
+          : undefined
+        : input.course;
+    return this.api.request('/v1/education/goals', {
+      method: 'POST',
+      body: {
+        goal: input.goal,
+        deadline: input.deadline,
+        ...(course ? { course } : {}),
+        ...(input.target_daily_minutes != null && Number.isFinite(input.target_daily_minutes)
+          ? { target_daily_minutes: input.target_daily_minutes }
+          : {}),
+      },
+    });
   }
 
   addGoalResource(goalId: string, input: GoalResourceInput): Promise<JsonObject> {
@@ -284,9 +333,10 @@ export class LearnApi {
   }
 
   createShare(input: CreateShareInput): Promise<ClassroomShare> {
+    const join_rule = input.join_rule === 'approval' ? 'approved' : input.join_rule;
     return this.api.request('/v1/shares', {
       method: 'POST',
-      body: { ...input, payload: input.payload ?? {} },
+      body: { ...input, ...(join_rule ? { join_rule } : {}), payload: input.payload ?? {} },
     });
   }
 
@@ -318,7 +368,10 @@ export class LearnApi {
   }
 
   getWorksheet(quizId: string): Promise<JsonObject> {
-    return this.api.request(`/v1/education/quizzes/${encodeURIComponent(quizId)}/worksheet`);
+    return this.api.request(`/v1/education/quizzes/${encodeURIComponent(quizId)}/worksheet`, {
+      method: 'POST',
+      body: {},
+    });
   }
 
   async getGradebook(className?: string): Promise<GradebookEntry[]> {
@@ -330,16 +383,33 @@ export class LearnApi {
   }
 
   recordGrade(input: GradebookEntry): Promise<JsonObject> {
-    return this.api.request('/v1/education/gradebook', { method: 'POST', body: input });
+    return this.api.request('/v1/education/gradebook', {
+      method: 'POST',
+      body: {
+        class_name: input.class_name || 'General',
+        student_name: input.student_name,
+        grade_title: input.grade_title ?? input.assessment,
+        assessment: input.assessment,
+        score: input.score,
+        ...(input.max_score != null ? { max_score: input.max_score } : {}),
+      },
+    });
   }
 
-  draftParentMessage(input: { student_name: string; subject?: string; note: string }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/education/parent-message', { method: 'POST', body: input });
+  draftParentMessage(input: { student_id?: string; student_name?: string; subject?: string; note: string }): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/education/parent-message', {
+      method: 'POST',
+      body: {
+        student_id: input.student_id ?? input.student_name ?? '',
+        note: input.note,
+      },
+    });
   }
 
-  releaseGrades(input: { class_name: string; assessment?: string }, confirm = false): Promise<FeatureToolResponse> {
+  releaseGrades(input: { marking_draft_id?: string; class_name?: string; assessment?: string }, confirm = false): Promise<FeatureToolResponse> {
     const suffix = confirm ? '?confirm=true' : '';
-    return this.api.request(`/v1/education/release-grades${suffix}`, { method: 'POST', body: input });
+    const body = input.marking_draft_id ? { marking_draft_id: input.marking_draft_id } : input;
+    return this.api.request(`/v1/education/release-grades${suffix}`, { method: 'POST', body });
   }
 
   runStudentHelper(kind: StudentHelperKind, body: JsonObject): Promise<FeatureToolResponse> {
@@ -347,7 +417,16 @@ export class LearnApi {
   }
 
   generateLessonPlan(input: LessonPlanInput): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/education/lesson-plan', { method: 'POST', body: input });
+    const parsedDur = input.duration ? parseInt(String(input.duration), 10) : NaN;
+    return this.api.request('/v1/education/lesson-plan', {
+      method: 'POST',
+      body: {
+        title: input.topic || input.subject,
+        subject: input.subject,
+        ...(input.grade ? { grade_level: input.grade } : {}),
+        ...(Number.isFinite(parsedDur) ? { duration_minutes: Math.min(240, Math.max(20, parsedDur)) } : {}),
+      },
+    });
   }
 
   exportLessonDocument(title: string, format: DocFormat, markdown: string): Promise<GeneratedFile> {

@@ -28,6 +28,7 @@ export default function FindWebSearchScreen() {
   const [searchError, setSearchError] = useState('');
   const [lastArticle, setLastArticle] = useState<WebSearchResultItem | null>(null);
   const [readerText, setReaderText] = useState('Article text appears here.');
+  const [fullArticleText, setFullArticleText] = useState('');
 
   const runSearch = async () => {
     const q = query.trim();
@@ -64,11 +65,14 @@ export default function FindWebSearchScreen() {
   const readArticle = async (art: WebSearchResultItem) => {
     setLastArticle(art);
     setReaderText('Loading article...');
+    setFullArticleText('');
     try {
       const res = await find.readWebArticle(art.url);
-      const body = res.text || res.content || art.snippet || 'Article loaded.';
-      setReaderText(String(body).slice(0, 260));
+      const body = String(res.text || res.content || art.snippet || '');
+      setFullArticleText(body);
+      setReaderText(body ? body.slice(0, 260) : 'Article loaded.');
     } catch {
+      setFullArticleText(art.snippet || '');
       setReaderText(art.snippet || 'Could not load full article.');
     }
   };
@@ -98,10 +102,11 @@ export default function FindWebSearchScreen() {
       o.toast('Search and pick an article first');
       return;
     }
+    const textToSave = fullArticleText || lastArticle.snippet || lastArticle.url;
     try {
       await find.saveArticleToDocuments({
         title: lastArticle.title,
-        text: readerText !== 'Article text appears here.' ? readerText : lastArticle.snippet,
+        text: textToSave,
         url: lastArticle.url,
       });
       o.toast('Saved to Documents');
@@ -116,7 +121,7 @@ export default function FindWebSearchScreen() {
       backTo="/"
       headline={['Web saves', 'and search.']}
       ctaLabel="Save to documents"
-      onCtaPress={() => void saveToDocs()}
+      onCtaPress={saveToDocs}
     >
       <TipTarget
         tip={{
@@ -143,6 +148,8 @@ export default function FindWebSearchScreen() {
       <PillTray
         items={[
           { label: 'Deep research', onPress: () => router.navigate('/steer' as never) },
+          { label: 'Lookups', onPress: () => router.navigate('/find/lookups' as never) },
+          { label: 'Time tools', onPress: () => router.navigate('/find/time' as never) },
           { label: 'Search key —', onPress: () => router.navigate('/me/ai/search' as never) },
         ]}
       />

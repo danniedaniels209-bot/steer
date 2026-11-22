@@ -16,14 +16,11 @@ const items: Record<string, Item[]> = {
     { title: 'Security', sub: 'Sign-in, API keys and devices', route: '/me/security', icon: 'shield' },
     { title: 'Offline & sync', sub: 'Connection and synchronization', route: '/me/sync', icon: 'undo' },
     { title: 'Routines', sub: 'Recurring scheduled work', route: '/me/routines', icon: 'cal' },
-    { title: 'Night work', sub: 'Schedule and limits', route: '/me/night', icon: 'spark' },
+    { title: 'Overnight tasks', sub: 'Schedule and limits', route: '/me/night', icon: 'spark' },
+    { title: 'Learn STEER', sub: 'Short guided tours of every part', route: '/guide', icon: 'book' },
     { title: 'Admin console', sub: 'Platform operations', route: '/me/admin', icon: 'shield' },
   ],
-  '/me/appearance': [
-    { title: 'Text size', sub: 'Adjust readable text size', route: '/me/appearance/text', icon: 'me' },
-    { title: 'Reduced motion', sub: 'Use calmer animation', route: '/me/appearance/motion', icon: 'undo' },
-    { title: 'High contrast', sub: 'Make controls easier to locate', route: '/me/appearance/contrast', icon: 'check' },
-  ],
+  '/me/appearance': [],
   '/me/security': [
     { title: 'Profile & sign-in', sub: 'Your account details', route: '/me/profile', icon: 'me' },
     { title: 'API keys', sub: 'Create and review access keys', route: '/me/security/keys', icon: 'shield' },
@@ -31,16 +28,10 @@ const items: Record<string, Item[]> = {
     { title: 'Signed-in devices', sub: 'Review and sign out installations', route: '/me/devices', icon: 'me' },
   ],
   '/me/ai': [
-    { title: 'Provider keys', sub: 'Use your own AI provider keys', route: '/me/ai/keys', icon: 'shield' },
-    { title: 'Model preferences', sub: 'Current Smart and Fast models', route: '/me/ai/models', icon: 'spark' },
-    { title: 'Voice', sub: 'Voice preferences', route: '/me/ai/voice', icon: 'mic' },
+    { title: 'AI keys', sub: 'Use your own AI provider keys', route: '/me/ai/keys', icon: 'shield' },
     { title: 'Web search', sub: 'Manage search provider access', route: '/me/ai/search', icon: 'grid' },
   ],
-  '/me/notifications': [
-    { title: 'Quiet hours', sub: 'Choose when non-urgent alerts pause', route: '/me/quiet-hours', icon: 'bell' },
-    { title: 'Jobs', sub: 'Briefings and task updates', route: '/me/notifications/jobs', icon: 'cal' },
-    { title: 'People', sub: 'Messages and mentions', route: '/me/notifications/people', icon: 'chat' },
-  ],
+  '/me/notifications': [],
   '/me/services': [
     { title: 'Email inbox and forwarding', sub: 'Email connection status and setup', route: '/me/services/forwarding', icon: 'mail' },
     { title: 'Telegram', sub: 'Link a chat with a one-time code', route: '/me/services/telegram', icon: 'chat' },
@@ -66,7 +57,7 @@ const config: Record<string, { title: string; sub: string; endpoint?: string; em
   '/me/security/password': { title: 'Password', sub: 'Password changes are managed by your account provider.', empty: 'Password change is not available in this app.' },
   '/me/security/lock': { title: 'App lock', sub: 'Use your device security to protect STEER.', empty: 'App lock controls are not available on this device.' },
   '/me/ai': { title: 'My AI', sub: 'Review model and provider preferences.', endpoint: '/v1/ai/preferences', empty: 'No AI preferences have been saved.' },
-  '/me/ai/keys': { title: 'Provider keys', sub: 'Review connected provider key status.', endpoint: '/v1/providers/keys', empty: 'No provider keys are connected.' },
+  '/me/ai/keys': { title: 'AI keys', sub: 'Review connected AI key status.', endpoint: '/v1/providers/keys', empty: 'No AI keys are connected.' },
   '/me/ai/models': { title: 'Model preferences', sub: 'Current model choices from your account.', endpoint: '/v1/ai/preferences', empty: 'No model preferences have been saved.' },
   '/me/ai/voice': { title: 'Voice', sub: 'Review your voice preference.', endpoint: '/v1/ai/preferences', empty: 'No voice preference has been saved.' },
   '/me/ai/search': { title: 'Web search', sub: 'Review the configured search key.', endpoint: '/v1/search/keys', empty: 'No search key is configured.' },
@@ -82,7 +73,7 @@ const config: Record<string, { title: string; sub: string; endpoint?: string; em
   '/me/sync': { title: 'Offline & sync', sub: 'Check your connection to STEER.', endpoint: '/v1/auth/me', empty: 'Connection details are unavailable.' },
   '/me/devices': { title: 'Signed-in devices', sub: 'Review the devices with access to your account.', endpoint: '/v1/devices', empty: 'No devices are registered to this account.' },
   '/me/routines': { title: 'Routines', sub: 'Review scheduled work from your account.', endpoint: '/v1/scheduler/schedules', empty: 'No routines are scheduled.' },
-  '/me/night': { title: 'Night work', sub: 'Review night-work settings and limits.', endpoint: '/v1/nightshift/config', empty: 'No night-work schedule is configured.' },
+  '/me/night': { title: 'Overnight tasks', sub: 'Review overnight task settings and limits.', endpoint: '/v1/nightshift/config', empty: 'No overnight schedule is configured.' },
   '/me/admin': { title: 'Platform admin', sub: 'Platform operations require an administrator account.', endpoint: '/v1/admin/stats', empty: 'Admin data is not available for this account.' },
   '/me/admin/users': { title: 'Users', sub: 'Platform accounts.', endpoint: '/v1/admin/users', empty: 'No users are available.' },
   '/me/admin/devices': { title: 'Devices', sub: 'Platform installations.', endpoint: '/v1/admin/devices', empty: 'No devices are available.' },
@@ -117,7 +108,7 @@ export default function MePage({ path: propPath }: { path?: string }) {
         : path.includes('/devices/') ? `/v1/devices/${encodeURIComponent(String(params.id || ''))}`
           : path.includes('/routines/') ? `/v1/scheduler/schedules/${encodeURIComponent(String(params.id || ''))}` : undefined;
   const endpoint = dynamicEndpoint || c.endpoint;
-  const load = useEngine((api) => endpoint ? meApi.get<unknown>(api, endpoint) : meApi.profile(api), [path, endpoint]);
+  const load = useEngine((api) => endpoint ? meApi.get<unknown>(api, endpoint) : Promise.resolve(null), [path, endpoint]);
   const overlay = useOverlay();
   const title = c.title;
   const action = async () => {

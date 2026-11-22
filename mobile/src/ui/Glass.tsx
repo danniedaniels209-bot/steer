@@ -35,9 +35,9 @@ export function Card({ title, children, style }: { title?: string; children?: Re
   );
 }
 
-/* Icon row: icon tile, title, one line under it, optional value, chevron when it goes somewhere. */
-export function Row({ icon, title, sub, value, onPress, first, accessibilityHint }: {
-  icon: IconName; title: string; sub?: string; value?: string; onPress?: () => void; first?: boolean; accessibilityHint?: string;
+/* Icon row: icon tile, title, one line under it, optional value or right control, chevron when it goes somewhere. */
+export function Row({ icon, title, sub, value, right, onPress, first, accessibilityHint }: {
+  icon: IconName; title: string; sub?: string; value?: string; right?: ReactNode; onPress?: () => void; first?: boolean; accessibilityHint?: string;
 }) {
   const body = (
     <View style={[s.row, !first && s.rowLine]}>
@@ -46,8 +46,9 @@ export function Row({ icon, title, sub, value, onPress, first, accessibilityHint
         <Text style={type.rowTitle} numberOfLines={2}>{title}</Text>
         {sub ? <Text style={type.rowSub} numberOfLines={2}>{sub}</Text> : null}
       </View>
+      {right}
       {value ? <Text style={[type.rowSub, { fontFamily: 'Inter_600SemiBold' }]}>{value}</Text> : null}
-      {onPress ? <Icon name="chev" size={18} color={C.ink3} /> : null}
+      {onPress && !right ? <Icon name="chev" size={18} color={C.ink3} /> : null}
     </View>
   );
   if (!onPress) return body;

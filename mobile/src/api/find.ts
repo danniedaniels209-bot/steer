@@ -104,12 +104,18 @@ export class FindApi {
     return this.api.request('/v1/lookup/currency', { method: 'POST', body: input });
   }
 
-  lookupHolidays(input: { country: string; year?: number }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/lookup/holidays', { method: 'POST', body: input });
+  lookupHolidays(input: { country_code?: string; country?: string; year?: number }): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/lookup/holidays', {
+      method: 'POST',
+      body: {
+        country_code: (input.country_code ?? input.country ?? '').trim(),
+        year: input.year ?? new Date().getFullYear(),
+      },
+    });
   }
 
   lookupCountry(country: string): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/lookup/country', { method: 'POST', body: { country } });
+    return this.api.request('/v1/lookup/country', { method: 'POST', body: { name_or_code: country.trim() } });
   }
 
   lookupWikipedia(topic: string): Promise<FeatureToolResponse> {
@@ -124,28 +130,49 @@ export class FindApi {
     return this.api.request('/v1/lookup/papers', { method: 'POST', body: { query } });
   }
 
-  verifyDoi(doi: string, style = 'apa'): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/lookup/doi', { method: 'POST', body: { doi: doi.trim(), style } });
+  verifyDoi(doi: string, _style = 'apa'): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/lookup/doi', { method: 'POST', body: { doi: doi.trim() } });
   }
 
-  lookupProductStock(query: string): Promise<ShopProduct | { product?: ShopProduct | null }> {
-    return this.api.request(`/v1/shop/products/lookup?q=${encodeURIComponent(query.trim())}`);
+  lookupProductStock(query: string): Promise<ShopProduct | { product?: ShopProduct | null; best_match?: ShopProduct | null; matches?: ShopProduct[] }> {
+    return this.api.request(`/v1/shop/products/lookup?query=${encodeURIComponent(query.trim())}`);
   }
 
   lookupSupportHours(): Promise<JsonObject | string> {
     return this.api.request('/v1/shop/support/hours');
   }
 
-  timeNow(timezone: string): Promise<TimeNowResult> {
-    return this.api.request('/v1/time/now', { method: 'POST', body: { timezone } });
+  async timeNow(timezone: string): Promise<TimeNowResult> {
+    const res = await this.api.request<TimeNowResult | { result?: TimeNowResult }>('/v1/time/now', {
+      method: 'POST',
+      body: { timezone },
+    });
+    return res && typeof res === 'object' && 'result' in res && res.result && typeof res.result === 'object'
+      ? res.result
+      : (res as TimeNowResult);
   }
 
-  convertTimezone(input: { time: string; from_timezone: string; to_timezone: string }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/time/convert', { method: 'POST', body: input });
+  convertTimezone(input: { datetime?: string; time?: string; from_timezone: string; to_timezone: string }): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/time/convert', {
+      method: 'POST',
+      body: {
+        datetime: input.datetime ?? input.time ?? '',
+        from_timezone: input.from_timezone,
+        to_timezone: input.to_timezone,
+      },
+    });
   }
 
-  addTime(input: { start: string; hours?: number; minutes?: number; days?: number }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/time/add', { method: 'POST', body: input });
+  addTime(input: { datetime?: string; start?: string; hours?: number; minutes?: number; days?: number }): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/time/add', {
+      method: 'POST',
+      body: {
+        datetime: input.datetime ?? input.start ?? '',
+        ...(input.hours != null ? { hours: input.hours } : {}),
+        ...(input.minutes != null ? { minutes: input.minutes } : {}),
+        ...(input.days != null ? { days: input.days } : {}),
+      },
+    });
   }
 
   timeDifference(input: { start: string; end: string }): Promise<FeatureToolResponse> {
@@ -157,19 +184,32 @@ export class FindApi {
   }
 
   countdownTo(date: string): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/time/countdown', { method: 'POST', body: { date } });
+    return this.api.request('/v1/time/countdown', { method: 'POST', body: { target: date } });
   }
 
-  workingDaysBetween(start: string, end: string): Promise<WorkingDaysResult> {
-    return this.api.request('/v1/time/working-days', { method: 'POST', body: { start, end } });
+  async workingDaysBetween(start: string, end: string): Promise<WorkingDaysResult> {
+    const res = await this.api.request<WorkingDaysResult | { result?: WorkingDaysResult }>('/v1/time/working-days', {
+      method: 'POST',
+      body: { start, end },
+    });
+    return res && typeof res === 'object' && 'result' in res && typeof res.result === 'object' && res.result !== null
+      ? (res.result as WorkingDaysResult)
+      : (res as WorkingDaysResult);
   }
 
-  addWorkingDays(start: string, n: number): Promise<WorkingDaysResult> {
-    return this.api.request('/v1/time/add-working-days', { method: 'POST', body: { start, n } });
+  async addWorkingDays(start: string, n: number): Promise<WorkingDaysResult> {
+    const res = await this.api.request<WorkingDaysResult | { result?: WorkingDaysResult }>('/v1/time/add-working-days', {
+      method: 'POST',
+      body: { start, n },
+    });
+    return res && typeof res === 'object' && 'result' in res && typeof res.result === 'object' && res.result !== null
+      ? (res.result as WorkingDaysResult)
+      : (res as WorkingDaysResult);
   }
 
-  planBackwards(input: { deadline: string; steps?: string[] }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/time/plan-backwards', { method: 'POST', body: input });
+  planBackwards(input: { deadline: string; steps?: (string | { name: string; working_days: number })[] }): Promise<FeatureToolResponse> {
+    const steps = (input.steps ?? []).map((s) => (typeof s === 'string' ? { name: s, working_days: 1 } : s));
+    return this.api.request('/v1/time/plan-backwards', { method: 'POST', body: { deadline: input.deadline, steps } });
   }
 
   async listTools(): Promise<DirectToolSpec[]> {

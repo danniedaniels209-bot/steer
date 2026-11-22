@@ -71,14 +71,14 @@ export default function TeacherHelpersScreen() {
       backTo="/learn"
       headline={['Teacher', 'helpers.']}
       ctaLabel="Generate lesson plan"
-      onCtaPress={() => void generatePlan()}
+      onCtaPress={generatePlan}
     >
       <Grid2Tiles
         items={[
-          { icon: 'book', label: 'Lesson planner', onPress: () => router.navigate('/tools/education_lesson_plan' as never) },
-          { icon: 'doc', label: 'Differentiated worksheets', onPress: () => router.navigate('/tools/education_worksheet' as never) },
-          { icon: 'listcheck', label: 'Rubric builder', onPress: () => router.navigate('/tools/education_marking_draft' as never) },
-          { icon: 'cal', label: 'Assignment back-planner', onPress: () => router.navigate('/tools/education_assignments' as never) },
+          { icon: 'book', label: 'Lesson planner', onPress: () => router.navigate('/tools/edu_lesson_plan' as never) },
+          { icon: 'doc', label: 'Differentiated worksheets', onPress: () => router.navigate('/tools/edu_worksheet' as never) },
+          { icon: 'listcheck', label: 'Rubric builder', onPress: () => router.navigate('/tools/edu_marking_draft' as never) },
+          { icon: 'cal', label: 'Assignment back-planner', onPress: () => router.navigate('/tools/edu_assignment_plan' as never) },
         ]}
       />
 
@@ -100,7 +100,7 @@ export default function TeacherHelpersScreen() {
           title="Criterion"
           sub="Scoring level —"
           chev
-          onPress={() => router.navigate('/tools/education_marking_draft' as never)}
+          onPress={() => router.navigate('/tools/edu_marking_draft' as never)}
         />
       </AgCard>
 

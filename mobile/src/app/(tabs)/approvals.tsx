@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Approval, JsonObject } from '@/api/types';
 import { Settled, haptic } from '@/ui/Animations';
+import { refreshPendingCount } from '@/features/approvals/pending';
 import { Chip, DataView, Glass, GoButton, Headline, Icon, Lift, Page, Screen, StTop, Sub, TipTarget, ago, call, color as C, font, humanize, type, useEngine, useOverlay, type IconName, TypingInput } from '@/ui';
 
 type Question = { id: string; question: string; context?: string | null; options?: string[] };
@@ -24,7 +25,7 @@ export default function Decisions() {
   // a decided card shows its result, then folds away before the list refreshes
   const [settled, setSettled] = useState<Record<string, string>>({});
   const reload = d.reload;
-  const gone = useCallback(() => { setSettled({}); reload(); }, [reload]);
+  const gone = useCallback(() => { setSettled({}); reload(); void refreshPendingCount(); }, [reload]);
   const approve = (a: Approval, edits?: JsonObject) => call((api) => api.approve(a.id, undefined, edits)).then((r) => {
     haptic.success();
     setSettled((m) => ({ ...m, [a.id]: r.status === 'executed' ? 'Approved and done' : humanize(r.status) }));

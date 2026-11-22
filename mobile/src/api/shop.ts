@@ -99,7 +99,10 @@ export interface ShopProductInput {
 
 export interface StockAdjustmentInput {
   product_id: string;
-  delta: number;
+  movement_type?: 'purchase' | 'adjustment' | 'waste' | 'sale' | 'return' | 'void_restore' | string;
+  quantity_delta?: number;
+  delta?: number;
+  notes?: string;
   reason?: string;
 }
 
@@ -107,8 +110,11 @@ export interface StockMovement {
   id?: string;
   product_id?: string;
   product_name?: string;
+  qty_delta?: number | string;
   delta?: number;
   qty?: number;
+  movement_type?: string;
+  notes?: string | null;
   reason?: string;
   kind?: string;
   created_at?: string;
@@ -131,8 +137,9 @@ export interface ShopSaleItem {
   product_id?: string;
   name?: string;
   product_name?: string;
-  qty: number;
+  qty: number | string;
   unit_price_cents?: number;
+  line_discount_cents?: number;
   discount_cents?: number;
   line_total_cents?: number;
 }
@@ -147,11 +154,13 @@ export interface ShopSale {
   cashier_name?: string;
   status?: string;
   items?: ShopSaleItem[];
+  lines?: ShopSaleItem[];
   created_at?: string;
 }
 
 export interface HeldCart {
   id: string;
+  hold_code?: string;
   customer_id?: string | null;
   customer_name?: string | null;
   items?: ShopSaleItem[];
@@ -163,7 +172,9 @@ export interface ShopBatch {
   id: string;
   product_id: string;
   product_name?: string;
-  qty: number;
+  qty?: number;
+  qty_remaining?: number | string;
+  qty_received?: number | string;
   batch_code?: string | null;
   expires_at?: string | null;
 }
@@ -223,6 +234,11 @@ export interface ShopDebtor {
   name: string;
   phone?: string | null;
   email?: string | null;
+  credit_balance_cents?: number;
+  credit_limit_cents?: number | null;
+  overdue?: boolean;
+  overdue_threshold_days?: number;
+  last_credit_at?: string | null;
   balance_cents?: number;
   owed_cents?: number;
   days_overdue?: number;
@@ -243,18 +259,39 @@ export interface CustomerRepaymentInput {
 export interface ShopReportSummary {
   gross_revenue_cents?: number;
   revenue_cents?: number;
+  cost_of_goods_cents?: number;
   cogs_cents?: number;
   gross_profit_cents?: number;
   net_profit_cents?: number;
+  gross_margin_bps?: number;
   gross_margin_pct?: number;
   inventory_cost_cents?: number;
   inventory_retail_cents?: number;
 }
 
+export interface ShopInventoryReport {
+  currency?: string;
+  inventory_valuation?: {
+    product_count?: number;
+    in_stock_count?: number;
+    low_stock_count?: number;
+    out_of_stock_count?: number;
+    total_cost_value_cents?: number;
+    total_retail_value_cents?: number;
+    potential_gross_profit_cents?: number;
+  };
+  top_sellers?: { product_id?: string; name?: string; qty_sold?: number; revenue_cents?: number }[];
+}
+
 export interface CatalogOrder {
   id: string;
+  order_code?: string;
   order_number?: string;
+  customer_id?: string | null;
   customer_name?: string;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  estimated_total_cents?: number;
   status?: string;
   total_cents?: number;
   items?: ShopSaleItem[];
@@ -277,11 +314,15 @@ export interface ShopProfile {
 }
 
 export interface ShopPromotionInput {
-  name: string;
-  discount_pct: number;
+  title?: string;
+  name?: string;
+  kind?: string;
+  discount_value?: number | string;
+  discount_pct?: number;
 }
 
 export interface ShopExpenseInput {
+  merchant?: string;
   category: string;
   amount: number;
   description?: string;
@@ -300,20 +341,38 @@ export class ShopApi {
     return Array.isArray(res) ? res : (res.products ?? []);
   }
 
-  lookupProduct(query: string): Promise<ShopProduct | { product?: ShopProduct | null }> {
-    return this.api.request(`/v1/shop/products/lookup?q=${encodeURIComponent(query.trim())}`);
+  lookupProduct(query: string): Promise<ShopProduct | { product?: ShopProduct | null; best_match?: ShopProduct | null; matches?: ShopProduct[] }> {
+    return this.api.request(`/v1/shop/products/lookup?query=${encodeURIComponent(query.trim())}`);
   }
 
   saveProduct(input: ShopProductInput): Promise<ShopProduct> {
     return this.api.request('/v1/shop/products', { method: 'POST', body: input });
   }
 
-  updateProductPrice(productId: string, body: { unit_price?: number; cost?: number; pack_price?: number }): Promise<ShopProduct> {
-    return this.api.request(`/v1/shop/products/${encodeURIComponent(productId)}/price`, { method: 'POST', body });
+  updateProductPrice(
+    productId: string,
+    body: { new_price?: number | string; new_price_cents?: number; reason?: string; unit_price?: number; cost?: number; pack_price?: number },
+  ): Promise<ShopProduct> {
+    return this.api.request(`/v1/shop/products/${encodeURIComponent(productId)}/price`, {
+      method: 'POST',
+      body: {
+        new_price: body.new_price ?? body.unit_price,
+        new_price_cents: body.new_price_cents,
+        reason: body.reason,
+      },
+    });
   }
 
   adjustStock(input: StockAdjustmentInput): Promise<JsonObject> {
-    return this.api.request('/v1/shop/products/stock', { method: 'POST', body: input });
+    return this.api.request('/v1/shop/products/stock', {
+      method: 'POST',
+      body: {
+        product_id: input.product_id,
+        movement_type: input.movement_type ?? 'purchase',
+        quantity_delta: input.quantity_delta ?? input.delta ?? 0,
+        notes: input.notes ?? input.reason,
+      },
+    });
   }
 
   async listStockMovements(): Promise<StockMovement[]> {
@@ -325,8 +384,8 @@ export class ShopApi {
     return this.api.request(`/v1/shop/products/${encodeURIComponent(productId)}/post`, { method: 'POST', body: {} });
   }
 
-  exportProductsCsv(): Promise<JsonObject | string> {
-    return this.api.request('/v1/shop/products/export-csv');
+  exportProductsCsv(): Promise<string> {
+    return this.api.request('/v1/shop/products/export-csv', { responseType: 'text' });
   }
 
   recordSale(input: RecordSaleInput): Promise<ShopSale> {
@@ -338,24 +397,36 @@ export class ShopApi {
     return Array.isArray(res) ? res : (res.sales ?? []);
   }
 
-  getSale(saleId: string): Promise<ShopSale> {
-    return this.api.request(`/v1/shop/sales/${encodeURIComponent(saleId)}`);
+  async getSale(saleId: string): Promise<ShopSale> {
+    const res = await this.api.request<{ sale?: ShopSale } | ShopSale>(`/v1/shop/sales/${encodeURIComponent(saleId)}`);
+    return ('sale' in res && res.sale ? res.sale : res) as ShopSale;
   }
 
   getSaleReceipt(saleId: string): Promise<JsonObject> {
     return this.api.request(`/v1/shop/sales/${encodeURIComponent(saleId)}/receipt`);
   }
 
-  refundSale(saleId: string, body: { restock?: boolean; payment_method?: string } = {}): Promise<JsonObject> {
-    return this.api.request(`/v1/shop/sales/${encodeURIComponent(saleId)}/refund`, { method: 'POST', body });
+  refundSale(
+    saleId: string,
+    body: { restock?: boolean; refund_method?: string; payment_method?: string; reason?: string; exchange_items?: Record<string, unknown>[] } = {},
+  ): Promise<JsonObject> {
+    return this.api.request(`/v1/shop/sales/${encodeURIComponent(saleId)}/refund`, {
+      method: 'POST',
+      body: {
+        restock: body.restock,
+        refund_method: body.refund_method ?? body.payment_method,
+        reason: body.reason,
+        exchange_items: body.exchange_items,
+      },
+    });
   }
 
   voidSale(saleId: string, body: { reason?: string } = {}): Promise<JsonObject> {
     return this.api.request(`/v1/shop/sales/${encodeURIComponent(saleId)}/void`, { method: 'POST', body });
   }
 
-  exportSalesCsv(): Promise<JsonObject | string> {
-    return this.api.request('/v1/shop/sales/export-csv');
+  exportSalesCsv(): Promise<string> {
+    return this.api.request('/v1/shop/sales/export-csv', { responseType: 'text' });
   }
 
   async listReturns(): Promise<ShopReturn[]> {
@@ -442,24 +513,72 @@ export class ShopApi {
     return this.api.request(`/v1/shop/customers/${encodeURIComponent(customerId)}/pay`, { method: 'POST', body: input });
   }
 
-  draftShopMessage(input: { customer_id?: string; cart_id?: string; order_id?: string; message?: string }): Promise<JsonObject> {
-    return this.api.request('/v1/shop/messages/draft', { method: 'POST', body: input });
+  draftShopMessage(input: {
+    recipient_type?: 'customer' | 'supplier' | string;
+    recipient_id?: string;
+    customer_id?: string;
+    supplier_id?: string;
+    body_text?: string;
+    message?: string;
+    channel?: string;
+  }): Promise<JsonObject> {
+    const recipient_type = input.recipient_type ?? (input.supplier_id ? 'supplier' : 'customer');
+    const recipient_id = input.recipient_id ?? input.customer_id ?? input.supplier_id ?? '';
+    return this.api.request('/v1/shop/messages/draft', {
+      method: 'POST',
+      body: {
+        recipient_type,
+        recipient_id,
+        body_text: input.body_text ?? input.message,
+        channel: input.channel,
+      },
+    });
   }
 
-  reports(period = 'today'): Promise<ShopReportSummary> {
-    return this.api.request(`/v1/shop/reports?period=${encodeURIComponent(period)}`);
-  }
-
-  async productReports(period = 'today'): Promise<{ product_id?: string; name?: string; qty_sold?: number; revenue_cents?: number }[]> {
-    const res = await this.api.request<{ products?: { product_id?: string; name?: string; qty_sold?: number; revenue_cents?: number }[] }>(
-      `/v1/shop/reports/products?period=${encodeURIComponent(period)}`,
+  async reports(period = 'day'): Promise<ShopReportSummary> {
+    let enginePeriod = period;
+    let extra = '';
+    if (period === 'today') enginePeriod = 'day';
+    else if (period === '7d') enginePeriod = 'week';
+    else if (period === 'yesterday') {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const iso = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      enginePeriod = 'custom';
+      extra = `&from_date=${encodeURIComponent(iso)}&to_date=${encodeURIComponent(iso)}`;
+    }
+    const raw = await this.api.request<ShopReportSummary & { current?: ShopReportSummary }>(
+      `/v1/shop/reports?period=${encodeURIComponent(enginePeriod)}${extra}`,
     );
-    return res.products ?? [];
+    const data = raw.current ?? raw;
+    return {
+      ...data,
+      cogs_cents: data.cogs_cents ?? data.cost_of_goods_cents,
+      gross_margin_pct:
+        data.gross_margin_pct ?? (data.gross_margin_bps != null ? Number(data.gross_margin_bps) / 100 : undefined),
+    };
+  }
+
+  inventoryReport(period = 'day'): Promise<ShopInventoryReport> {
+    if (period === 'yesterday') {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const iso = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      return this.api.request(`/v1/shop/reports/products?from_date=${encodeURIComponent(iso)}&to_date=${encodeURIComponent(iso)}`);
+    }
+    return this.api.request('/v1/shop/reports/products');
+  }
+
+  async productReports(period = 'day'): Promise<{ product_id?: string; name?: string; qty_sold?: number; revenue_cents?: number }[]> {
+    const res = await this.inventoryReport(period) as ShopInventoryReport & {
+      products?: { product_id?: string; name?: string; qty_sold?: number; revenue_cents?: number }[];
+    };
+    return res.top_sellers ?? res.products ?? [];
   }
 
   async listCatalogOrders(): Promise<CatalogOrder[]> {
-    const res = await this.api.request<{ orders?: CatalogOrder[] } | CatalogOrder[]>('/v1/shop/catalog-orders');
-    return Array.isArray(res) ? res : (res.orders ?? []);
+    const res = await this.api.request<{ catalog_orders?: CatalogOrder[]; orders?: CatalogOrder[] } | CatalogOrder[]>('/v1/shop/catalog-orders');
+    return Array.isArray(res) ? res : (res.catalog_orders ?? res.orders ?? []);
   }
 
   fulfillCatalogOrder(orderId: string): Promise<CatalogOrder> {
@@ -478,8 +597,8 @@ export class ShopApi {
     return this.api.request('/v1/shop/profile', { method: 'PUT', body: { currency: 'NGN', ...input } });
   }
 
-  openShift(opening_cash: number): Promise<JsonObject> {
-    return this.api.request('/v1/shop/shifts/open', { method: 'POST', body: { opening_cash } });
+  openShift(opening_float: number): Promise<JsonObject> {
+    return this.api.request('/v1/shop/shifts/open', { method: 'POST', body: { opening_float } });
   }
 
   closeShift(closing_cash: number): Promise<JsonObject> {
@@ -492,7 +611,14 @@ export class ShopApi {
   }
 
   createPromotion(input: ShopPromotionInput): Promise<JsonObject> {
-    return this.api.request('/v1/shop/promotions', { method: 'POST', body: input });
+    return this.api.request('/v1/shop/promotions', {
+      method: 'POST',
+      body: {
+        title: input.title ?? input.name ?? '',
+        kind: input.kind ?? 'pct_off',
+        discount_value: input.discount_value ?? input.discount_pct ?? 10,
+      },
+    });
   }
 
   listShelfLabels(): Promise<JsonObject> {
@@ -500,6 +626,14 @@ export class ShopApi {
   }
 
   logExpense(input: ShopExpenseInput): Promise<JsonObject> {
-    return this.api.request('/v1/shop/expenses', { method: 'POST', body: input });
+    return this.api.request('/v1/shop/expenses', {
+      method: 'POST',
+      body: {
+        merchant: input.merchant || input.category || 'Shop expense',
+        category: input.category,
+        amount: input.amount,
+        description: input.description,
+      },
+    });
   }
 }

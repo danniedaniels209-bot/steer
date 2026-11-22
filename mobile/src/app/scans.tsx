@@ -9,17 +9,26 @@ import { Pressable, Text, View } from 'react-native';
 import { Orb } from '@/ui/Orb';
 import { Card, DataView, Glass, Icon, Page, Row, Screen, TipTarget, TitleTop, ago, call, color as C, font, knobGradient, naira, type, useEngine, useOverlay } from '@/ui';
 
-type Scan = { id: string; merchant?: string | null; filename?: string | null; total_cents?: number | null; raw_text?: string | null; expense_id?: string | null; created_at: string };
+type Scan = { id: string; merchant?: string | null; filename?: string | null; total_cents?: number | null; currency?: string | null; raw_text?: string | null; expense_id?: string | null; created_at: string };
 type Note = { id: string; filename?: string | null; text?: string | null; created_at: string };
-const ask = (q: string) => router.push({ pathname: '/steer', params: { prefill: q } } as never);
+const ask = (q: string) => router.push({ pathname: '/steer', params: { prefill: q.slice(0, 1200) } } as never);
+const formatScanTotal = (s: Scan) => {
+  if (s.total_cents == null) return '';
+  const cur = (s.currency || 'NGN').toUpperCase();
+  if (cur === 'NGN') return naira(s.total_cents);
+  return `${cur} ${(s.total_cents / 100).toFixed(2)}`;
+};
 
 export default function Captures() {
   const o = useOverlay();
   const [seg, setSeg] = useState<'s' | 'v'>('s');
+  const [uploading, setUploading] = useState(false);
   const d = useEngine((api) => seg === 's'
     ? api.request<{ scans: Scan[] }>('/v1/ocr/scans?limit=50').then((r) => r.scans as (Scan | Note)[])
     : api.request<{ transcripts: Note[] }>('/v1/voice/transcripts?limit=50').then((r) => r.transcripts as (Scan | Note)[]), [seg]);
   const upload = async () => {
+    if (uploading) return;
+    setUploading(true);
     try {
       if (seg === 's') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -35,6 +44,7 @@ export default function Captures() {
       }
       d.reload();
     } catch (e) { o.toast((e as Error).message); }
+    finally { setUploading(false); }
   };
   const openScan = (s: Scan) => o.sheet(s.merchant || s.filename || 'Scan', (close) => (
     <View style={{ marginTop: 10 }}>
@@ -54,7 +64,7 @@ export default function Captures() {
     </View>));
   return (
     <Screen bg="scans" nav={false} mistTop>
-      <TitleTop title="Captures" />
+      <TitleTop title="Scans and voice notes" />
       <Page>
         <View style={{ marginTop: 22 }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.head, fontSize: 36, lineHeight: 37, letterSpacing: -1.1, color: C.ink }}>Turn it into</Text>
@@ -73,7 +83,7 @@ export default function Captures() {
             <LinearGradient colors={knobGradient} style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' }}><Icon name={seg === 's' ? 'camera' : 'mic'} size={26} color="#fff" /></LinearGradient>
           </Pressable>
         </TipTarget>
-        <DataView load={d} reload={d.reload} what="captures" empty={seg === 's' ? { icon: 'doc', title: 'No scans yet', text: 'Scan a receipt, bill or page. STEER reads it and offers what to do next.' } : { icon: 'mic', title: 'No voice notes yet', text: 'Recordings you send to STEER are written down and kept here.' }}>
+        <DataView load={d} reload={d.reload} what="scans and voice notes" empty={seg === 's' ? { icon: 'doc', title: 'No scans yet', text: "Scan your first page, like 'Shop electricity bill - ₦18,500', to turn it into text or an expense.", action: 'Scan document', onAction: () => void upload() } : { icon: 'mic', title: 'No voice notes yet', text: "Add a voice note, like 'Remind me to restock flour on Monday', and STEER writes it down.", action: 'Add a voice note', onAction: () => void upload() }}>
           {(rows) => (
             <Card>
               {rows.map((x, i) => {
@@ -83,7 +93,7 @@ export default function Captures() {
                     <View style={{ width: 96, height: 80, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: isScan ? '#222' : 'rgba(255,255,255,0.85)' }}><Icon name={isScan ? 'file' : 'wave'} size={28} color={isScan ? '#fff' : C.ink} /></View>
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={1} style={{ fontFamily: font.head, fontSize: 18, color: C.ink }}>{isScan ? s.merchant || s.filename || 'Untitled scan' : n.filename || 'Voice note'}</Text>
-                      <Text style={type.rowSub}>{isScan ? `${s.total_cents != null ? naira(s.total_cents) + ' · ' : ''}${ago(x.created_at)}` : `${n.text ? 'Transcript ready' : 'No words found'} · ${ago(x.created_at)}`}</Text>
+                      <Text style={type.rowSub}>{isScan ? `${s.total_cents != null ? formatScanTotal(s) + ' · ' : ''}${ago(x.created_at)}` : `${n.text ? 'Transcript ready' : 'No words found'} · ${ago(x.created_at)}`}</Text>
                     </View>
                     <Icon name="chev" />
                   </Pressable>

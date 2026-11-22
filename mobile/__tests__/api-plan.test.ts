@@ -1,5 +1,5 @@
 import { ApiClient, NetworkUnavailable, sessionScope } from '../src/api/client';
-import { PlanApi, createBlock, emptyPlan, validatePlan } from '../src/api/plan';
+import { PlanApi, createBlock, emptyPlan, taskPriority, validatePlan } from '../src/api/plan';
 import { SQLiteStore } from '../src/offline/store';
 import { MemoryVault, NodeSqlite, response, session } from './helpers';
 
@@ -74,4 +74,22 @@ test('manages trips, schedules, opportunities and re-exports pure dayplan model 
   const dp = emptyPlan('2026-11-19', '2026-11-19T08:00:00Z');
   dp.blocks.push(createBlock({ title: 'Focus block', startMinute: 540, durationMinutes: 60 }, 'b1'));
   expect(validatePlan(dp)).toEqual([]);
+});
+
+test('task priority words become the 1-3 the engine accepts (a word was refused)', () => {
+  expect([taskPriority('low'), taskPriority('medium'), taskPriority('high'), taskPriority('urgent'), taskPriority(7), taskPriority(undefined)]).toEqual([1, 2, 3, 3, 3, undefined]);
+});
+
+test('free time asks for a real window (the engine requires start and end)', async () => {
+  let asked = '';
+  const { plan } = await setup((url) => { asked = url; return response(200, { free_slots: [] }); });
+  await expect(plan.findFreeSlots()).resolves.toEqual({ free_slots: [] });
+  expect(asked).toMatch(/\/v1\/calendar\/free\?start_at=.+&end_at=.+&min_minutes=30/);
+});
+
+test('opportunities are fetched for every status so Saved, Applied and Dismissed can show', async () => {
+  let asked = '';
+  const { plan } = await setup((url) => { asked = url; return response(200, []); });
+  await plan.listOpportunities();
+  expect(asked).toContain('/v1/opportunities?status=all');
 });

@@ -1,4 +1,4 @@
-import MePage from '../../../me/MePage';
+import { PasswordHelpScreen } from '../../../me/screens';
 
-export default function Route() { return <MePage path="/me/security/password" />; }
+export default PasswordHelpScreen;
 

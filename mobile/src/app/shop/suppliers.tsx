@@ -14,6 +14,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { SmallButton } from '@/ui';
 
 export default function SuppliersScreen() {
   const { shop } = useSteerApis();
@@ -90,8 +91,27 @@ export default function SuppliersScreen() {
 
   const runReorderCheck = async () => {
     try {
-      await shop.suggestReorder();
-      o.toast('Reorder check complete');
+      const res = await shop.suggestReorder();
+      const items = (res as { suggestions?: { name?: string; product_id?: string; suggested_qty?: number }[]; items?: { name?: string; product_id?: string; suggested_qty?: number }[] }).suggestions
+        ?? (res as { items?: { name?: string; product_id?: string; suggested_qty?: number }[] }).items
+        ?? [];
+      if (!items.length) {
+        o.toast('All stocked products look healthy');
+        return;
+      }
+      o.sheet('Reorder suggestions', () => (
+        <>
+          {items.slice(0, 12).map((it, idx) => (
+            <AgRow
+              key={it.product_id ?? String(idx)}
+              first={idx === 0}
+              icon="box"
+              title={it.name || it.product_id || 'Product'}
+              value={`+${it.suggested_qty ?? 0}`}
+            />
+          ))}
+        </>
+      ));
     } catch (e) {
       o.toast(describeDataError(e).message);
     }
@@ -185,9 +205,9 @@ export default function SuppliersScreen() {
           <AgRow
             first
             icon="building"
-            title="Supplier"
-            sub="Phone — · Email — · Lead time —"
-            chev
+            title="No suppliers yet"
+            sub="Add who you buy goods from, like 'Flour supplier - 0802 000 0000'."
+            right={<SmallButton label="Add supplier" tone="dark" onPress={openAddSupplier} />}
             onPress={openAddSupplier}
           />
         )}

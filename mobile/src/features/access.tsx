@@ -295,8 +295,11 @@ export function VerifyScreen() {
   const o = useOverlay();
   const [st, setSt] = useState<{ email?: string; verified?: boolean } | null>(null);
   const [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const refresh = () => call((api) => api.request<{ email?: string; verified?: boolean; email_verified?: boolean }>('/v1/auth/email/status'))
-    .then((s) => setSt({ email: s.email, verified: s.verified ?? s.email_verified })).catch((e: Error) => setErr(e.message));
+  const refresh = () => call((api) => Promise.all([
+    api.request<{ email?: string; verified?: boolean; email_verified?: boolean }>('/v1/auth/email/status'),
+    api.me().catch(() => null),
+  ])).then(([s, me]) => setSt({ email: s.email ?? me?.email ?? undefined, verified: s.verified ?? s.email_verified }))
+    .catch((e: Error) => setErr(e.message));
   useEffect(() => { void refresh(); }, []);
   return (
     <Screen bg="email" mistTop nav={false} dock={<View style={{ gap: 10 }}>
@@ -306,8 +309,11 @@ export function VerifyScreen() {
         try { await call((api) => api.request('/v1/auth/email/verify', { method: 'POST', body: { token: code.trim() } })); o.toast('Email verified'); void refresh(); }
         catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
       }} />
-      <GoButton light label="Send another link" onPress={() => call((api) => api.request('/v1/auth/email/request-verification', { method: 'POST', body: st?.email ? { email: st.email } : {} }))
-        .then(() => o.toast('A new link is on the way')).catch((e: Error) => o.toast(e.message))} />
+      <GoButton light label="Send another link" onPress={() => {
+        if (!st?.email) { o.toast('Email address not loaded yet — tap Refresh'); return; }
+        void call((api) => api.request('/v1/auth/email/request-verification', { method: 'POST', body: { email: st.email } }))
+          .then(() => o.toast('A new link is on the way')).catch((e: Error) => o.toast(e.message));
+      }} />
     </View>}>
       <StTop backTo="/me/security" />
       <Page>
@@ -320,7 +326,7 @@ export function VerifyScreen() {
           </View>
         </Card>
         <Card title="Verification code" style={{ paddingBottom: 14 }}>
-          <Field plain value={code} onChange={setCode} placeholder="Enter the code from your email" auto="none" keyboard="number-pad" />
+          <Field plain value={code} onChange={setCode} placeholder="Enter the code from your email" auto="none" />
           <ErrorLine text={err} />
         </Card>
       </Page>

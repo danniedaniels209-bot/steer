@@ -20,7 +20,15 @@ export default function SearchScreen() {
   const admin = useAdminMode();
 
   useEffect(() => {
-    SecureStore.getItemAsync(RECENT_KEY).then((v) => { if (v) setRecent(JSON.parse(v) as string[]); }).catch(() => {});
+    // a damaged saved list must never break Search: keep only valid place paths, otherwise start fresh
+    SecureStore.getItemAsync(RECENT_KEY).then((v) => {
+      if (!v) return;
+      try {
+        const parsed: unknown = JSON.parse(v);
+        const known = new Set(PLACES.map((p) => p.path));
+        if (Array.isArray(parsed)) setRecent(parsed.filter((x): x is string => typeof x === 'string' && known.has(x)).slice(0, 6));
+      } catch { void SecureStore.deleteItemAsync(RECENT_KEY).catch(() => {}); }
+    }).catch(() => {});
   }, []);
 
   /* only places this person can actually open */
@@ -57,13 +65,13 @@ export default function SearchScreen() {
                 </RowIn>
               ))}
               <Pressable onPress={askSteer} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}>
-                <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: C.ink, textDecorationLine: 'underline' }}>Not it? Ask STEER to do it</Text>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: C.ink, textDecorationLine: 'underline' }}>Not it? Ask STEER about this</Text>
               </Pressable>
             </View>
           ) : (
             <Glass strong radius={22} style={{ marginTop: 14, padding: 18, gap: 12 }}>
               <Text style={{ fontFamily: font.head, fontSize: 18, color: C.ink }}>Nothing called that yet</Text>
-              <Text style={type.body}>STEER can still help. It will read what you typed and do it, or show you where it lives.</Text>
+              <Text style={type.body}>Ask STEER instead. It opens a chat with your words; STEER explains or shows you where it lives, and asks before doing anything.</Text>
               <GoButton label="Ask STEER" sub={`“${q.trim().slice(0, 40)}”`} onPress={askSteer} />
             </Glass>
           )

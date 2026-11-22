@@ -70,7 +70,7 @@ export const PLACES: Place[] = [
   // Make
   { path: '/make', title: 'Make', sub: 'Posts, images and templates', icon: 'pen', section: 'Make', words: ['create', 'post', 'social media', 'design', 'flyer', 'content'] },
   { path: '/docs', title: 'Documents', sub: 'Your files', icon: 'doc', section: 'Make', words: ['files', 'pdf', 'document', 'letter', 'cv'] },
-  { path: '/scans', title: 'Captures', sub: 'Scans and voice notes', icon: 'camera', section: 'Make', words: ['scan', 'camera', 'photo', 'receipt photo', 'voice note'] },
+  { path: '/scans', title: 'Scans and voice notes', sub: 'Receipts, pages and voice notes', icon: 'camera', section: 'Make', words: ['scan', 'captures', 'camera', 'photo', 'receipt photo', 'voice note'] },
   { path: '/find', title: 'Web search', sub: 'Look things up online', icon: 'search', section: 'Make', words: ['google', 'internet', 'search web', 'look up'] },
   { path: '/code', title: 'Code studio', sub: 'Games and tools STEER builds', icon: 'code', section: 'Make', words: ['code', 'app', 'game', 'website'] },
   // People
@@ -96,7 +96,8 @@ export const PLACES: Place[] = [
   { path: '/me/memory', title: 'What STEER knows', sub: 'Saved memories', icon: 'book', section: 'Settings', words: ['memory', 'memories', 'privacy', 'forget'] },
   { path: '/me/sync', title: 'Offline and sync', sub: 'Connection and saving', icon: 'undo', section: 'Settings', words: ['offline', 'sync', 'internet', 'backup'] },
   { path: '/me/services', title: 'Connected services', sub: 'Accounts and integrations', icon: 'grid', section: 'Settings', words: ['connect', 'google', 'telegram', 'integrations'] },
-  // '/guide' (Learn STEER) is added back once the guided tours are finished.
+  { path: '/me/night', title: 'Overnight tasks', sub: 'Work STEER prepares overnight', icon: 'moon', section: 'Settings', words: ['night work', 'overnight', 'nightshift', 'schedule'] },
+  { path: '/guide', title: 'Learn STEER', sub: 'Short guided tours of every part', icon: 'book', section: 'Settings', words: ['guide', 'tour', 'tutorial', 'help', 'how to use', 'walkthrough'] },
   { path: '/me/admin', title: 'Admin', sub: 'Accounts, phones, features and updates', icon: 'shield', section: 'Settings', words: ['admin', 'users', 'manage', 'release', 'update app'], adminOnly: true },
 ];
 

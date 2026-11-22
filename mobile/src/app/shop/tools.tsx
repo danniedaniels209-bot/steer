@@ -47,6 +47,7 @@ export default function ShopToolsScreen() {
     o.sheet('Log shop expense', (close) => (
       <FormSheetBody
         fields={[
+          { name: 'merchant', label: 'Paid to', required: true, placeholder: 'Supplier or merchant name' },
           { name: 'category', label: 'Category', required: true, placeholder: 'Expense category' },
           { name: 'amount', label: 'Amount (₦)', required: true, keyboardType: 'numeric', placeholder: 'Amount spent' },
           { name: 'description', label: 'Notes', placeholder: 'Optional receipt description' },
@@ -55,6 +56,7 @@ export default function ShopToolsScreen() {
         close={close}
         onSubmit={async (vals) => {
           await shop.logExpense({
+            merchant: vals.merchant ?? '',
             category: vals.category ?? '',
             amount: Number(vals.amount),
             description: vals.description || undefined,
@@ -76,7 +78,7 @@ export default function ShopToolsScreen() {
       <Grid2Tiles
         items={[
           { icon: 'boxes', label: 'Batches and expiry', onPress: () => router.navigate('/shop/batches' as never) },
-          { icon: 'tasks', label: 'Stocktake', onPress: () => router.navigate('/shop/stocktake' as never) },
+          { icon: 'tasks', label: 'Count my stock', onPress: () => router.navigate('/shop/stocktake' as never) },
           { icon: 'undo', label: 'Returns', onPress: () => router.navigate('/shop/returns' as never) },
           { icon: 'cart', label: 'Held carts', onPress: () => router.navigate('/shop/carts' as never) },
           { icon: 'truck', label: 'Suppliers and orders', onPress: () => router.navigate('/shop/suppliers' as never) },
@@ -92,7 +94,7 @@ export default function ShopToolsScreen() {
           { label: 'Open shift', onPress: openShift },
           { label: 'Close shift', onPress: closeShift },
           { label: 'Count cash', disabled: true, onPress: () => {} },
-          { label: 'Z-report', onPress: () => router.navigate('/shop/reports' as never) },
+          { label: 'End-of-day report', onPress: () => router.navigate('/shop/reports' as never) },
         ]}
       />
     </AgScreen>

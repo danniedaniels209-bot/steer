@@ -34,13 +34,13 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
 };
 
 const MOBILE_PREFIXES: readonly [string, FeatureKey][] = [
-  ['/shop', 'shop'], ['/money', 'money'], ['/finance', 'money'],
+  ['/shop', 'shop'], ['/money', 'money'], ['/finance', 'money'], ['/calculators', 'money'],
   ['/learn', 'learn'], ['/study', 'learn'],
   ['/dayplan', 'plan'], ['/plan', 'plan'], ['/tasks', 'plan'], ['/habits', 'plan'],
   ['/make', 'make'], ['/code', 'make'],
   ['/calls', 'calls'], ['/nearby', 'nearby'],
   ['/me/services/calendar', 'plan'], ['/me/routines', 'plan'],
-  ['/me/services/email', 'email'], ['/me/services/nearby', 'nearby'],
+  ['/me/services/forwarding', 'email'],
   ['/chat', 'people'], ['/people', 'people'], ['/spaces', 'people'], ['/contacts', 'people'], ['/connections', 'people'],
   ['/steer-id', 'people'],
   ['/email', 'email'], ['/inbox', 'email'], ['/compose', 'email'],

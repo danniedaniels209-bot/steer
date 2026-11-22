@@ -14,7 +14,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { RowIn, StrikeText, SwipeRow, TaskCheck, TipTarget, ago, haptic } from '@/ui';
+import { RowIn, SmallButton, StrikeText, SwipeRow, TaskCheck, TipTarget, ago, haptic } from '@/ui';
 import { color as C, font } from '@/ui/tokens';
 
 const FILTERS = ['Today', 'Upcoming', 'No date', 'Completed'] as const;
@@ -168,10 +168,10 @@ export function TasksView() {
           <AgRow
             first
             icon="checkbox"
-            title="Task"
-            sub="From STEER · Due time —"
-            value="Priority —"
-            onPress={() => router.navigate('/plan/task/new' as never)}
+            title="No tasks yet"
+            sub="Add your first task, like 'Call supplier before 3pm'."
+            right={<SmallButton label="Add task" tone="dark" onPress={() => void submitTask()} />}
+            onPress={() => void submitTask()}
           />
         )}
       </AgCard>

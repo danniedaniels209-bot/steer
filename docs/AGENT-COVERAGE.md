@@ -46,6 +46,7 @@ The group is the source package of the actual registered route handler, not a UR
 | `nightshift` | Registered night-work tools | Existing autonomy policy applies. |
 | `autonomy` | Registered autonomy tools | Policies can tighten action permissions. |
 | `onboarding` | None | User-only because preferences and onboarding answers must come from the user, not be guessed or completed by their agent. |
+| `usage` | None | User-only because which tools a person opens, pins or hides is their own app layout and privacy choice; the app records it and the agent never changes it on their behalf. |
 | `questions` | Registered question tools | Existing permissions apply. |
 | `people` | people_*; nearby_status, nearby_copies, nearby_copy_status | Pairing and live media stay on the phone. |
 | `spaces` | Registered space tools | Existing role checks apply. |

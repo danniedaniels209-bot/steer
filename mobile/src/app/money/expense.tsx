@@ -1,12 +1,12 @@
 // matches screens-final/S33-Expense-sheet.jpg
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { NumberPad } from '@/features/numpad';
 import {
   AgCard,
   AgRow,
   AgScreen,
   FieldsCard,
-  NAIRA,
   PillTray,
   describeDataError,
   useOverlay,
@@ -26,7 +26,7 @@ export default function LogExpenseScreen() {
   const [category, setCategory] = useState('');
 
   const handleSave = async () => {
-    if (!amount.trim() || !merchant.trim()) {
+    if (!amount.trim() || Number(amount) <= 0 || !merchant.trim()) {
       o.toast('Enter amount and payee');
       return;
     }
@@ -62,17 +62,11 @@ export default function LogExpenseScreen() {
         ]}
       />
 
+      <NumberPad kind="naira" label="Amount in Naira" value={amount} onChange={setAmount} />
+
       <FieldsCard
         title="Transaction"
         fields={[
-          {
-            name: 'amount',
-            label: 'Amount',
-            placeholder: `${NAIRA}0`,
-            value: amount,
-            onChangeText: setAmount,
-            keyboardType: 'numeric',
-          },
           {
             name: 'merchant',
             label: 'Payee',

@@ -19,6 +19,25 @@ export interface FinanceReport {
   by_category?: Record<string, number>;
 }
 
+/** What the engine's GET /v1/finance/report actually returns (finance/service.py generate_monthly_report). */
+export interface EngineFinanceReport extends FinanceReport {
+  total_spent_cents?: number | null;
+  net_cents?: number | null;
+  by_category_cents?: Record<string, number>;
+  currency?: string | null;
+}
+
+/** Map the engine's field names onto the ones the Money screen reads (spent used to always show ₦0). */
+export function normalizeReport(r: EngineFinanceReport): FinanceReport {
+  const income = r.total_income_cents ?? r.income_cents ?? undefined;
+  const spent = r.total_spent_cents ?? r.expense_cents ?? r.total_expense_cents ?? undefined;
+  const net = r.net_cents ?? r.net_savings_cents ?? (income != null && spent != null ? income - spent : undefined);
+  const rate = r.savings_rate_pct ?? (income && income > 0 && net != null ? Math.round((net / income) * 100) : undefined);
+  return { ...r, income_cents: income ?? undefined, total_income_cents: income ?? undefined, expense_cents: spent ?? undefined,
+    total_expense_cents: spent ?? undefined, net_savings_cents: net ?? undefined, savings_rate_pct: rate,
+    by_category: r.by_category_cents ?? r.by_category };
+}
+
 export interface ExpenseRecord {
   id: string;
   amount?: number;
@@ -81,39 +100,48 @@ export interface LoanInput {
   months: number;
 }
 
+/* Calculator inputs match the engine's tool schemas exactly (tools/calculators.py and the money routes). */
 export interface SavingsGoalInput {
   target: number;
+  months: number;
   current?: number;
-  monthly_contribution: number;
+  annual_rate_pct?: number;
 }
 
 export interface BreakEvenInput {
-  fixed_costs: number;
-  price_per_unit: number;
-  variable_cost_per_unit: number;
+  fixed_cost: number;
+  unit_price: number;
+  unit_cost: number;
 }
 
 export interface RentVsBuyInput {
   monthly_rent: number;
-  home_price: number;
+  price: number;
+  deposit: number;
+  annual_rate_pct: number;
   years: number;
+  annual_costs?: number;
 }
 
 export interface QuotationInput {
-  subtotal: number;
-  tax_pct?: number;
-  discount_pct?: number;
+  items: { description: string; quantity: number; unit_price: number }[];
+  discount_percent?: number;
+  tax_percent?: number;
+  currency?: string;
 }
 
 export interface ShiftPayInput {
-  hours: number;
+  shifts: { hours: number }[];
   hourly_rate: number;
+  overtime_after_hours?: number;
+  overtime_multiplier?: number;
 }
 
 export interface SplitBillInput {
   total: number;
-  people: number;
-  tip_pct?: number;
+  people: string[];
+  paid_by?: Record<string, number>;
+  shares?: Record<string, number>;
 }
 
 export interface FeatureToolResponse<T = JsonObject> {
@@ -136,11 +164,13 @@ export class MoneyApi {
     return ctx?.store && scope ? { store: ctx.store, scope } : null;
   }
 
-  report(year?: number, month?: number): Promise<FinanceReport> {
+  async report(year?: number, month?: number): Promise<FinanceReport> {
     const now = new Date();
     const y = year ?? now.getFullYear();
     const m = month ?? now.getMonth() + 1;
-    return this.api.request(`/v1/finance/report?year=${encodeURIComponent(String(y))}&month=${encodeURIComponent(String(m))}`);
+    // Ask for Naira: with more than one currency on file the engine leaves the combined totals empty.
+    const raw = await this.api.request<EngineFinanceReport>(`/v1/finance/report?year=${encodeURIComponent(String(y))}&month=${encodeURIComponent(String(m))}&currency=NGN`);
+    return normalizeReport(raw);
   }
 
   async cachedExpenses(override?: OfflineContext): Promise<ExpenseRecord[]> {
@@ -201,9 +231,10 @@ export class MoneyApi {
   }
 
   async setBudget(input: SetBudgetInput, override?: OfflineContext): Promise<FinanceBudget> {
-    const body = { category: input.category, monthly_limit: input.monthly_limit, currency: 'NGN' as const };
+    // The engine upserts budgets with PUT and reads the limit from `amount` (Naira) or `monthly_limit_cents`.
+    const body = { category: input.category, amount: input.monthly_limit, currency: 'NGN' as const };
     try {
-      return await this.api.request<FinanceBudget>('/v1/finance/budgets', { method: 'POST', body });
+      return await this.api.request<FinanceBudget>('/v1/finance/budgets', { method: 'PUT', body });
     } catch (error) {
       const off = this.activeOffline(override);
       const rowId = input.id ?? input.category.toLowerCase().replace(/\s+/g, '_');

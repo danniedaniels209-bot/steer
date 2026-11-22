@@ -1,4 +1,4 @@
-import MePage from '../../../me/MePage';
+import { AIKeysScreen } from '../../../me/screens';
 
-export default function Route() { return <MePage path="/me/ai/keys" />; }
+export default AIKeysScreen;
 

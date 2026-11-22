@@ -10,6 +10,8 @@ import * as SecureStore from 'expo-secure-store';
 import { router, useFocusEffect, usePathname, useSitemap, type SitemapType } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, Text, View, useWindowDimensions, type LayoutRectangle, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { featureVisible, useFeatureFlags } from '@/features/flags';
 import { Glass, Row } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { useOverlay } from './Overlay';
@@ -17,28 +19,33 @@ import { color as C, font, type } from './tokens';
 
 export type Tip = { key: string; title: string; text: string };
 type Target = { tip: Tip; measure: () => Promise<LayoutRectangle | null> };
-type Ctx = { register: (t: Target) => () => void; openWhereTo: () => void; replay: () => void };
+type Ctx = {
+  register: (t: Target) => () => void;
+  openWhereTo: () => void;
+  replay: () => void;
+  measure: (key: string) => Promise<LayoutRectangle | null>;
+};
 const GuideCtx = createContext<Ctx | null>(null);
 const STORE = 'steer-guide';
-const noop: Ctx = { register: () => () => {}, openWhereTo: () => {}, replay: () => {} };
+const noop: Ctx = { register: () => () => {}, openWhereTo: () => {}, replay: () => {}, measure: async () => null };
 export const useGuide = (): Ctx => useContext(GuideCtx) ?? noop;
 
 /* The map of places. Only routes that exist in the app are shown. */
 export const PLACES: [string, [string, string, string, IconName][]][] = [
   ['Today', [['/', 'Today', 'Your day at a glance', 'today'], ['/briefing', 'Briefing', 'What matters before you move', 'spark'], ['/alerts', 'Alerts', 'Everything STEER told you', 'bell'],
     ['/activity', 'Activity', 'Everything STEER did', 'check'], ['/tasks', 'Tasks', 'Your to-do list', 'tasks'], ['/dayplan', 'Day plan', 'Plan today hour by hour', 'cal'], ['/plan/calendar', 'Calendar', 'Events and reminders', 'cal']]],
-  ['STEER', [['/steer', 'STEER AI', 'Ask for anything', 'wheel'], ['/steer/voice', 'Talk to STEER', 'Speak instead of typing', 'mic'], ['/approvals', 'Decisions', 'Things waiting for your OK', 'shield'],
-    ['/questions', 'Questions', 'What STEER needs from you', 'help'], ['/steer/history', 'Past chats and jobs', 'Pick up where you left off', 'history'], ['/autonomy', 'How far STEER goes', 'Off, suggest, draft, ask first or act', 'shield']]],
+  ['STEER', [['/steer', 'Ask STEER', 'Ask for anything', 'wheel'], ['/steer/voice', 'Talk to STEER', 'Speak instead of typing', 'mic'], ['/approvals', 'Decisions', 'Things waiting for your OK', 'shield'],
+    ['/questions', 'Questions', 'What STEER needs from you', 'help'], ['/steer/history', 'Past chats and jobs', 'Pick up where you left off', 'history'], ['/autonomy', 'What STEER may do alone', 'Off, suggest, draft, ask first or act', 'shield']]],
   ['Chat', [['/chat', 'Chats', 'Messages with people', 'chat'], ['/compose', 'New message', 'Email or Telegram', 'send'], ['/drafts', 'Drafts', 'Saved for later', 'doc'], ['/email', 'Email', 'Your inbox', 'mail'],
     ['/contacts', 'Contacts', 'People you know', 'me'], ['/spaces', 'Spaces', 'Shared places for groups', 'grid'], ['/calls', 'Calls', 'Voice and video', 'phone']]],
   ['Shop', [['/shop', 'Shop', 'Your shop at a glance', 'bag'], ['/shop/sale', 'New sale', 'Sell at the counter', 'bag'], ['/shop/stock', 'Stock', 'Products and movements', 'grid'],
-    ['/shop/debtors', 'Customer credit', 'Who owes you', 'wallet'], ['/shop/reports', 'Shop reports', 'Sales, costs and profit', 'coins'], ['/shop/tools', 'Shop tools', 'Everything else for the shop', 'grid']]],
+    ['/shop/debtors', 'Who owes me', 'Customers on credit', 'wallet'], ['/shop/stocktake', 'Count my stock', 'Check what is on the shelf', 'check'], ['/shop/reports', 'Shop reports', 'Sales, costs and profit', 'coins'], ['/shop/tools', 'Shop tools', 'Everything else for the shop', 'grid']]],
   ['Learn and money', [['/learn', 'Learn', 'Study decks and plans', 'book'], ['/learn/review', 'Review cards', "Today's flashcards", 'book'], ['/money', 'Money', "This month's money", 'wallet'],
-    ['/money/expense', 'Log a transaction', 'Expense or income', 'coins'], ['/calculators', 'Calculators', 'Loans, splits, decisions', 'grid']]],
-  ['Make and find', [['/make', 'Make', 'Posts, images and templates', 'pen'], ['/docs', 'Documents', 'Your files', 'doc'], ['/scans', 'Captures', 'Scans and voice notes', 'camera'],
-    ['/code', 'Code studio', 'Games and tools STEER builds', 'code'], ['/find', 'Find', 'Look things up', 'search'], ['/tools', 'All tools', 'Run any tool yourself', 'grid']]],
-  ['Me', [['/me', 'Me', 'Profile and settings', 'me'], ['/me/ai', 'My AI', 'Models and keys', 'spark'], ['/me/notifications', 'Notifications', 'What reaches you, and when', 'bell'],
-    ['/me/security', 'Security', 'Password, lock and devices', 'shield'], ['/care', 'Customer care', 'Your business inbox', 'chat']]],
+    ['/money/expense', 'Add expense or income', 'Record money in or out', 'coins'], ['/calculators', 'Calculators', 'Loans, splits, profit', 'grid']]],
+  ['Make and find', [['/make', 'Make', 'Posts, images and templates', 'pen'], ['/docs', 'Documents', 'Your files', 'doc'], ['/scans', 'Scans and voice notes', 'Receipts, pages and voice notes', 'camera'],
+    ['/code', 'Code studio', 'Games and tools STEER builds', 'code'], ['/find', 'Web search', 'Look things up online', 'search'], ['/tools', 'All tools', 'Every tool in one place', 'grid']]],
+  ['Me', [['/me', 'Me and settings', 'Profile and settings', 'me'], ['/me/ai', 'My AI', 'AI keys and model choices', 'spark'], ['/me/notifications', 'Notifications', 'What reaches you, and when', 'bell'],
+    ['/me/security', 'Security', 'Password, lock and devices', 'shield'], ['/me/night', 'Overnight tasks', 'Work STEER prepares overnight', 'moon'], ['/guide', 'Learn STEER', 'Short guided tours of every part', 'book'], ['/care', 'Customer care', 'Your business inbox', 'chat']]],
 ];
 
 const flatten = (n: SitemapType | null, out: Set<string> = new Set()): Set<string> => {
@@ -53,45 +60,67 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const sitemap = useSitemap();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { flags } = useFeatureFlags();
   const [state, setState] = useState<{ off: boolean; seen: Record<string, 1> }>({ off: false, seen: {} });
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; }, [state]);
   const [cur, setCur] = useState<{ tip: Tip; rect: LayoutRectangle; path: string } | null>(null);
+  const curRef = useRef(cur);
+  useEffect(() => { curRef.current = cur; }, [cur]);
   const targets = useRef<Target[]>([]);
-  const loaded = useRef(false);
+  const [loaded, setLoaded] = useState(false);
   const tipBox = useRef<LayoutRectangle | null>(null);
 
   useEffect(() => {
-    SecureStore.getItemAsync(STORE).then((v) => { if (v) setState(JSON.parse(v)); }).catch(() => {}).finally(() => { loaded.current = true; });
+    SecureStore.getItemAsync(STORE)
+      .then((v) => { if (v) setState(JSON.parse(v)); })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
-  const save = (s: typeof state) => { setState(s); SecureStore.setItemAsync(STORE, JSON.stringify(s)).catch(() => {}); };
+  const save = useCallback((s: { off: boolean; seen: Record<string, 1> }) => {
+    stateRef.current = s;
+    setState(s);
+    SecureStore.setItemAsync(STORE, JSON.stringify(s)).catch(() => {});
+  }, []);
   const dismiss = useCallback((mark: boolean) => {
-    setCur((c) => { if (c && mark) save({ ...state, seen: { ...state.seen, [c.tip.key]: 1 } }); return null; });
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+    const c = curRef.current;
+    if (c && mark) save({ ...stateRef.current, seen: { ...stateRef.current.seen, [c.tip.key]: 1 } });
+    setCur(null);
+  }, [save]);
 
   /* one tip per visit: the first unseen tip on the focused screen, a moment after it settles */
   useEffect(() => {
+    if (!loaded || state.off) return;
     const t = setTimeout(async () => {
-      if (!loaded.current || state.off) return;
       for (const target of targets.current) {
-        if (state.seen[target.tip.key]) continue;
+        if (stateRef.current.seen[target.tip.key]) continue;
         const rect = await target.measure();
         if (rect && rect.width > 0 && rect.y > 40 && rect.y + rect.height < height - 20) { setCur({ tip: target.tip, rect, path }); return; }
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [path, state.off, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [path, loaded, state.off, state.seen, height]);
 
   const existing = useMemo(() => flatten(sitemap), [sitemap]);
   const openWhereTo = useCallback(() => {
     setCur(null);
-    overlay.sheet('Where to?', (close) => <WhereTo here={path} existing={existing} close={close}
+    overlay.sheet('Where to?', (close) => <WhereTo here={path} existing={existing} flags={flags} close={close}
       onTips={() => { save({ off: false, seen: {} }); close(); overlay.toast('Tips are on'); }} />);
-  }, [overlay, path, existing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [overlay, path, existing, flags, save]);
+
+  const measure = useCallback(async (key: string): Promise<LayoutRectangle | null> => {
+    const found = targets.current.find((t) => t.tip.key === key);
+    if (!found) return null;
+    return found.measure();
+  }, []);
 
   const value = useMemo<Ctx>(() => ({
     register: (t) => { targets.current.push(t); return () => { targets.current = targets.current.filter((x) => x !== t); }; },
     openWhereTo,
     replay: () => save({ off: false, seen: {} }),
-  }), [openWhereTo]); // eslint-disable-line react-hooks/exhaustive-deps
+    measure,
+  }), [openWhereTo, measure, save]);
 
   return (
     <GuideCtx.Provider value={value}>
@@ -102,17 +131,18 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         return false;
       }}>
         {children}
-        {cur && cur.path === path ? <TipBubble tip={cur.tip} rect={cur.rect} screenH={height} onLayout={(r) => (tipBox.current = r)}
-          onOk={() => dismiss(true)} onOff={() => { save({ ...state, off: true }); setCur(null); overlay.toast('Tips are off. Turn them on again from the menu'); }} /> : null}
+        {cur && cur.path === path ? <TipBubble tip={cur.tip} rect={cur.rect} screenH={height} safeTop={insets.top} onLayout={(r) => (tipBox.current = r)}
+          onOk={() => dismiss(true)} onOff={() => { save({ ...stateRef.current, off: true }); setCur(null); overlay.toast('Tips are off. Turn them on again from the menu'); }} /> : null}
       </View>
     </GuideCtx.Provider>
   );
 }
 
-function TipBubble({ tip, rect, screenH, onOk, onOff, onLayout }: { tip: Tip; rect: LayoutRectangle; screenH: number; onOk: () => void; onOff: () => void; onLayout: (r: LayoutRectangle) => void }) {
+function TipBubble({ tip, rect, screenH, safeTop, onOk, onOff, onLayout }: { tip: Tip; rect: LayoutRectangle; screenH: number; safeTop: number; onOk: () => void; onOff: () => void; onLayout: (r: LayoutRectangle) => void }) {
   const below = rect.y + rect.height / 2 < screenH / 2;
   const [h, setH] = useState(150);
-  const top = below ? rect.y + rect.height + 14 : rect.y - h - 14;
+  const rawTop = below ? rect.y + rect.height + 14 : rect.y - h - 14;
+  const top = Math.max(safeTop + 8, Math.min(screenH - h - 20, rawTop));
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: rect.x - 4, top: rect.y - 4, width: rect.width + 8, height: rect.height + 8, borderRadius: Math.min(rect.width, rect.height) / 2 > 18 ? 999 : 14, borderWidth: 2, borderColor: C.orange }} />
@@ -146,10 +176,10 @@ export function TipTarget({ tip, children, style }: { tip: Tip; children: ReactN
   return <View ref={ref} collapsable={false} style={style}>{children}</View>;
 }
 
-function WhereTo({ here, existing, close, onTips }: { here: string; existing: Set<string>; close: () => void; onTips: () => void }) {
+function WhereTo({ here, existing, flags, close, onTips }: { here: string; existing: Set<string>; flags: ReturnType<typeof useFeatureFlags>['flags']; close: () => void; onTips: () => void }) {
   const [q, setQ] = useState('');
   const hereName = PLACES.flatMap(([, l]) => l).find(([r]) => r === here)?.[1] ?? 'This screen';
-  const groups = PLACES.map(([area, list]) => [area, list.filter(([r, t, s]) => existing.has(r) && (!q || `${t} ${s} ${area}`.toLowerCase().includes(q.toLowerCase())))] as const).filter(([, l]) => l.length);
+  const groups = PLACES.map(([area, list]) => [area, list.filter(([r, t, s]) => existing.has(r) && featureVisible(r, flags) && (!q || `${t} ${s} ${area}`.toLowerCase().includes(q.toLowerCase())))] as const).filter(([, l]) => l.length);
   const go = (r: string) => { close(); router.navigate(r as never); };
   return (
     <View>

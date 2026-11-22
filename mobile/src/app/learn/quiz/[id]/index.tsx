@@ -9,14 +9,13 @@ import {
   AgIcon,
   AgRow,
   AgScreen,
+  FieldsCard,
   PillTray,
   describeDataError,
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
 import { color as C } from '@/ui';
-
-const DEFAULT_OPTS = ['Option A', 'Option B', 'Option C'];
 
 export default function TakeQuizScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -27,6 +26,7 @@ export default function TakeQuizScreen() {
   const [questions, setQuestions] = useState<EducationQuizQuestion[]>([]);
   const [idx, setIdx] = useState(0);
   const [picks, setPicks] = useState<Record<number, string>>({});
+  const [loadErr, setLoadErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -35,17 +35,20 @@ export default function TakeQuizScreen() {
       .getQuiz(id)
       .then((q) => {
         if (cancelled) return;
+        setLoadErr(null);
         if (q.title) setTitle(q.title);
         if (q.questions && q.questions.length > 0) setQuestions(q.questions);
       })
-      .catch(() => {});
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadErr(describeDataError(e).message);
+      });
     return () => {
       cancelled = true;
     };
   }, [id, learn]);
 
   const current = questions[idx];
-  const opts = current?.options && current.options.length > 0 ? current.options : DEFAULT_OPTS;
+  const opts = current?.options && current.options.length > 0 ? current.options : null;
 
   const submit = async () => {
     if (!questions.length || !id) {
@@ -70,8 +73,9 @@ export default function TakeQuizScreen() {
       bg="learn-pages-wave"
       backTo="/learn"
       headline={['Take a quiz', 'and review.']}
+      sub={loadErr ?? undefined}
       ctaLabel="Submit answers"
-      onCtaPress={() => void submit()}
+      onCtaPress={submit}
     >
       <AgCard>
         <AgRow
@@ -91,42 +95,58 @@ export default function TakeQuizScreen() {
           first
           icon="help"
           title={current?.prompt || current?.question || 'Question prompt'}
-          sub={current ? 'Choose the best answer' : 'Passage or diagram'}
+          sub={current ? (opts ? 'Choose the best answer' : 'Type your answer below') : 'Passage or diagram'}
           chev
         />
       </AgCard>
 
-      <AgCard title="Answer options">
-        {opts.map((opt, i) => {
-          const picked = picks[idx] === opt;
-          return (
-            <AgRow
-              key={`${i}-${opt}`}
-              first={i === 0}
-              icon={picked ? 'checkc' : 'checkbox'}
-              title={opt}
-              chev
-              right={
-                picked ? (
-                  <View
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      backgroundColor: C.ink,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <AgIcon name="check" size={14} color="#fff" />
-                  </View>
-                ) : null
-              }
-              onPress={() => setPicks((prev) => ({ ...prev, [idx]: opt }))}
-            />
-          );
-        })}
-      </AgCard>
+      {opts ? (
+        <AgCard title="Answer options">
+          {opts.map((opt, i) => {
+            const picked = picks[idx] === opt;
+            return (
+              <AgRow
+                key={`${i}-${opt}`}
+                first={i === 0}
+                icon={picked ? 'checkc' : 'checkbox'}
+                title={opt}
+                chev
+                right={
+                  picked ? (
+                    <View
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: C.ink,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AgIcon name="check" size={14} color="#fff" />
+                    </View>
+                  ) : null
+                }
+                onPress={() => setPicks((prev) => ({ ...prev, [idx]: opt }))}
+              />
+            );
+          })}
+        </AgCard>
+      ) : (
+        <FieldsCard
+          title="Your answer"
+          cols={1}
+          fields={[
+            {
+              name: 'answer',
+              label: 'Response',
+              placeholder: 'Type your answer',
+              value: picks[idx] ?? '',
+              onChangeText: (txt) => setPicks((prev) => ({ ...prev, [idx]: txt })),
+            },
+          ]}
+        />
+      )}
 
       <PillTray
         items={[

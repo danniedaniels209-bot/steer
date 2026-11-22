@@ -11,7 +11,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { TipTarget, ago } from '@/ui';
+import { SmallButton, TipTarget, ago } from '@/ui';
 
 const TYPES = ['PDF', 'Notes', 'Invoices', 'Worksheets', 'Web'] as const;
 
@@ -143,10 +143,10 @@ export function DocsLibraryView() {
             <AgRow
               first
               icon="doc"
-              title="Document"
-              sub="PDF · Size — · Date —"
-              chev
-              onPress={() => router.navigate('/docs/new' as never)}
+              title="No documents yet"
+              sub="Add your first document, like 'Shop tenancy agreement.pdf' or 'Price list notes'."
+              right={<SmallButton label="Add document" tone="dark" onPress={openUpload} />}
+              onPress={openUpload}
             />
             <AgRow icon="percent" title="Licence and source" sub="Attribution —" chev />
           </>

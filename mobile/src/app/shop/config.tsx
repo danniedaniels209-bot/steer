@@ -29,7 +29,8 @@ export default function ShopConfigScreen() {
       .getProfile()
       .then((p) => {
         if (p.shop_name && p.shop_name !== 'My Shop') setShopName(p.shop_name);
-        if (p.tax_rate_bps) setTaxRate(String(p.tax_rate_bps / 100));
+        if (p.currency) setCurrency(p.currency);
+        if (p.tax_rate_bps != null) setTaxRate(String(p.tax_rate_bps / 100));
       })
       .catch(() => {});
   }, [shop]);
@@ -68,7 +69,7 @@ export default function ShopConfigScreen() {
     try {
       await shop.updateProfile({
         shop_name: shopName.trim() || undefined,
-        currency: 'NGN',
+        currency: currency.trim().toUpperCase() || 'NGN',
         tax_rate_bps: taxRate.trim() !== '' ? Math.round(Number(taxRate) * 100) : undefined,
       });
       o.toast('Shop settings saved');
@@ -84,7 +85,7 @@ export default function ShopConfigScreen() {
       backTo="/shop"
       headline={['Shop', 'settings.']}
       ctaLabel="Save shop settings"
-      onCtaPress={() => void saveSettings()}
+      onCtaPress={saveSettings}
     >
       <PillTray
         items={[

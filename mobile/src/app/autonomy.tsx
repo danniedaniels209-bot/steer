@@ -32,8 +32,8 @@ export default function Autonomy() {
       </View>}>
       <StTop />
       <Page>
-        <Text accessibilityRole="header" style={{ fontFamily: font.head, fontSize: 30, lineHeight: 33, letterSpacing: -0.8, color: C.ink }}>How far should STEER go?</Text>
-        <Sub>Choose how much autonomy STEER has in different areas, from suggestions to taking action for you.</Sub>
+        <Text accessibilityRole="header" style={{ fontFamily: font.head, fontSize: 30, lineHeight: 33, letterSpacing: -0.8, color: C.ink }}>What STEER may do alone</Text>
+        <Sub>Choose what STEER may do on its own in different areas, from suggestions to acting for you.</Sub>
         <TipTarget tip={{ key: 'S22:preset', title: 'One tap for everything', text: 'Pick a preset, then fine-tune any area below.' }}>
           <Glass strong radius={999} style={{ flexDirection: 'row', gap: 4, padding: 4, marginTop: 18 }}>
             {[['careful', 'Careful'], ['balanced', 'Balanced'], ['handsoff', 'Hands-off']].map(([k, l]) => (

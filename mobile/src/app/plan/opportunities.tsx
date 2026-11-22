@@ -41,7 +41,9 @@ export default function OpportunitiesScreen() {
     if (filter === 'All') return true;
     return (item.status || 'new').toLowerCase() === filter.toLowerCase();
   });
-  const active = rows[0] ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const active = rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+  const matchPct = (item: (typeof opps)[number]) => item.fit_score ?? (item.score != null ? Math.round(Number(item.score) * 100) : null);
 
   const updateStatus = async (status: string) => {
     if (!active) {
@@ -84,12 +86,12 @@ export default function OpportunitiesScreen() {
         submitLabel="Save watch"
         fields={[
           { name: 'query', label: 'Watch name or feed URL', required: true, placeholder: 'Grants, tenders or roles to watch' },
-          { name: 'kind', label: 'Kind', placeholder: 'rss or web' },
+          { name: 'kind', label: 'Kind: job, gig, grant or tender', placeholder: 'job' },
         ]}
         onSubmit={async (vals) => {
           await plan.createOpportunityWatch({
             query: (vals.query ?? '').trim(),
-            kind: vals.kind?.trim() || undefined,
+            kind: (['job', 'gig', 'grant', 'tender'] as const).find((k) => k === vals.kind?.trim().toLowerCase()) ?? 'job',
           });
           o.toast('Watch added');
         }}
@@ -124,7 +126,7 @@ export default function OpportunitiesScreen() {
       />
 
       <AgCard title="Opportunity watches">
-        <AgRow first icon="target" title="Add RSS or web watch" chev onPress={addWatch} />
+        <AgRow first icon="target" title="Add a watch for jobs, gigs, grants or tenders" chev onPress={addWatch} />
       </AgCard>
 
       <AgCard title="Opportunities">
@@ -135,10 +137,11 @@ export default function OpportunitiesScreen() {
               first={idx === 0}
               icon="briefcase"
               title={item.title}
-              sub={[item.organization, item.deadline, item.fit_score != null ? `Match ${item.fit_score}%` : null]
+              sub={[item.source ?? item.organization, item.deadline, matchPct(item) != null ? `Match ${matchPct(item)}%` : null]
                 .filter(Boolean)
                 .join(' · ') || 'Match'}
               chev
+              onPress={() => setSelectedId(item.id)}
             />
           ))
         ) : (

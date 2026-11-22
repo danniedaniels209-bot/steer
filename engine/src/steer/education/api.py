@@ -286,6 +286,46 @@ async def citations_route(body: CitationsIn, _user: str = Depends(current_user),
         raise _http(exc) from exc
 
 
+@router.get("/v1/education/gradebook")
+async def list_gradebook_route(class_name: str | None = None, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    from sqlalchemy import select
+    from .models import EduClassroomStudent
+
+    stmt = select(EduClassroomStudent).where(EduClassroomStudent.teacher_id == user)
+    if class_name and class_name.strip():
+        stmt = stmt.where(EduClassroomStudent.class_name == class_name.strip())
+    rows = list((await s.scalars(stmt.order_by(EduClassroomStudent.student_name.asc()))).all())
+    grades: list[dict[str, Any]] = []
+    for st in rows:
+        recs = list(st.grade_records or [])
+        if recs:
+            for g in recs:
+                grades.append({
+                    "id": st.id,
+                    "student_id": st.id,
+                    "class_name": st.class_name,
+                    "student_name": st.student_name,
+                    "assessment": g.get("title") or "Assessment",
+                    "grade_title": g.get("title") or "Assessment",
+                    "score": g.get("score", 0),
+                    "max_score": g.get("max_score", 100),
+                    "falling_behind": st.falling_behind,
+                })
+        else:
+            grades.append({
+                "id": st.id,
+                "student_id": st.id,
+                "class_name": st.class_name,
+                "student_name": st.student_name,
+                "assessment": "Average",
+                "grade_title": "Average",
+                "score": st.average_grade_pct,
+                "max_score": 100,
+                "falling_behind": st.falling_behind,
+            })
+    return {"students": [st.to_dict() for st in rows], "grades": grades}
+
+
 @router.post("/v1/education/gradebook")
 async def gradebook_route(body: GradebookIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     try:
@@ -442,9 +482,11 @@ async def goal_progress_route(
     s: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     try:
-        return await service.get_goal_progress(s, user, goal_id)
+        res = await service.get_goal_progress(s, user, goal_id)
     except LookupError as exc:
         raise _http(exc) from exc
+    await s.commit()
+    return res
 
 
 @router.post("/v1/education/youtube/transcript")

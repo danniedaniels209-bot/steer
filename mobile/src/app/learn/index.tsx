@@ -2,13 +2,13 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import type { StudyCard, StudyDeck } from '@/api/learn';
+import { HubTiles } from '@/features/hubs/HubTiles';
 import {
   AgCard,
   AgRow,
   AgScreen,
   FormSheetBody,
   MetricsCard,
-  PillTray,
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
@@ -19,16 +19,18 @@ export default function LearnRootScreen() {
   const o = useOverlay();
   const [decks, setDecks] = useState<StudyDeck[]>([]);
   const [cards, setCards] = useState<StudyCard[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [nowMs] = useState(() => Date.now());
 
   const loadAll = useCallback(() => {
     void Promise.all([
-      learn.listDecks().catch(() => []),
-      learn.listCards().catch(() => []),
+      learn.listDecks(),
+      learn.listCards(),
     ]).then(([dk, cd]) => {
       setDecks(dk);
       setCards(cd);
-    });
+      setLoadState('ok');
+    }).catch(() => setLoadState('error'));
   }, [learn]);
 
   useEffect(() => {
@@ -65,44 +67,24 @@ export default function LearnRootScreen() {
       tab="today"
       backTo="/"
       headline={['Study', 'decks.']}
-      ctaLabel="Review cards"
-      onCtaPress={() => router.navigate('/learn/review' as never)}
     >
+      <HubTiles items={[
+        { icon: 'book', label: 'Review cards', onPress: () => router.navigate('/learn/review' as never) },
+        { icon: 'layers', label: 'My decks', onPress: () => router.navigate('/learn/decks' as never) },
+        { icon: 'cal', label: 'Exam plan', onPress: () => router.navigate('/learn/exam-plan' as never) },
+        { icon: 'folder', label: 'Materials', onPress: () => router.navigate('/learn/materials' as never) },
+      ]} />
+
       <MetricsCard
         items={[
-          { label: 'Cards', value: String(cards.length) },
-          { label: 'Due today', value: String(dueCount) },
-          { label: 'Study streak', value: '0' },
+          { label: 'Decks', value: loadState === 'ok' ? String(decks.length) : '—' },
+          { label: 'Cards', value: loadState === 'ok' ? String(cards.length) : '—' },
+          { label: 'Due today', value: loadState === 'ok' ? String(dueCount) : '—' },
         ]}
       />
 
-      <AgCard title="Your decks">
-        {decks.length > 0 ? (
-          decks.map((dk, idx) => {
-            const n = cards.filter((c) => c.deck_id === dk.id).length;
-            return (
-              <AgRow
-                key={dk.id}
-                first={idx === 0}
-                icon="layers"
-                title={dk.title || 'Study deck'}
-                sub={`Subject ${dk.subject || '—'} · Exam ${dk.exam_date || '—'} · ${n} cards`}
-                value={`${n} due`}
-                onPress={() => router.navigate('/learn/review' as never)}
-              />
-            );
-          })
-        ) : (
-          <AgRow
-            first
-            icon="layers"
-            title="Study deck"
-            sub="Subject — · Exam — · 0 cards"
-            value="0 due"
-            onPress={() => router.navigate('/learn/review' as never)}
-          />
-        )}
-      </AgCard>
+      {loadState === 'error' ? <AgCard><AgRow first icon="alert" title="Could not load your study details"
+        sub="Tap to try again" onPress={loadAll} /></AgCard> : null}
 
       <TipTarget
         tip={{
@@ -111,15 +93,13 @@ export default function LearnRootScreen() {
           text: 'Create a flashcard deck or generate one from your notes.',
         }}
       >
-        <PillTray
-          items={[
-            { label: 'Create study deck', onPress: openCreateDeck },
-            {
-              label: 'Generate deck from notes',
-              onPress: () => router.navigate('/learn/materials' as never),
-            },
-          ]}
-        />
+        <AgCard title="More">
+          <AgRow first icon="plus" title="Create study deck" sub="Start with your own cards" onPress={openCreateDeck} />
+          <AgRow icon="spark" title="Generate deck from notes" onPress={() => router.navigate('/learn/materials' as never)} />
+          <AgRow icon="userc" title="Join live study" onPress={() => router.navigate('/learn/join' as never)} />
+          <AgRow icon="book" title="Student tools" onPress={() => router.navigate('/learn/student-helpers' as never)} />
+          <AgRow icon="pen" title="Teacher tools" onPress={() => router.navigate('/learn/teacher-helpers' as never)} />
+        </AgCard>
       </TipTarget>
     </AgScreen>
   );

@@ -1,7 +1,7 @@
 /* Sheets that slide up, the exact-content confirm (nothing leaves STEER without it), and short toasts.
    Wrap the app in <OverlayProvider>; screens call useOverlay(). */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './Glass';
 import { GoButton } from './GoButton';
@@ -21,17 +21,39 @@ export const useOverlay = (): Ctx => {
 };
 
 export function OverlayProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<{ title: string; content: SheetContent } | null>(null);
+  const [open, setOpen] = useState<{ id: number; title: string; content: SheetContent; closeSelf: () => void } | null>(null);
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null);
+  const nextId = useRef(0);
   const close = useCallback(() => setOpen(null), []);
-  const sheet = useCallback((title: string, content: SheetContent) => setOpen({ title, content }), []);
+  const makeCloser = useCallback(
+    (id: number) => () => setOpen((cur) => (cur?.id === id ? null : cur)),
+    [],
+  );
+  const sheet = useCallback(
+    (title: string, content: SheetContent) => {
+      const id = ++nextId.current;
+      setOpen({ id, title, content, closeSelf: makeCloser(id) });
+    },
+    [makeCloser],
+  );
   const toast = useCallback((msg: string, undo?: () => void) => setToast({ msg, undo, id: Date.now() }), []);
-  const confirm = useCallback((a: ConfirmArgs) => setOpen({ title: a.title, content: (done) => <ConfirmBody {...a} done={done} toast={toast} /> }), [toast]);
+  const confirm = useCallback(
+    (a: ConfirmArgs) => {
+      const id = ++nextId.current;
+      setOpen({
+        id,
+        title: a.title,
+        content: (done) => <ConfirmBody {...a} done={done} toast={toast} />,
+        closeSelf: makeCloser(id),
+      });
+    },
+    [makeCloser, toast],
+  );
   const value = useMemo(() => ({ sheet, close, confirm, toast }), [sheet, close, confirm, toast]);
   return (
     <OverlayCtx.Provider value={value}>
       {children}
-      <Sheet open={!!open} title={open?.title ?? ''} onClose={close}>{open ? open.content(close) : null}</Sheet>
+      <Sheet open={!!open} title={open?.title ?? ''} onClose={close}>{open ? open.content(open.closeSelf) : null}</Sheet>
       {toastMsg ? <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo} onDone={() => setToast(null)} /> : null}
     </OverlayCtx.Provider>
   );
@@ -39,8 +61,11 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
 
 function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const ins = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      {/* the sheet rises above the keyboard, so the field being typed in and the Save button stay visible */}
+      <KeyboardAvoidingView behavior="padding" style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       <View style={[s.sheet, { paddingBottom: ins.bottom + 22 }]} accessibilityViewIsModal>
         <View style={s.grab} />
@@ -48,8 +73,9 @@ function Sheet({ open, title, onClose, children }: { open: boolean; title: strin
           <Text accessibilityRole="header" style={{ flex: 1, fontFamily: font.head, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: C.ink }}>{title}</Text>
           <IconButton icon="close" label="Close" onPress={onClose} />
         </View>
-        <ScrollView style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        <ScrollView style={{ maxHeight: Math.round(height * 0.72) }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

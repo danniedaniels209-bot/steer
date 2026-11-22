@@ -62,13 +62,10 @@ export function goToTab(href: string): void {
 }
 
 /** Back button: go up to the screen's real parent (clearing anything above it), not through history. */
-export function goUp(to?: string): void {
-  if (to) {
-    if (router.canDismiss()) router.dismissTo(to as never);
-    else router.replace(to as never);
-    return;
-  }
+export function goUp(fallback?: string): void {
+  // Back goes to the screen you came from (tapping a section in the bar already clears long trails);
+  // the parent is only used when there is no history, e.g. after opening a link.
   if (router.canGoBack()) router.back();
-  else router.replace('/(tabs)' as never);
+  else router.replace((fallback ?? '/(tabs)') as never);
 }
 

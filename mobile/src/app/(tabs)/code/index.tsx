@@ -14,6 +14,7 @@ export default function CodeStudio() {
   const [what, setWhat] = useState('');
   const [idea, setIdea] = useState('');
   const [sel, setSel] = useState<Project | null>(null);
+  const [busy, setBusy] = useState(false);
   const d = useEngine((api) => api.request<{ projects: Project[] }>('/v1/webcode/projects').then((r) => r.projects));
   const build = () => { if (!what.trim()) return o.toast('Say what to build first'); router.push({ pathname: '/steer', params: { prefill: '/code ' + what.trim() } } as never); };
   return (
@@ -41,15 +42,28 @@ export default function CodeStudio() {
         <Card title="Project actions">
           <Chips>
             <Chip label="Open" disabled={!sel} onPress={() => sel && router.push(`/code/${sel.id}` as never)} />
-            <Chip label="Duplicate" disabled={!sel} onPress={() => sel && call(async (api) => { const full = await api.request<{ description?: string; files: Record<string, string> }>(`/v1/webcode/projects/${sel.id}`);
-              return api.request('/v1/webcode/projects', { method: 'POST', body: { title: `${sel.title} copy`.slice(0, 80), kind: sel.kind, description: full.description ?? '', files: full.files } }); }).then(() => { o.toast('Copy made'); d.reload(); }).catch((e: Error) => o.toast(e.message))} />
-            <Chip label="Delete" disabled={!sel} onPress={() => sel && o.confirm({ title: `Delete ${sel.title}?`, note: 'Its saved versions go too.', lines: [['Project', sel.title], ['Can it be undone', 'No']], confirm: 'Delete',
+            <Chip label="Duplicate" disabled={!sel || busy} onPress={() => {
+              if (!sel || busy) return;
+              setBusy(true);
+              void call(async (api) => {
+                const full = await api.request<{ description?: string; files: Record<string, string> }>(`/v1/webcode/projects/${sel.id}`);
+                return api.request('/v1/webcode/projects', { method: 'POST', body: { title: `${sel.title.slice(0, 75)} copy`, kind: sel.kind, description: full.description ?? '', files: full.files } });
+              }).then(() => { o.toast('Copy made'); d.reload(); }).catch((e: Error) => o.toast(e.message)).finally(() => setBusy(false));
+            }} />
+            <Chip label="Delete" disabled={!sel || busy} onPress={() => sel && o.confirm({ title: `Delete ${sel.title}?`, note: 'Its saved versions go too.', lines: [['Project', sel.title], ['Can it be undone', 'No']], confirm: 'Delete',
               onConfirm: async () => { await call((api) => api.request(`/v1/webcode/projects/${sel.id}`, { method: 'DELETE' })); setSel(null); d.reload(); return 'Deleted'; } })} />
           </Chips>
         </Card>
         <Card><Chips>
           <Chip label="Ask STEER" onPress={() => router.push('/steer' as never)} />
-          <Chip label="Start from scratch" onPress={() => call((api) => api.request<{ id: string }>('/v1/webcode/projects', { method: 'POST', body: { title: 'Untitled project', kind: 'app', files: BLANK } })).then((p) => router.push(`/code/${p.id}` as never)).catch((e: Error) => o.toast(e.message))} />
+          <Chip label="Start from scratch" disabled={busy} onPress={() => {
+            if (busy) return;
+            setBusy(true);
+            void call((api) => api.request<{ id: string }>('/v1/webcode/projects', { method: 'POST', body: { title: 'Untitled project', kind: 'app', files: BLANK } }))
+              .then((p) => router.push(`/code/${p.id}` as never))
+              .catch((e: Error) => o.toast(e.message))
+              .finally(() => setBusy(false));
+          }} />
         </Chips></Card>
         <View style={{ height: 8 }} />
       </Page>

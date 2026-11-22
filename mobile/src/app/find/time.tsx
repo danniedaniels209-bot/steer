@@ -40,7 +40,7 @@ export default function TimeToolsScreen() {
         if (mode === 'Stopwatch' || mode === 'Split lap') return prev + 1;
         if (prev <= 1) {
           setRunning(false);
-          o.toast('Focus timer finished');
+          setTimeout(() => o.toast('Focus timer finished'), 0);
           return 0;
         }
         return prev - 1;

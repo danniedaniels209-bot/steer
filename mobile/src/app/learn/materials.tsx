@@ -12,7 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { ago } from '@/ui';
+import { SmallButton, ago } from '@/ui';
 
 const FILTERS = ['All', 'Decks', 'Quizzes', 'Worksheets', 'Lesson plans'] as const;
 
@@ -94,7 +94,9 @@ export default function LearningMaterialsScreen() {
               first
               icon="layers"
               title="No learning materials yet"
-              sub="Decks, quizzes, worksheets and lesson plans appear here."
+              sub="Add your first study notes, like 'WAEC Biology Chapter 3 - Cell Division'."
+              right={<SmallButton label="Add material" tone="dark" onPress={() => router.navigate('/learn/material/new' as never)} />}
+              onPress={() => router.navigate('/learn/material/new' as never)}
             />
           </AgCard>
           <PillTray

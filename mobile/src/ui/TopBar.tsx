@@ -1,8 +1,8 @@
 /* Top bars from the final images:
    - StTop: round back (or close), small STEER mark, round search (Search STEER).
    - TitleTop: round back, a title (Briefing, Questions, Drafts, Captures...), optional right buttons. */
-import { router } from 'expo-router';
 import { goUp } from './navState';
+import { SearchButton, SectionEyebrow } from './HeaderBits';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { IconButton } from './Glass';
@@ -26,7 +26,7 @@ export function StTop({ close, backTo, dark }: { close?: boolean; backTo?: strin
       <IconButton icon={close ? 'close' : 'back'} label={close ? 'Close' : 'Back'} onPress={back(backTo)} dark={dark} />
       <SteerMark dark={dark} />
       <View style={{ flex: 1 }} />
-      <IconButton icon="search" label="Search STEER" onPress={() => router.push('/search' as never)} dark={dark} />
+      <SearchButton dark={dark} />
     </View>
   );
 }
@@ -35,8 +35,11 @@ export function TitleTop({ title, right, backTo }: { title: string; right?: Reac
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: space.gutter - 6, paddingTop: 4 }}>
       <IconButton icon="back" label="Back" onPress={back(backTo)} />
-      <Text accessibilityRole="header" style={{ flex: 1, fontFamily: font.head, fontSize: 21, letterSpacing: -0.2, color: C.ink }} numberOfLines={1}>{title}</Text>
-      {right}
+      <View style={{ flex: 1 }}>
+        <SectionEyebrow title={title} />
+        <Text accessibilityRole="header" style={{ fontFamily: font.head, fontSize: 21, letterSpacing: -0.2, color: C.ink }} numberOfLines={1}>{title}</Text>
+      </View>
+      {right ?? <SearchButton />}
     </View>
   );
 }

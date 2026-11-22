@@ -9,8 +9,9 @@ import { Linking, Pressable, Share, Text, View } from 'react-native';
 import { careApi, emailApi, type CareKnowledge, type CareTicket, type CareWorkspace, type EmailAccount, type EmailMessage } from '@/api/email-care';
 import { getMobileRuntime } from '@/runtime';
 import {
-  BackTitle, BigTop, Card, Field, Glass, GoButton, Headline, Icon, LoadNote, Page, Pill, Row, RowCard, Screen, SectionLabel,
+  BackTitle, BigTop, Card, Field, LocalField, Glass, GoButton, Headline, Icon, LoadNote, Page, Pill, Row, RowCard, Screen, SectionLabel,
   Segmented, SmallButton, Stats, StTop, TipTarget, ToggleRow, ago, call, color as C, dash, dataOf, font, humanize, type, useEngine, useOverlay, type IconName, TypingInput } from '@/ui';
+
 
 type J = Record<string, unknown>;
 const go = (p: string) => () => router.push(p as never);
@@ -27,22 +28,28 @@ export function InboxScreen() {
   const msgs = useEngine((api) => (f === 'follow' ? api.request<{ messages?: EmailMessage[]; followups?: EmailMessage[] }>('/v1/email/followups').then((r) => r.messages ?? r.followups ?? []) : emailApi.messages(api).then((r) => r.messages)), [f]);
   const list = (dataOf(msgs) ?? []).filter((m) => (f !== 'reply' || m.needs_reply) && (!q.trim() || `${m.subject} ${m.sender} ${m.summary}`.toLowerCase().includes(q.trim().toLowerCase())));
   const accounts = dataOf(accts) ?? [], cur = accounts.find((a) => a.id === acct) ?? accounts[0];
-  const sync = () => call((api) => emailApi.sync(api, cur?.id)).then((r) => { msgs.reload(); o.toast(`Synced${r.count != null ? ` · ${r.count} new` : ''}`); }).catch((e: Error) => o.toast(e.message));
+  const [syncing, setSyncing] = useState(false);
+  const sync = () => {
+    if (syncing) return;
+    setSyncing(true);
+    call((api) => emailApi.sync(api, cur?.id)).then((r) => { msgs.reload(); o.toast(`Inbox synced${r.count != null ? ` · ${r.count} new` : ''}`); })
+      .catch((e: Error) => o.toast(e.message)).finally(() => setSyncing(false));
+  };
   return (
     <Screen bg="email" mistTop nav={false} dock={<View style={{ flexDirection: 'row', gap: 10 }}>
       <View style={{ flex: 1 }}><GoButton label="Compose" onPress={go('/compose')} /></View>
       <View style={{ justifyContent: 'center' }}><SmallButton label="Manage inbox" icon="mail" onPress={go('/email/setup')} /></View></View>}>
       <BigTop title="Inbox" backTo="/(tabs)" right={<View style={{ flexDirection: 'row', gap: 6 }}>
         <SmallButton label={cur ? (cur.label || 'Inbox').slice(0, 10) : 'None'} icon="down" onPress={() => accounts.length > 1 && o.sheet('Inbox', (close) => <Card>{accounts.map((a, i) => <Row key={a.id} first={i === 0} icon="mail" title={a.label || dash(a.email_address)} sub={a.email_address ?? ''} onPress={() => { setAcct(a.id); close(); }} />)}</Card>)} />
-        <SmallButton label="" name="Sync now" icon="refresh" onPress={() => void sync()} disabled={!cur} /></View>} />
+        <SmallButton label={syncing ? 'Syncing…' : 'Sync inbox'} name={syncing ? 'Syncing inbox' : 'Sync inbox'} icon="refresh" onPress={() => void sync()} disabled={!cur || syncing} /></View>} />
       <Page>
         <Field icon="search" value={q} onChange={setQ} placeholder="Search emails" />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
           {([['all', 'All'], ['reply', 'Needs reply'], ['follow', 'Follow-up']] as const).map(([k, l]) => <SmallButton key={k} label={l} tone={f === k ? 'dark' : 'outline'} onPress={() => setF(k)} />)}
         </View>
         <LoadNote loads={[accts, msgs]} reload={() => { accts.reload(); msgs.reload(); }} />
-        {accts.state === 'ok' && !accounts.length ? <RowCard icon="mail" title="Connect your inbox" sub="Add an email account so STEER can sort, summarise and draft replies." onPress={go('/email/setup')} /> : null}
-        {accounts.length && msgs.state === 'ok' && !list.length ? <RowCard icon="check" title={f === 'all' ? 'No emails yet' : 'Nothing here'} sub="Sync to fetch the latest." /> : null}
+        {accts.state === 'ok' && !accounts.length ? <RowCard icon="mail" title="Connect your inbox" sub="Add an email account, like 'shop@example.com', so STEER can sort and draft replies." right={<SmallButton label="Connect" tone="dark" onPress={go('/email/setup')} />} onPress={go('/email/setup')} /> : null}
+        {accounts.length && msgs.state === 'ok' && !list.length ? <RowCard icon="check" title={f === 'all' ? 'No emails yet' : 'Nothing here'} sub="Sync your inbox or write a new email, like 'Order confirmation for Friday'." right={<SmallButton label="Sync now" tone="dark" onPress={() => void sync()} />} onPress={() => void sync()} /> : null}
         {list.map((m) => (
           <Pressable key={m.id} onPress={go(`/email/${encodeURIComponent(m.thread_id || m.id)}`)} accessibilityRole="button">
             <Glass strong radius={22} style={{ flexDirection: 'row', gap: 12, padding: 14, marginTop: 10 }}>
@@ -130,7 +137,7 @@ export function SendingSetupScreen() {
     const host = v.host || acc?.host || '', from = v.from || acc?.from_email || '';
     if (!host || !from || (!v.password && !acc)) return o.toast('Fill in host, from address and password');
     o.confirm({ title: 'Save this sender?', lines: [['Host', `${host}:${v.port || acc?.port || 587}`], ['From', from], ['Username', dash(v.username || acc?.username)], ['TLS', v.tls ? 'On' : 'Off']], confirm: 'Save sender',
-      onConfirm: async () => { await call((api) => api.request('/v1/outbound/smtp', { method: 'PUT', body: { host, port: Number(v.port || acc?.port || 587), tls_mode: v.tls ? 'starttls' : 'none', from_email: from, username: v.username || acc?.username || from, password: v.password } })); setV({ ...v, password: '' }); sm.reload(); return 'Sender saved'; } });
+      onConfirm: async () => { await call((api) => api.request('/v1/outbound/smtp', { method: 'PUT', body: { host, port: Number(v.port || acc?.port || 587), tls_mode: v.tls ? 'starttls' : 'ssl', from_email: from, username: v.username || acc?.username || from, password: v.password } })); setV({ ...v, password: '' }); sm.reload(); return 'Sender saved'; } });
   };
   const field = (icon: IconName, label: string, k: keyof typeof v, ph: string, extra: { secure?: boolean; keyboard?: 'email-address' | 'number-pad' } = {}) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 }}><Icon name={icon} size={18} /><Text style={[type.rowTitle, { width: 96, fontSize: 14 }]}>{label}</Text>
@@ -223,7 +230,7 @@ export function DeliveryScreen() {
   const all = useEngine((api) => api.request<Delivery[] | { deliveries: Delivery[] }>('/v1/outbound/deliveries').then((r) => (Array.isArray(r) ? r : r.deliveries ?? [])), []);
   const list = dataOf(all) ?? [];
   const d = list.find((x) => x.id === id) ?? list[0];
-  const sent = d?.status === 'sent' || d?.status === 'delivered';
+  const sent = d?.status === 'sent' || d?.status === 'delivered' || d?.status === 'accepted';
   const failed = d?.status === 'failed' || d?.status === 'error';
   const steps: [string, boolean, string | null | undefined][] = [['Queued', !!d, d?.created_at], ['Sending', !!d && d.status !== 'queued', d?.created_at], [sent ? 'Sent' : failed ? 'Failed' : 'Sent', sent || failed, d?.finished_at]];
   return (
@@ -300,14 +307,14 @@ export function CareInboxScreen() {
       <Page>
         <Headline lines={[['Customer care', 'k'], ['inbox.', 'g']]} />
         <LoadNote loads={[ws, tk]} reload={() => { ws.reload(); tk.reload(); }} />
-        {ws.state === 'ok' && !list.length ? <RowCard icon="bag" title="Set up your business" sub="Create a support workspace so STEER can answer your customers." onPress={go('/care/setup?new=1')} /> : <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose)} />}
+        {ws.state === 'ok' && !list.length ? <RowCard icon="bag" title="Set up your business" sub="Create a support workspace, like 'My shop support', so STEER can answer your customers." right={<SmallButton label="Set up" tone="dark" onPress={go('/care/setup?new=1')} />} onPress={go('/care/setup?new=1')} /> : <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose)} />}
         <Segmented options={[['queue', 'Queue'], ['esc', `Escalations${esc.length ? ` (${esc.length})` : ''}`]]} value={tab} onChange={setTab} />
         <Card title="Filters"><View style={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}>
-          <SmallButton label={st ? humanize(st) : 'Status'} tone={st ? 'dark' : 'outline'} onPress={() => pick('Status', ['open', 'pending', 'resolved'], setSt)} />
+          <SmallButton label={st ? humanize(st) : 'Status'} tone={st ? 'dark' : 'outline'} onPress={() => pick('Status', ['open', 'waiting_staff', 'waiting_customer', 'resolved', 'closed'], setSt)} />
           <SmallButton label={ch ? humanize(ch) : 'Channel'} tone={ch ? 'dark' : 'outline'} onPress={() => pick('Channel', ['web', 'whatsapp', 'telegram', 'email'], setCh)} />
         </View></Card>
         <Card title={tab === 'queue' ? 'Tickets' : 'Escalations'}>
-          {tab === 'queue' ? (tickets.length === 0 ? <Row first icon="chat" title="No tickets" sub="Channel — · Status — · Priority — · Age —" /> : tickets.map((t, i) => (
+          {tab === 'queue' ? (tickets.length === 0 ? <Row first icon="chat" title="No customer messages yet" sub="Connect WhatsApp, Telegram or web chat, like 'WhatsApp Business support line', to receive questions." onPress={go('/care/channels')} /> : tickets.map((t, i) => (
             <Row key={t.id} first={i === 0} icon="chat" title={t.customer?.name || t.subject || 'Customer'} sub={`${humanize(t.channel)} · ${humanize(t.status)} · ${humanize(t.priority) || '—'} · ${t.created_at ? ago(t.created_at) : '—'}`} onPress={go(`/care/ticket/${t.id}${cur ? `?ws=${cur.id}` : ''}`)} />)))
             : (esc.length === 0 ? <Row first icon="alert" title="No escalations" sub="Nothing waiting for a person." /> : esc.map((e, i) => (
               <Row key={e.id} first={i === 0} icon="alert" title={`${humanize(e.channel)} · ${humanize(e.status)}`} sub={`${e.reason || 'No reason recorded'} · ${e.created_at ? ago(e.created_at) : ''}`} onPress={go(`/care/ticket/${e.ticket_id}${cur ? `?ws=${cur.id}` : ''}`)} />)))}
@@ -385,8 +392,8 @@ export function KnowledgeScreen() {
   const pick = list.find((k) => k.id === sel);
   const add = () => { const f = { title: '', content: '', kind: 'faq' }; o.sheet('Add knowledge', (close) => (
     <View style={{ gap: 4 }}>
-      <Field value="" onChange={(x) => { f.title = x; }} placeholder="Title, for example Returns policy" auto="sentences" />
-      <Field multiline value="" onChange={(x) => { f.content = x; }} placeholder="Answer or detail. Only add what your business has confirmed." />
+      <LocalField onText={(x) => { f.title = x; }} placeholder="Title, for example Returns policy" auto="sentences" />
+      <LocalField multiline onText={(x) => { f.content = x; }} placeholder="Answer or detail. Only add what your business has confirmed." />
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>{['faq', 'policy', 'product', 'doc'].map((k) => <SmallButton key={k} label={k.toUpperCase()} onPress={() => { f.kind = k; }} />)}</View>
       <View style={{ marginTop: 10 }}><GoButton label="Save" onPress={() => { close(); if (!cur || !f.title.trim() || !f.content.trim()) return; o.confirm({ title: 'Add this to your knowledge?', note: 'STEER may use it in replies to customers.', lines: [['Title', f.title.trim()], ['Type', f.kind.toUpperCase()], ['Content', f.content.trim()]], confirm: 'Add',
         onConfirm: async () => { await call((api) => careApi.addKnowledge(api, cur.id, { title: f.title.trim(), content: f.content.trim(), kind: f.kind })); kn.reload(); return 'Added'; } }); }} /></View>
@@ -508,7 +515,7 @@ export function ChannelsScreen() {
   const byName = (n: string) => list.find((c) => c.channel === n);
   const connect = (n: 'whatsapp' | 'telegram') => { const f: Record<string, string> = {}; const keys = n === 'telegram' ? [['bot_token', 'Bot token'], ['webhook_secret', 'Webhook secret (20+ characters)']] : [['phone_number_id', 'Phone number ID'], ['access_token', 'Access token'], ['app_secret', 'App secret'], ['verify_token', 'Verify token'], ['api_version', 'API version (for example v21.0)']];
     o.sheet(`Connect ${n === 'whatsapp' ? 'WhatsApp Business' : 'Business Telegram'}`, (close) => (
-      <View style={{ gap: 4 }}>{keys.map(([k, l]) => <Field key={k} value="" onChange={(x) => { f[k!] = x; }} placeholder={l} auto="none" secure={/token|secret/.test(k!)} />)}
+      <View style={{ gap: 4 }}>{keys.map(([k, l]) => <LocalField key={k} onText={(x) => { f[k!] = x; }} placeholder={l} auto="none" secure={/token|secret/.test(k!)} />)}
         <View style={{ marginTop: 10 }}><GoButton label="Connect" onPress={() => { if (!cur || keys.some(([k]) => !f[k!]?.trim())) { o.toast('Fill in every field first.'); return; } if (n === 'telegram' && (f.webhook_secret?.trim().length ?? 0) < 20) { o.toast('Use at least 20 characters for the webhook secret.'); return; } if (n === 'whatsapp' && !/^v[0-9]{1,3}\.0$/.test(f.api_version?.trim() ?? '')) { o.toast('Use an API version such as v21.0.'); return; } close(); o.confirm({ title: 'Connect this channel?', note: 'Customers who message this number or bot reach your workspace.', lines: [['Channel', humanize(n)], ['Workspace', cur.name]], confirm: 'Connect',
           onConfirm: async () => { await call((api) => api.request(`/v1/support/workspaces/${cur.id}/channels/${n}`, { method: 'PUT', body: f })); chs.reload(); return 'Connected'; } }); }} /></View></View>)); };
   const disconnect = (n: string) => cur && o.confirm({ title: `Disconnect ${humanize(n)}?`, note: 'Stops all message delivery, removes the channel configuration, and needs reconnection to use again.', lines: [['Channel', humanize(n)], ['Workspace', cur.name]], confirm: 'Disconnect',
@@ -518,7 +525,7 @@ export function ChannelsScreen() {
     return (
       <RowCard key={n} icon={icon} title={title} onPress={cur ? () => router.push({ pathname: '/care/channels/[id]', params: { id: n, ws: cur.id } } as never) : undefined} sub={n === 'web' ? 'Public link and embed' : c ? `${c.external_id ? `ID ${String(c.external_id).slice(0, 4)}••••` : 'Connected'}${c.enabled === false ? ' · Paused' : ''}` : 'Not connected'}
         right={<View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Pill label={on ? (c?.enabled === false ? 'Paused' : 'Delivering') : 'Off'} tone={on && c?.enabled !== false ? 'ok' : 'off'} />
-          {n === 'web' ? <SmallButton label="Preview" onPress={go('/care/web-chat')} disabled={!cur} /> : c ? <SmallButton label="" icon="dots" onPress={() => o.sheet(title, (close) => <Card><Row first icon="trash" title="Disconnect permanently" onPress={() => { close(); disconnect(n); }} /></Card>)} />
+          {n === 'web' ? <SmallButton label="Preview" onPress={go('/care/web-chat')} disabled={!cur} /> : c ? <SmallButton label="More" name={`Options for ${title}`} icon="dots" onPress={() => o.sheet(title, (close) => <Card><Row first icon="trash" title="Disconnect permanently" onPress={() => { close(); disconnect(n); }} /></Card>)} />
             : <SmallButton label="Connect" tone="dark" onPress={() => connectable && connect(connectable)} disabled={!cur} />}</View>} />);
   };
   return (
@@ -532,7 +539,7 @@ export function ChannelsScreen() {
         <SectionLabel right="Outcomes for messages across all channels.">Delivery status</SectionLabel>
         <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, marginTop: 10 }}>
           <View style={{ flex: 1, gap: 6 }}>
-            {([['check', 'Sent', count(['sent', 'delivered'])], ['hour', 'Pending', count(['queued', 'pending', 'retrying'])], ['close', 'Failed', count(['failed', 'error'])]] as [IconName, string, number][]).map(([i, l, n]) => (
+            {([['check', 'Sent', count(['sent', 'delivered', 'accepted'])], ['hour', 'Pending', count(['queued', 'pending', 'retrying'])], ['close', 'Failed', count(['failed', 'error', 'unknown'])]] as [IconName, string, number][]).map(([i, l, n]) => (
               <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name={i} size={16} color={l === 'Failed' ? C.orangeInk : C.ink} /><Text style={[type.rowTitle, { flex: 1, fontSize: 14 }]}>{l}</Text><Text style={type.rowTitle}>{n}</Text></View>))}
           </View>
           <View style={{ marginLeft: 14 }}><SmallButton label="Refresh" icon="refresh" onPress={dl.reload} /></View>
@@ -634,11 +641,11 @@ export function EscalationThreadScreen() {
     o.confirm({ title: 'Send this reply to the customer?', note: `It goes to them on ${humanize(t.channel)}.`, lines: [['To', t.customer?.name || 'Customer'], ['Message', text.trim()]], confirm: 'Send',
       onConfirm: async () => { await call((api) => careApi.reply(api, cur.id, t.id, text.trim(), false)); setText(''); tk.reload(); return 'Sent'; } });
   };
-  const mine = (s?: string) => s === 'agent' || s === 'ai' || s === 'business' || s === 'owner';
+  const mine = (s?: string) => s === 'staff' || s === 'agent' || s === 'ai' || s === 'business' || s === 'owner';
   return (
     <Screen bg="care-corporate" nav={false} dock={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 26, backgroundColor: 'rgba(30,30,30,0.92)' }}>
       <TypingInput value={text} onChangeText={setText} placeholder="Type a message..." placeholderTextColor="rgba(255,255,255,0.6)" accessibilityLabel="Reply" style={{ flex: 1, minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: '#fff' }} />
-      <SmallButton label="" icon="send" tone="orange" onPress={send} disabled={!t || !text.trim()} /></View>}>
+      <SmallButton label="Send" icon="send" tone="orange" onPress={send} disabled={!t || !text.trim()} /></View>}>
       <BigTop title={cur?.name ?? 'Escalations'} sub={t ? `${humanize(t.channel)} · ${t.customer?.name || 'Customer'}` : 'Business account'} backTo="/care" />
       <Page>
         <LoadNote loads={[tk]} reload={tk.reload} />

@@ -1,5 +1,5 @@
 // matches screens-final/S44-Habits.jpg
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Habit, HabitStats } from '@/api/plan';
 import {
@@ -12,7 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { DrawTick, RowIn, color as C, font, haptic } from '@/ui';
+import { DrawTick, RowIn, SmallButton, color as C, font, haptic } from '@/ui';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -24,21 +24,30 @@ export default function HabitsScreen() {
   const [stats, setStats] = useState<HabitStats | null>(null);
   const [month, setMonth] = useState<'this' | 'prev'>('this');
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     let cancelled = false;
-    void Promise.all([
-      plan.listHabits().catch(() => []),
-      plan.habitStats().catch(() => null),
-    ]).then(([hList, st]) => {
+    setLoadState('loading');
+    void Promise.all([plan.listHabits(), plan.habitStats()]).then(([hList, st]) => {
       if (cancelled) return;
       setHabits(hList);
       setStats(st);
-    });
+      setLoadedAt(new Date());
+      setLoadState('ready');
+    }).catch(() => { if (!cancelled) setLoadState('error'); });
     return () => {
       cancelled = true;
     };
-  }, [plan, reloadKey]);
+  }, [plan]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void Promise.resolve().then(() => { if (!cancelled) cleanup = loadData(); });
+    return () => { cancelled = true; cleanup?.(); };
+  }, [loadData, reloadKey]);
 
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const checkIn = async (habitId: string) => {
@@ -85,8 +94,10 @@ export default function HabitsScreen() {
       onCtaPress={openCreate}
       onRefresh={() => setReloadKey((k) => k + 1)}
     >
+      {loadState === 'error' && habits.length > 0 ? <AgCard><AgRow first icon="alert" title="Could not refresh" sub={`Showing what was loaded${loadedAt ? ` at ${loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.`} right={<SmallButton label="Retry" tone="dark" onPress={() => setReloadKey((k) => k + 1)} />} /></AgCard> : null}
+      {loadState === 'error' && habits.length === 0 ? <AgCard><AgRow first icon="alert" title="Could not load habits" sub="Check your connection and try again." right={<SmallButton label="Retry" tone="dark" onPress={() => setReloadKey((k) => k + 1)} />} onPress={() => setReloadKey((k) => k + 1)} /></AgCard> : null}
       <AgCard title="Habits">
-        {habits.length > 0 ? (
+        {loadState === 'loading' && habits.length === 0 ? <AgRow first icon="checkc" title="Loading habits" sub="Getting your routines…" /> : loadState === 'error' && habits.length === 0 ? null : habits.length > 0 ? (
           habits.map((h, idx) => (
             <RowIn key={h.id} index={idx}><AgRow
               key={h.id}
@@ -122,7 +133,14 @@ export default function HabitsScreen() {
             /></RowIn>
           ))
         ) : (
-          <AgRow first icon="checkc" title="Habit" sub="Daily · 0-day streak" value="Check in today" />
+          <AgRow
+            first
+            icon="checkc"
+            title="No habits yet"
+            sub="Add a daily habit, like 'Check cash drawer at 6pm' or 'Study 30 minutes'."
+            right={<SmallButton label="Create habit" tone="dark" onPress={openCreate} />}
+            onPress={openCreate}
+          />
         )}
       </AgCard>
 
@@ -152,8 +170,8 @@ export default function HabitsScreen() {
         <AgRow
           first
           icon="cal"
-          title={completed > 0 ? `${completed} check-in(s) this period` : 'No check-ins yet'}
-          sub={completed > 0 ? `Best streak: ${stats?.best_current_streak ?? 0} days` : '0 days'}
+          title={loadState === 'error' && stats == null ? 'Stats unavailable' : completed > 0 ? `${completed} check-in(s) this period` : 'No check-ins yet'}
+          sub={loadState === 'error' && stats == null ? 'Could not refresh habit stats. Retry to try again.' : completed > 0 ? `Best streak: ${stats?.best_current_streak ?? 0} days` : 'No check-ins recorded yet.'}
         />
       </AgCard>
 

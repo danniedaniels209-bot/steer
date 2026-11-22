@@ -67,10 +67,11 @@ export default function DocumentDetailScreen() {
 
   const exportDoc = async (format: 'docx' | 'pdf') => {
     try {
+      const text = id && id !== 'new' ? await make.getDocumentText(id).catch(() => '') : '';
       await make.createGeneratedDocument({
         title: doc?.filename || 'Document',
         format,
-        markdown: doc?.filename || 'Document',
+        markdown: text.trim() || doc?.filename || 'Document',
       });
       o.toast(`Exported ${format.toUpperCase()} to Files`);
     } catch (e) {

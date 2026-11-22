@@ -1,7 +1,7 @@
 // matches screens-final/S39-Share-QR.jpg
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import {
   AgCard,
   AgIcon,
@@ -17,8 +17,9 @@ import { color as C, font } from '@/ui';
 export default function ShareQrScreen() {
   const { learn } = useSteerApis();
   const o = useOverlay();
-  const [perm, setPerm] = useState<'open' | 'code' | 'approval'>('code');
+  const [perm, setPerm] = useState<'open' | 'code' | 'approved'>('code');
   const [codeVal, setCodeVal] = useState('');
+  const [shareUrl, setShareUrl] = useState('');
 
   const openShare = () =>
     o.sheet('Create share link', (close) => (
@@ -32,11 +33,27 @@ export default function ShareQrScreen() {
             title: vals.title ?? '',
             join_rule: perm,
           });
-          setCodeVal(res.code || res.id || '');
+          const nextCode = res.code || res.id || '';
+          setCodeVal(nextCode);
+          setShareUrl(res.public_url || (nextCode ? `/s/${nextCode}` : ''));
           o.toast('Share code ready');
         }}
       />
     ));
+
+  const copyCode = async () => {
+    if (!codeVal) {
+      o.toast('Generate a share link first');
+      return;
+    }
+    const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (s: string) => Promise<void> } } }).navigator?.clipboard;
+    if (clip?.writeText) {
+      await clip.writeText(codeVal);
+      o.toast('Code copied');
+      return;
+    }
+    await Share.share({ message: codeVal });
+  };
 
   return (
     <AgScreen
@@ -55,7 +72,7 @@ export default function ShareQrScreen() {
           sub="Generate a code to enable sharing."
           right={
             <Pressable
-              onPress={() => o.toast(codeVal ? 'Code copied' : 'Generate a share link first')}
+              onPress={() => void copyCode()}
               hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel="Copy"
@@ -91,7 +108,7 @@ export default function ShareQrScreen() {
           first
           icon="clip"
           title="Share link"
-          sub={codeVal ? `/v1/shares/${codeVal}/bundle` : 'Link —'}
+          sub={shareUrl || (codeVal ? `/s/${codeVal}` : 'Link —')}
           chev
         />
       </AgCard>
@@ -101,7 +118,7 @@ export default function ShareQrScreen() {
         items={[
           { label: 'Open to all', selected: perm === 'open', onPress: () => setPerm('open') },
           { label: 'Code required', selected: perm === 'code', onPress: () => setPerm('code') },
-          { label: 'Teacher approval', selected: perm === 'approval', onPress: () => setPerm('approval') },
+          { label: 'Teacher approval', selected: perm === 'approved', onPress: () => setPerm('approved') },
         ]}
       />
 

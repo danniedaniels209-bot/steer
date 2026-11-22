@@ -1,4 +1,8 @@
-import MePage from '../../../me/MePage';
+import { useLocalSearchParams } from 'expo-router';
+import { DeviceDetailScreen } from '../../../me/screens';
 
-export default function Route() { return <MePage path="/me/devices/[id]" />; }
+export default function Route() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <DeviceDetailScreen id={typeof id === 'string' ? id : undefined} />;
+}
 

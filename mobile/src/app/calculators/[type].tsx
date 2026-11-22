@@ -1,7 +1,6 @@
 // matches screens-final/S66-Calculator-result.jpg
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
 import type { FeatureToolResponse } from '@/api/money';
 import {
   AgCard,
@@ -17,7 +16,6 @@ import {
   useSteerApis,
   type SheetFieldSpec,
 } from '@/lib/ag-ui';
-import { color as C, font } from '@/ui';
 
 interface CalcDef {
   title: string;
@@ -59,16 +57,18 @@ const CALC_DEFS: Record<string, CalcDef> = {
   breakeven: {
     title: 'Break-even',
     fields: [
-      { name: 'fixed_costs', label: 'Fixed costs (₦)', required: true, keyboardType: 'numeric', placeholder: 'Overhead total' },
-      { name: 'price_per_unit', label: 'Price per unit (₦)', required: true, keyboardType: 'numeric', placeholder: 'Unit price' },
-      { name: 'variable_cost_per_unit', label: 'Variable cost (₦)', required: true, keyboardType: 'numeric', placeholder: 'Direct unit cost' },
+      { name: 'fixed_cost', label: 'Fixed costs (₦)', required: true, keyboardType: 'numeric', placeholder: 'Overhead total' },
+      { name: 'unit_price', label: 'Price per unit (₦)', required: true, keyboardType: 'numeric', placeholder: 'Unit price' },
+      { name: 'unit_cost', label: 'Cost per unit (₦)', required: true, keyboardType: 'numeric', placeholder: 'Direct unit cost' },
     ],
   },
   rentbuy: {
     title: 'Rent or buy',
     fields: [
       { name: 'monthly_rent', label: 'Monthly rent (₦)', required: true, keyboardType: 'numeric', placeholder: 'Monthly rent' },
-      { name: 'home_price', label: 'Purchase price (₦)', required: true, keyboardType: 'numeric', placeholder: 'Property price' },
+      { name: 'price', label: 'Purchase price (₦)', required: true, keyboardType: 'numeric', placeholder: 'Property price' },
+      { name: 'deposit', label: 'Deposit you can pay (₦)', required: true, keyboardType: 'numeric', placeholder: 'Down payment' },
+      { name: 'annual_rate_pct', label: 'Mortgage rate (%)', required: true, keyboardType: 'numeric', placeholder: 'Yearly interest' },
       { name: 'years', label: 'Years', required: true, keyboardType: 'numeric', placeholder: 'Years to compare' },
     ],
   },
@@ -77,10 +77,21 @@ const CALC_DEFS: Record<string, CalcDef> = {
     fields: [
       { name: 'target', label: 'Target (₦)', required: true, keyboardType: 'numeric', placeholder: 'Goal amount' },
       { name: 'current', label: 'Saved so far (₦)', keyboardType: 'numeric', placeholder: 'Current savings' },
-      { name: 'monthly_contribution', label: 'Monthly deposit (₦)', required: true, keyboardType: 'numeric', placeholder: 'Monthly savings' },
+      { name: 'months', label: 'In how many months?', required: true, keyboardType: 'numeric', placeholder: 'For example 12' },
     ],
   },
 };
+
+/** The calculator's own answer as readable rows: top-level numbers and words, money with two decimals. */
+export function resultRows(payload: Record<string, unknown>): [string, string][] {
+  const label = (k: string) => k.replace(/_/g, ' ').replace(/(pct|percent)/g, '%').replace(/^./, (c) => c.toUpperCase());
+  const rows: [string, string][] = [];
+  for (const [k, v] of Object.entries(payload)) {
+    if (typeof v === 'number' && Number.isFinite(v)) rows.push([label(k), Number.isInteger(v) ? v.toLocaleString('en-NG') : v.toLocaleString('en-NG', { maximumFractionDigits: 2 })]);
+    else if (typeof v === 'string' && v.length <= 60) rows.push([label(k), v]);
+  }
+  return rows.slice(0, 14);
+}
 
 export default function CalculatorResultScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
@@ -114,47 +125,31 @@ export default function CalculatorResultScreen() {
         close={close}
         onSubmit={async (vals) => {
           let res: FeatureToolResponse;
+          const n = (k: string) => Number(vals[k]);
+          const opt = (k: string) => (vals[k] ? Number(vals[k]) : undefined);
           if (key === 'quotation') {
             res = await money.calcQuotation({
-              subtotal: Number(vals.subtotal),
-              tax_pct: vals.tax_pct ? Number(vals.tax_pct) : undefined,
-              discount_pct: vals.discount_pct ? Number(vals.discount_pct) : undefined,
+              items: [{ description: 'Items', quantity: 1, unit_price: n('subtotal') }],
+              tax_percent: opt('tax_pct'), discount_percent: opt('discount_pct'), currency: 'NGN',
             });
           } else if (key === 'shift') {
-            res = await money.calcShiftPay({
-              hours: Number(vals.hours),
-              hourly_rate: Number(vals.hourly_rate),
-            });
+            res = await money.calcShiftPay({ shifts: [{ hours: n('hours') }], hourly_rate: n('hourly_rate') });
           } else if (key === 'split') {
+            // the engine splits between named people; plain numbered labels keep it simple (no real names)
+            const count = Math.max(1, Math.min(50, Math.round(n('people'))));
+            const tip = opt('tip_pct') ?? 0;
             res = await money.calcSplitBill({
-              total: Number(vals.total),
-              people: Number(vals.people),
-              tip_pct: vals.tip_pct ? Number(vals.tip_pct) : undefined,
+              total: Math.round(n('total') * (1 + tip / 100) * 100) / 100,
+              people: Array.from({ length: count }, (_, i) => `Person ${i + 1}`),
             });
           } else if (key === 'breakeven') {
-            res = await money.calcBreakEven({
-              fixed_costs: Number(vals.fixed_costs),
-              price_per_unit: Number(vals.price_per_unit),
-              variable_cost_per_unit: Number(vals.variable_cost_per_unit),
-            });
+            res = await money.calcBreakEven({ fixed_cost: n('fixed_cost'), unit_price: n('unit_price'), unit_cost: n('unit_cost') });
           } else if (key === 'rentbuy') {
-            res = await money.calcRentVsBuy({
-              monthly_rent: Number(vals.monthly_rent),
-              home_price: Number(vals.home_price),
-              years: Number(vals.years),
-            });
+            res = await money.calcRentVsBuy({ monthly_rent: n('monthly_rent'), price: n('price'), deposit: n('deposit'), annual_rate_pct: n('annual_rate_pct'), years: n('years') });
           } else if (key === 'savings') {
-            res = await money.calcSavingsGoal({
-              target: Number(vals.target),
-              current: vals.current ? Number(vals.current) : undefined,
-              monthly_contribution: Number(vals.monthly_contribution),
-            });
+            res = await money.calcSavingsGoal({ target: n('target'), current: opt('current'), months: n('months') });
           } else {
-            res = await money.calcLoan({
-              principal: Number(vals.principal),
-              annual_rate_pct: Number(vals.annual_rate_pct),
-              months: Number(vals.months),
-            });
+            res = await money.calcLoan({ principal: n('principal'), annual_rate_pct: n('annual_rate_pct'), months: n('months') });
           }
           setResult(res);
           o.toast('Calculation updated');
@@ -240,9 +235,11 @@ export default function CalculatorResultScreen() {
 
       <AgCard title={tab === 'sched' ? 'Repayment schedule' : 'Summary'}>
         {result ? (
-          <Text style={{ fontFamily: font.body, fontSize: 13.5, lineHeight: 20, color: C.ink }}>
-            {JSON.stringify(payload, null, 2)}
-          </Text>
+          <>
+            {resultRows(payload).map(([label, value], i) => (
+              <AgRow key={label} first={i === 0} icon="calc" title={label} value={value} />
+            ))}
+          </>
         ) : (
           <AgRow
             first

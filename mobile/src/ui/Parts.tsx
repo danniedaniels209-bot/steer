@@ -5,6 +5,7 @@ import { CountText } from './Animations';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Glass, IconButton } from './Glass';
+import { SearchButton, SectionEyebrow } from './HeaderBits';
 import { Icon, type IconName } from './Icon';
 import { color as C, font, type } from './tokens';
 
@@ -18,9 +19,12 @@ export function BigTop({ title, backTo, right, sub }: { title: string; backTo?: 
     <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
         <IconButton icon="back" label="Back" onPress={goBack(backTo)} />
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 0, fontFamily: font.headBold, fontSize: right ? 27 : 31, letterSpacing: -0.8, color: C.ink }}>{title}</Text>
+        <View style={{ flexShrink: 0 }}>
+          <SectionEyebrow title={title} />
+          <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: font.headBold, fontSize: right ? 27 : 31, letterSpacing: -0.8, color: C.ink }}>{title}</Text>
+        </View>
         <View style={{ flex: 1 }} />
-        {right ? <View style={{ flexShrink: 1 }}>{right}</View> : null}
+        {right ? <View style={{ flexShrink: 1 }}>{right}</View> : <SearchButton />}
       </View>
       {sub ? <Text style={[type.body, { marginTop: 2, marginLeft: 6 }]}>{sub}</Text> : null}
     </View>
@@ -38,9 +42,10 @@ export function BackTitle({ title, sub, backTo, backLabel, right }: { title: str
             <Icon name="back" size={18} /><Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: C.ink }}>{backLabel}</Text>
           </Pressable>
         ) : <IconButton icon="back" label="Back" onPress={goBack(backTo)} />}
-        <View style={{ flex: 1 }} />{right}
+        <View style={{ flex: 1 }} />{right ?? <SearchButton />}
       </View>
-      <Text accessibilityRole="header" style={{ fontFamily: font.headBold, fontSize: 34, lineHeight: 38, letterSpacing: -1, color: C.ink, marginTop: 14, marginLeft: 6 }}>{title}</Text>
+      <View style={{ marginTop: 14, marginLeft: 6 }}><SectionEyebrow title={title} /></View>
+      <Text accessibilityRole="header" style={{ fontFamily: font.headBold, fontSize: 34, lineHeight: 38, letterSpacing: -1, color: C.ink, marginLeft: 6 }}>{title}</Text>
       {sub ? <Text style={[type.body, { marginTop: 6, marginLeft: 6 }]}>{sub}</Text> : null}
     </View>
   );

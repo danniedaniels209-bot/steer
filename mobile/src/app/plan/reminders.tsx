@@ -10,6 +10,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { SmallButton } from '@/ui';
 
 export default function RemindersScreen() {
   const { plan } = useSteerApis();
@@ -72,10 +73,14 @@ export default function RemindersScreen() {
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="bell" title="Follow up with Contact" sub="Time trigger · Next check —" chev />
-            <AgRow icon="target" title="Item availability" sub="Stock trigger · Next check —" chev />
-          </>
+          <AgRow
+            first
+            icon="bell"
+            title="No reminders yet"
+            sub="Set a reminder, like 'Pay electricity bill on the 25th at 9:00 AM'."
+            right={<SmallButton label="Create reminder" tone="dark" onPress={openCreate} />}
+            onPress={openCreate}
+          />
         )}
       </AgCard>
 

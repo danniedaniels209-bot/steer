@@ -79,7 +79,12 @@ export default function LookupsScreen() {
     }
     try {
       const raw = await find.lookupProductStock(pq);
-      const prod: ShopProduct | null = 'product' in raw ? (raw.product ?? null) : (raw as ShopProduct);
+      const prod: ShopProduct | null =
+        'best_match' in raw
+          ? (raw.best_match ?? raw.matches?.[0] ?? null)
+          : 'product' in raw
+            ? (raw.product ?? null)
+            : (raw as ShopProduct);
       if (prod && prod.name) {
         setProductName(prod.name);
         setProductStock(`Stock status: ${prod.stock_qty ?? 0} in stock`);
@@ -98,7 +103,7 @@ export default function LookupsScreen() {
       backTo="/find"
       headline={['Look up', 'what you need.']}
       ctaLabel="Search"
-      onCtaPress={() => void runSearch()}
+      onCtaPress={runSearch}
     >
       <PillTray
         items={TABS.map((t) => ({

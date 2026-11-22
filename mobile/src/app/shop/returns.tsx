@@ -1,5 +1,5 @@
 // matches screens-final/S87-Return-refund.jpg
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ShopReturn, ShopSale } from '@/api/shop';
 import {
   AgCard,
@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { SmallButton } from '@/ui';
 
 export default function ReturnsScreen() {
   const { shop } = useSteerApis();
@@ -22,16 +23,25 @@ export default function ReturnsScreen() {
   const [mode, setMode] = useState<'return' | 'void'>('return');
   const [disp, setDisp] = useState<'restock' | 'damaged'>('restock');
   const [method, setMethod] = useState<'cash' | 'credit' | 'exchange'>('cash');
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+
+  const loadData = useCallback(() => {
+    let cancelled = false;
+    setLoadState('loading');
+    void Promise.all([shop.listSales(), shop.listReturns()]).then(([s, r]) => {
+      if (cancelled) return;
+      setSales(s); setReturnsLog(r); setLoadedAt(new Date()); setLoadState('ready');
+    }).catch(() => { if (!cancelled) setLoadState('error'); });
+    return () => { cancelled = true; };
+  }, [shop]);
 
   useEffect(() => {
-    void Promise.all([
-      shop.listSales().catch(() => []),
-      shop.listReturns().catch(() => []),
-    ]).then(([s, r]) => {
-      setSales(s);
-      setReturnsLog(r);
-    });
-  }, [shop]);
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void Promise.resolve().then(() => { if (!cancelled) cleanup = loadData(); });
+    return () => { cancelled = true; cleanup?.(); };
+  }, [loadData]);
 
   const activeSale = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -42,6 +52,7 @@ export default function ReturnsScreen() {
   }, [sales, query]);
 
   const handleVoid = () => {
+    if (loadState !== 'ready') { o.toast(loadState === 'loading' ? 'Still loading sales. Try again in a moment.' : 'Sales could not be loaded. Retry before voiding.'); return; }
     if (!activeSale) {
       o.toast('Enter a sale reference first');
       return;
@@ -62,6 +73,7 @@ export default function ReturnsScreen() {
   };
 
   const handleRefund = () => {
+    if (loadState !== 'ready') { o.toast(loadState === 'loading' ? 'Still loading sales. Try again in a moment.' : 'Sales could not be loaded. Retry before refunding.'); return; }
     if (!activeSale) {
       o.toast('Enter a sale reference first');
       return;
@@ -92,9 +104,12 @@ export default function ReturnsScreen() {
       tab="shop"
       backTo="/shop/tools"
       headline={['Return', 'or refund.']}
-      ctaLabel="Review refund"
-      onCtaPress={handleRefund}
+      ctaLabel={mode === 'void' ? 'Review void' : 'Review refund'}
+      onCtaPress={mode === 'void' ? handleVoid : handleRefund}
+      onRefresh={loadData}
     >
+      {loadState === 'error' && (sales.length > 0 || returnsLog.length > 0) ? <AgCard><AgRow first icon="alert" title="Could not refresh" sub={`Showing what was loaded${loadedAt ? ` at ${loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.`} right={<SmallButton label="Retry" tone="dark" onPress={loadData} />} /></AgCard> : null}
+      {loadState === 'error' && sales.length === 0 && returnsLog.length === 0 ? <AgCard><AgRow first icon="alert" title="Could not load sales" sub="Check your connection and try again." right={<SmallButton label="Retry" tone="dark" onPress={loadData} />} onPress={loadData} /></AgCard> : null}
       <PillTray
         items={[
           { label: 'Return items', selected: mode === 'return', onPress: () => setMode('return') },
@@ -129,22 +144,24 @@ export default function ReturnsScreen() {
         )}
       </AgCard>
 
-      <PillTray
-        title="Stock disposition"
-        items={[
-          { label: 'Restock', selected: disp === 'restock', onPress: () => setDisp('restock') },
-          { label: 'Damaged or waste', selected: disp === 'damaged', onPress: () => setDisp('damaged') },
-        ]}
-      />
+      {mode === 'return' ? <>
+        <PillTray
+          title="Stock disposition"
+          items={[
+            { label: 'Restock', selected: disp === 'restock', onPress: () => setDisp('restock') },
+            { label: 'Damaged or waste', selected: disp === 'damaged', onPress: () => setDisp('damaged') },
+          ]}
+        />
 
-      <PillTray
-        title="Refund method"
-        items={[
-          { label: 'Cash', selected: method === 'cash', onPress: () => setMethod('cash') },
-          { label: 'Store credit', selected: method === 'credit', onPress: () => setMethod('credit') },
-          { label: 'Exchange', selected: method === 'exchange', onPress: () => setMethod('exchange') },
-        ]}
-      />
+        <PillTray
+          title="Refund method"
+          items={[
+            { label: 'Cash', selected: method === 'cash', onPress: () => setMethod('cash') },
+            { label: 'Store credit', selected: method === 'credit', onPress: () => setMethod('credit') },
+            { label: 'Exchange', selected: method === 'exchange', onPress: () => setMethod('exchange') },
+          ]}
+        />
+      </> : null}
 
       <AgCard>
         <AgRow

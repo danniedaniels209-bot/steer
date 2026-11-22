@@ -31,7 +31,9 @@ export default function Compose() {
       o.confirm({ title: 'Send this message?', note: "This is exactly what will be sent. It can't be unsent.", confirm: 'Send',
         lines: [['To', to.trim()], ['By', humanize(ch)], ...(ch === 'email' && subj.trim() ? [['Subject', subj.trim()] as [string, string]] : []), ['Message', body]],
         onConfirm: async () => {
-          const res = await call((api) => api.request<{ result?: { status?: string }; status?: string }>('/v1/tools/message_send/run', { method: 'POST', body: { arguments: { draft_id: id }, confirm: true } }));
+          const res = await call((api) => api.request<{ ok?: boolean; result?: { status?: string; error?: string }; status?: string }>('/v1/tools/message_send/run', { method: 'POST', body: { arguments: { draft_id: id }, confirm: true } }));
+          // the engine answers 200 even when sending failed: ok is false and the reason is in result.error
+          if (res.ok === false || res.result?.error) throw new Error(res.result?.error ? `Not sent: ${res.result.error}` : 'Not sent. Your draft is saved in Drafts.');
           const st = res.result?.status ?? res.status ?? 'queued'; router.replace('/drafts' as never);
           return st === 'sent' ? 'Sent' : `Message ${humanize(st).toLowerCase()}`;
         } });

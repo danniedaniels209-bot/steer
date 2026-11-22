@@ -17,23 +17,26 @@ export default function QuizResultsScreen() {
   const o = useOverlay();
   const res = getLastQuizResult();
 
+  const pct = res?.percentage ?? res?.score_pct;
+  const got = res?.total_score ?? res?.correct;
+  const max = res?.max_score ?? res?.total;
   const scoreStr =
-    res?.correct != null && res?.total != null
-      ? `${res.correct}/${res.total}`
-      : res?.score_pct != null
-        ? `${Math.round(res.score_pct)}%`
+    got != null && max != null
+      ? `${got}/${max}`
+      : pct != null
+        ? `${Math.round(pct)}%`
         : '—';
   const gradeStr =
-    res?.score_pct != null
-      ? res.score_pct >= 80
+    pct != null
+      ? pct >= 80
         ? 'A'
-        : res.score_pct >= 65
+        : pct >= 65
           ? 'B'
-          : res.score_pct >= 50
+          : pct >= 50
             ? 'C'
             : 'D'
       : '—';
-  const masteryStr = res?.score_pct != null ? `${Math.round(res.score_pct)}%` : '—';
+  const masteryStr = pct != null ? `${Math.round(pct)}%` : '—';
 
   const createDeck = () => {
     o.sheet('Create study deck', (close) => (

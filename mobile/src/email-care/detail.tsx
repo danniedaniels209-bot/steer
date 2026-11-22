@@ -209,7 +209,7 @@ function OrderLookup() {
       {err ? <Text style={[type.rowSub, { color: C.orangeInk, marginTop: 10 }]}>{err}</Text> : null}
       {res ? <Glass strong radius={18} style={{ padding: 14, marginTop: 12, gap: 6 }}>
         {Object.entries(res).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => (
-          <View key={k} style={{ flexDirection: 'row', gap: 10 }}><Text style={[type.rowSub, { width: 120 }]}>{humanize(k)}</Text><Text style={[type.rowTitle, { flex: 1, fontSize: 15 }]}>{/total|amount|price/.test(k) && typeof v === 'number' ? `₦${v.toLocaleString('en-NG')}` : show(v)}</Text></View>))}
+          <View key={k} style={{ flexDirection: 'row', gap: 10 }}><Text style={[type.rowSub, { width: 120 }]}>{humanize(k.replace(/_cents$/, ''))}</Text><Text style={[type.rowTitle, { flex: 1, fontSize: 15 }]}>{/total|amount|price/.test(k) && typeof v === 'number' ? `₦${(k.endsWith('_cents') ? v / 100 : v).toLocaleString('en-NG', { maximumFractionDigits: 2 })}` : show(v)}</Text></View>))}
       </Glass> : null}
     </View>
   );
@@ -274,7 +274,6 @@ export function EmailThreadScreen() {
             <Text numberOfLines={1} style={{ maxWidth: 150, fontFamily: font.bodySemi, fontSize: 18, color: C.ink }}>{accounts[0]?.label || '—'}</Text><Icon name="down" size={18} />
           </Pressable>
           <View style={{ flex: 1 }} />
-          {square('trash', 'Delete thread', () => o.toast('Deleting email is not available in STEER yet. Remove it in your mail app.'))}
           {square('dots', 'More actions', () => o.sheet(subject, (close) => (
             <View style={{ marginTop: 6, gap: 8 }}>
               {([['refresh', 'Refresh thread', () => th.reload()], ['doc', 'Summarize', () => void summarize()], ['undo', 'Draft reply', draft], ['cal', 'Extract tasks and events', extract], ['mail', 'Manage inbox', () => router.push('/email/setup' as never)]] as [IconName, string, () => void][]).map(([i, l, f]) => (
@@ -302,13 +301,14 @@ export function EmailThreadScreen() {
           const shut = !!closed[m.id];
           return (
             <Glass key={m.id} strong radius={22} style={{ marginTop: 14, padding: 16 }}>
-              <Pressable onPress={() => setClosed({ ...closed, [m.id]: !shut })} accessibilityRole="button" accessibilityLabel={`${m.sender || 'Unknown sender'}, ${longDate(m.received_at)}. ${shut ? 'Expand' : 'Collapse'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+              <Pressable onPress={() => setClosed({ ...closed, [m.id]: !shut })} accessibilityRole="button" accessibilityLabel={`${m.sender || 'Unknown sender'}, ${longDate(m.received_at)}. ${shut ? 'Show more' : 'Show less'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
                 <View style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}><Icon name="user" /></View>
-                <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontFamily: font.bodyBold, fontSize: 17, color: C.ink }}>{m.sender || 'Unknown sender'}</Text><Text style={type.rowSub}>{longDate(m.received_at)}</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={2} style={{ fontFamily: font.bodyBold, fontSize: 17, color: C.ink }}>{m.sender || 'Unknown sender'}</Text><Text style={type.rowSub}>{longDate(m.received_at)}</Text></View>
                 <View style={{ transform: [{ rotate: shut ? '-90deg' : '0deg' }] }}><Icon name="down" size={20} /></View>
               </Pressable>
               <View style={{ height: 1, backgroundColor: C.hairline, marginVertical: 10 }} />
               <Text numberOfLines={shut ? 2 : undefined} style={{ fontFamily: font.body, fontSize: 15.5, lineHeight: 23, color: C.ink }}>{m.body_text || m.summary || 'The message body was not stored for this inbox.'}</Text>
+              {shut ? <Text style={{ marginTop: 8, fontFamily: font.bodySemi, fontSize: 13, color: C.ink3 }}>Show more</Text> : <Text style={{ marginTop: 8, fontFamily: font.bodySemi, fontSize: 13, color: C.ink3 }}>Show less</Text>}
             </Glass>);
         })}
         <DarkGlow radius={24} style={{ marginTop: 16, padding: 18 }}>
@@ -326,11 +326,11 @@ export function EmailThreadScreen() {
           <Glass strong radius={26} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 18, padding: 8 }}>
             {action('doc', 'Summarize', () => void summarize(), busy === 'sum')}<VLine h={44} />
             {action('undo', 'Draft reply', draft)}<VLine h={44} />
-            {action('cal', 'Extract tasks/events', extract)}<View style={{ width: 6 }} />
-            <Pressable onPress={ask} accessibilityRole="button" accessibilityLabel="Ask STEER about this email" style={{ flex: 1.15 }}>
-              <DarkGlow radius={22} style={{ minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                <Icon name="spark" color="#fff" size={24} /><Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: '#fff' }}>Ask STEER</Text>
-              </DarkGlow>
+            <Pressable onPress={() => o.sheet('More email actions', (close) => <View style={{ marginTop: 6, gap: 8 }}>
+              <Pressable onPress={() => { close(); extract(); }} accessibilityRole="button"><Glass strong radius={16} style={{ minHeight: 52, justifyContent: 'center', paddingHorizontal: 14 }}><Text style={type.rowTitle}>Extract tasks and events</Text></Glass></Pressable>
+              <Pressable onPress={() => { close(); ask(); }} accessibilityRole="button"><Glass strong radius={16} style={{ minHeight: 52, justifyContent: 'center', paddingHorizontal: 14 }}><Text style={type.rowTitle}>Ask STEER about this email</Text></Glass></Pressable>
+            </View>)} accessibilityRole="button" accessibilityLabel="More email actions" style={{ flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="dots" size={24} /><Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: C.ink }}>More</Text>
             </Pressable>
           </Glass>
         </TipTarget>

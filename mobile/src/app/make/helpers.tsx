@@ -43,16 +43,26 @@ export default function ContentHelpersScreen() {
       return;
     }
     try {
-      const res =
-        kit === 'Repurpose thread'
-          ? await make.splitThread({ text: p })
-          : await make.repurposeContent({
-              text: product.trim() ? `${p} (Product: ${product.trim()})` : p,
-              voice: tone || 'Professional',
-              platform: kit.toLowerCase(),
-            });
-      const text = typeof res.result === 'string' ? res.result : JSON.stringify(res);
-      setOutput(text.slice(0, 220));
+      if (kit === 'Repurpose thread') {
+        const res = await make.splitThread({ text: p });
+        const parts = (res.result as { parts?: string[] } | undefined)?.parts;
+        const text = Array.isArray(parts) ? parts.join('\n\n') : typeof res.result === 'string' ? res.result : JSON.stringify(res.result ?? res);
+        setOutput(text.slice(0, 400));
+      } else {
+        const brief = `${kit}: ${product.trim() ? `${p} (Product: ${product.trim()})` : p}${tone ? ` · Tone: ${tone}` : ''}`;
+        const res = await make.draftContent({
+          kind: kit === 'Captions' ? 'caption' : 'social_post',
+          brief,
+          variants: 2,
+        });
+        const drafts = (res.result as { drafts?: { body?: string; title?: string }[] } | undefined)?.drafts;
+        const text = Array.isArray(drafts) && drafts.length > 0
+          ? drafts.map((d) => d.body || d.title || '').filter(Boolean).join('\n---\n')
+          : typeof res.result === 'string'
+            ? res.result
+            : JSON.stringify(res.result ?? res);
+        setOutput(text.slice(0, 400));
+      }
       o.toast('Variations generated');
     } catch (e) {
       o.toast(describeDataError(e).message);
@@ -65,7 +75,7 @@ export default function ContentHelpersScreen() {
       backTo="/make"
       headline={['Content', 'helpers.']}
       ctaLabel="Generate variations"
-      onCtaPress={() => void generateVariations()}
+      onCtaPress={generateVariations}
     >
       <PillTray
         title="Toolkit"

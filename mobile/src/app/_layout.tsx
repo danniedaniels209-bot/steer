@@ -15,8 +15,11 @@ import { startAppUpdateChecks } from '@/device/updates';
 import { startIncomingCallListener } from '@/calls/incoming';
 import { loadTodayShown } from '@/ui/Animations';
 import { FeatureRouteNotice } from '@/features/FeatureRouteNotice';
+import { GuideOffer } from '@/features/guide/GuideOffer';
+import { GuideTourProvider } from '@/features/guide/GuideTour';
 import { AdminModeFrame } from '@/me/AdminModeFrame';
 import { GlobalBottomBar } from '@/ui/AppNav';
+import { WakingNotice } from '@/features/waking/WakingNotice';
 import { getMobileRuntime, type MobileRuntime } from '@/runtime';
 import { GuideProvider, OverlayProvider, color } from '@/ui';
 
@@ -54,13 +57,17 @@ export default function RootLayout() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <OverlayProvider>
         <GuideProvider>
-          <StatusBar style="dark" />
-          <AdminModeFrame>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.mist }, animation: 'slide_from_right' }} />
-          </AdminModeFrame>
-          <GlobalBottomBar />
-          <FeatureRouteNotice />
-          <UpdateNotice />
+          <GuideTourProvider>
+            <StatusBar style="dark" />
+            <AdminModeFrame>
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.mist }, animation: 'slide_from_right' }} />
+            </AdminModeFrame>
+            <GlobalBottomBar />
+            <GuideOffer />
+            <WakingNotice />
+            <FeatureRouteNotice />
+            <UpdateNotice />
+          </GuideTourProvider>
         </GuideProvider>
       </OverlayProvider>
     </SafeAreaProvider>

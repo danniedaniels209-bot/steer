@@ -1,6 +1,10 @@
 /* Line icons (24x24, 1.75 stroke, round caps and joins), unified across all STEER screens. */
+import { Platform } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { color as C } from './tokens';
+
+/* Decorative icons are hidden from screen readers; browsers take aria-hidden, phones take accessible={false}. */
+const ICON_A11Y = Platform.OS === 'web' ? ({ 'aria-hidden': true } as object) : { accessible: false };
 
 export const ICON_PATHS = {
  "wheel": "<circle cx=\"12\" cy=\"12\" r=\"9.6\"/><circle cx=\"12\" cy=\"12\" r=\"2.3\" fill=\"currentColor\"/><path d=\"M12 9.7V2.6M9.9 13.2 3.9 16.6M14.1 13.2l6 3.4\"/>",
@@ -111,5 +115,5 @@ export type IconName = keyof typeof ICON_PATHS;
 export function Icon({ name, size = 22, color = C.ink, strokeWidth = 1.75 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
   const body = ICON_PATHS[name].replace(/currentColor/g, color);
   const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-  return <SvgXml xml={xml} width={size} height={size} accessible={false} />;
+  return <SvgXml xml={xml} width={size} height={size} {...ICON_A11Y} />;
 }

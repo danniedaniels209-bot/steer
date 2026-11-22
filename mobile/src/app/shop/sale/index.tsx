@@ -2,7 +2,8 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
-import type { ShopProduct } from '@/api/shop';
+import type { ShopProduct, ShopSale } from '@/api/shop';
+import { NumberPad } from '@/features/numpad';
 import {
   AgCard,
   AgRow,
@@ -19,11 +20,13 @@ import {
 } from '@/lib/ag-ui';
 import { GoButton, TipTarget, color as C, font } from '@/ui';
 import { checkoutDockState } from '@/shop/checkoutDock';
+import { cartFromSale } from '@/shop/repeatSale';
 
 export default function SalePosScreen() {
   const { shop } = useSteerApis();
   const o = useOverlay();
   const [products, setProducts] = useState<ShopProduct[]>([]);
+  const [lastSale, setLastSale] = useState<ShopSale | null>(null);
   const [taxBps, setTaxBps] = useState(0);
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -38,10 +41,13 @@ export default function SalePosScreen() {
     void Promise.all([
       shop.listProducts().catch(() => []),
       shop.getProfile().catch(() => null),
-    ]).then(([prods, prof]) => {
+      shop.listSales().catch(() => []),
+    ]).then(([prods, prof, sales]) => {
       if (cancelled) return;
       setProducts(prods);
       if (prof?.tax_rate_bps) setTaxBps(Number(prof.tax_rate_bps));
+      setLastSale([...sales].filter((sale) => sale.status === 'completed')
+        .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0] ?? null);
     });
     return () => {
       cancelled = true;
@@ -88,6 +94,24 @@ export default function SalePosScreen() {
       setTaxBps(Number(profile?.tax_rate_bps ?? 0));
     }).catch((error: unknown) => o.toast(describeDataError(error).message))
       .finally(() => setRefreshing(false));
+  };
+
+  const restoreLastSale = () => {
+    const previousCart = cartFromSale(lastSale, products);
+    const count = Object.keys(previousCart).length;
+    if (!count) return o.toast('The last sale has no items available in stock');
+    setCart(previousCart);
+    o.toast(`${count} ${count === 1 ? 'product' : 'products'} added from the last sale`);
+  };
+
+  const editQuantity = (product: ShopProduct, quantity: number) => {
+    o.sheet(`${product.name} quantity`, (close) => <QuantityPad initial={quantity} close={close}
+      onSave={(next) => setCart((current) => {
+        const updated = { ...current };
+        if (next > 0) updated[product.id] = next;
+        else delete updated[product.id];
+        return updated;
+      })} />);
   };
 
   const handleBarcodeSubmit = () => {
@@ -194,6 +218,7 @@ export default function SalePosScreen() {
       >
         <PillTray
           items={[
+            { label: 'Same as last time', disabled: !(lastSale?.lines?.length || lastSale?.items?.length), onPress: restoreLastSale },
             { label: 'Hold cart', onPress: () => void holdCurrentCart() },
             {
               label: 'More',
@@ -308,9 +333,10 @@ export default function SalePosScreen() {
                     >
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 16, color: C.ink }}>−</Text>
                     </Pressable>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, minWidth: 20, textAlign: 'center', color: C.ink }}>
-                      {qty}
-                    </Text>
+                    <Pressable onPress={() => editQuantity(p, qty)} accessibilityRole="button"
+                      accessibilityLabel={`Set quantity for ${p.name}`} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 15, textAlign: 'center', color: C.ink }}>{qty}</Text>
+                    </Pressable>
                     <Pressable
                       onPress={() => setQty(p.id, 1)}
                       accessibilityRole="button"
@@ -444,4 +470,15 @@ export default function SalePosScreen() {
       />
     </AgScreen>
   );
+}
+
+function QuantityPad({ initial, onSave, close }: { initial: number; onSave: (quantity: number) => void; close: () => void }) {
+  const [value, setValue] = useState(String(initial));
+  return <View style={{ gap: 12 }}>
+    <NumberPad kind="quantity" label="Quantity" value={value} onChange={setValue} />
+    <GoButton label="Set quantity" onPress={() => {
+      const quantity = Number(value);
+      if (Number.isFinite(quantity) && quantity >= 0) { onSave(quantity); close(); }
+    }} disabled={!value} />
+  </View>;
 }

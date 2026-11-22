@@ -18,6 +18,9 @@ import { StrikeText, TaskCheck, color as C, font } from '@/ui';
 
 const TABS = ['All', "STEER's", 'Mine'] as const;
 
+/** The engine marks tasks STEER created with source 'agent' (older ones may say 'steer'). */
+const bySteer = (source?: string | null) => source === 'agent' || source === 'steer';
+
 export default function PlanTodoSheetScreen() {
   const { plan } = useSteerApis();
   const o = useOverlay();
@@ -43,8 +46,8 @@ export default function PlanTodoSheetScreen() {
 
   const rows = tasks.filter((t) => {
     if (hideDone && t.status === 'done') return false;
-    if (tab === "STEER's") return t.source === 'steer';
-    if (tab === 'Mine') return t.source !== 'steer';
+    if (tab === "STEER's") return bySteer(t.source);
+    if (tab === 'Mine') return !bySteer(t.source);
     return true;
   });
 
@@ -107,7 +110,7 @@ export default function PlanTodoSheetScreen() {
 
         <View style={{ gap: 6 }}>
           {rows.length > 0 ? (
-            rows.slice(0, 6).map((t) => {
+            rows.map((t) => {
               const done = t.status === 'done';
               return (
                 <View
@@ -126,10 +129,10 @@ export default function PlanTodoSheetScreen() {
                     style={{
                       fontFamily: font.bodySemi,
                       fontSize: 12,
-                      color: t.source === 'steer' ? C.orangeInk : C.ink3,
+                      color: bySteer(t.source) ? C.orangeInk : C.ink3,
                     }}
                   >
-                    {t.source === 'steer' ? 'STEER' : 'Mine'}
+                    {bySteer(t.source) ? 'STEER' : 'Mine'}
                   </Text>
                 </View>
               );

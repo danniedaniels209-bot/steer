@@ -58,18 +58,26 @@ function StateBody<T>({ state, retry, empty, children }: { state: ReturnType<typ
 function EmailInbox() {
   const messages = useEngine((api) => emailApi.messages(api).then((x) => x.messages), []);
   const accounts = useEngine((api) => emailApi.accounts(api).then((x) => x.accounts), []);
-  const [query, setQuery] = useState(''); const [filter, setFilter] = useState('All'); const overlay = useOverlay();
-  const visible = useMemo(() => messages.state === 'ok' ? messages.data.filter((m) => (!query || `${m.subject || ''} ${m.sender || ''} ${m.summary || ''}`.toLowerCase().includes(query.toLowerCase())) && (filter !== 'Follow-up' || m.needs_reply)) : [], [messages, query, filter]);
   const account = accounts.state === 'ok' ? accounts.data[0] : undefined;
+  const [query, setQuery] = useState(''); const [filter, setFilter] = useState('All'); const overlay = useOverlay();
+  const [syncing, setSyncing] = useState(false);
+  const syncInbox = async () => {
+    if (!account || syncing) return;
+    setSyncing(true);
+    try { await call((api) => emailApi.sync(api, account.id)); messages.reload(); overlay.toast('Inbox synced'); }
+    catch (e) { overlay.toast(e instanceof Error ? e.message : 'Sync failed'); }
+    finally { setSyncing(false); }
+  };
+  const visible = useMemo(() => messages.state === 'ok' ? messages.data.filter((m) => (!query || `${m.subject || ''} ${m.sender || ''} ${m.summary || ''}`.toLowerCase().includes(query.toLowerCase())) && (filter !== 'Follow-up' || m.needs_reply)) : [], [messages, query, filter]);
   return <ScreenShell bg="email" dock={<View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1}}><Btn label="Compose" onPress={()=>router.push('/compose' as never)} /></View><Pressable accessibilityRole="button" accessibilityLabel="Manage inbox" onPress={()=>router.push('/email/setup' as never)} style={{minHeight:60,borderRadius:32,paddingHorizontal:18,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,.78)',borderWidth:1,borderColor:'#fff'}}><Text style={type.rowTitle} numberOfLines={1}>{account?'Manage inbox':'Connect inbox'}</Text></Pressable></View>}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><TitleTop title="Inbox" backTo="/(tabs)/chat" right={<Text style={type.label}>{account ? 'CONNECTED' : 'SETUP'}</Text>} /></View>
     <View style={{ paddingHorizontal: 4 }}>
       <TipTarget tip={{key:'email-inbox',title:'Your connected inbox',text:'Search messages here. STEER shows only messages returned by your connected inbox.'}}><TypingInput accessibilityLabel="Search emails" placeholder="Search emails" value={query} onChangeText={setQuery} style={{ marginTop: 6, borderRadius: 28, minHeight: 50, paddingHorizontal: 18, backgroundColor: 'rgba(255,255,255,.6)', borderWidth: 1, borderColor: '#fff', color: C.ink, fontFamily: font.body }} /></TipTarget>
       <Chips>{['All','Unread','Follow-up'].map((f) => <Chip key={f} label={f} selected={filter === f} onPress={() => setFilter(f)} />)}</Chips>
-      {filter === 'Unread' ? <EmptyState icon="mail" title="Unread status isn't available" text="The email API does not track whether a message has been read." /> : <StateBody state={messages} retry={messages.reload} empty={{ icon:'mail', title:'No emails yet', text:account ? 'Sync this inbox to see messages from your connected account.' : 'Connect an inbox, then sync to see its messages.', action:account ? 'Sync inbox' : undefined, onAction:async()=>{try{await call((api)=>emailApi.sync(api,account?.id));messages.reload();overlay.toast('Inbox sync started');}catch(e){overlay.toast(e instanceof Error?e.message:'Sync failed');}} }}>
+      {filter === 'Unread' ? <EmptyState icon="mail" title="Unread status isn't available" text="The email API does not track whether a message has been read." /> : <StateBody state={messages} retry={messages.reload} empty={{ icon:'mail', title:'No emails yet', text:account ? 'Sync this inbox to see messages from your connected account.' : 'Connect an inbox, then sync to see its messages.', action:account ? 'Sync inbox' : undefined, onAction:syncInbox }}>
         {(rows) => visible.length ? visible.map((m) => <Lift key={m.id}><Action title={m.subject || '(no subject)'} sub={`${m.sender || 'Unknown sender'} · ${ago(m.received_at)}${m.summary ? ` · ${m.summary}` : ''}`} icon="mail" onPress={() => router.push(`/email/${encodeURIComponent(m.thread_id || m.id)}` as never)} /></Lift>) : <EmptyState icon="mail" title="No matching messages" text="Try another search or filter." />}
       </StateBody>}
-      <View style={{ marginTop: 14, flexDirection:'row', gap:12 }}><Pressable accessibilityRole="button" onPress={async()=>{if(!account){router.push('/email/setup' as never);return;} try{await call((api)=>emailApi.sync(api,account.id));overlay.toast('Inbox synced');messages.reload();}catch(e){overlay.toast(e instanceof Error?e.message:'Sync failed');}}} style={{ padding:14 }}><Text style={type.rowTitle}>↻ Sync now</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>router.push('/email/sending' as never)} style={{ padding:14 }}><Text style={type.rowTitle}>Sending status</Text></Pressable></View>
+      {account ? <Pressable accessibilityRole="button" accessibilityState={{ disabled: syncing, busy: syncing }} disabled={syncing} onPress={() => void syncInbox()} style={{ marginTop: 14, padding: 14, opacity: syncing ? 0.6 : 1 }}><Text style={type.rowTitle}>{syncing ? 'Syncing inbox…' : 'Sync inbox'}</Text></Pressable> : null}
     </View>
   </ScreenShell>;
 }

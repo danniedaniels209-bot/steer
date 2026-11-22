@@ -2,19 +2,17 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ExpenseRecord, FinanceBill, FinanceBudget, FinanceReport } from '@/api/money';
+import { HubTiles } from '@/features/hubs/HubTiles';
 import {
   AgCard,
   AgRow,
   AgScreen,
   FormSheetBody,
   MetricsCard,
-  NAIRA,
-  PillTray,
   formatNairaCents,
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
-import { TipTarget } from '@/ui';
 
 export default function MoneyRootScreen() {
   const { money } = useSteerApis();
@@ -23,18 +21,17 @@ export default function MoneyRootScreen() {
   const [budgets, setBudgets] = useState<FinanceBudget[]>([]);
   const [bills, setBills] = useState<FinanceBill[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [available, setAvailable] = useState({ budgets: false, bills: false, expenses: false });
 
   const loadAll = useCallback(() => {
-    void Promise.all([
-      money.report().catch(() => null),
-      money.listBudgets().catch(() => []),
-      money.listBills().catch(() => []),
-      money.listExpenses().catch(() => []),
+    void Promise.allSettled([
+      money.report(), money.listBudgets(), money.listBills(), money.listExpenses(),
     ]).then(([r, bu, bi, ex]) => {
-      setReport(r);
-      setBudgets(bu);
-      setBills(bi);
-      setExpenses(ex);
+      if (r.status === 'fulfilled') setReport(r.value);
+      if (bu.status === 'fulfilled') setBudgets(bu.value);
+      if (bi.status === 'fulfilled') setBills(bi.value);
+      if (ex.status === 'fulfilled') setExpenses(ex.value);
+      setAvailable({ budgets: bu.status === 'fulfilled', bills: bi.status === 'fulfilled', expenses: ex.status === 'fulfilled' });
     });
   }, [money]);
 
@@ -42,13 +39,14 @@ export default function MoneyRootScreen() {
     loadAll();
   }, [loadAll]);
 
-  const incomeCents = report?.income_cents ?? report?.total_income_cents ?? 0;
-  const expenseCents = report?.expense_cents ?? report?.total_expense_cents ?? 0;
-  const netCents = report?.net_savings_cents ?? incomeCents - expenseCents;
+  const incomeCents = report ? report.income_cents ?? report.total_income_cents ?? 0 : null;
+  const expenseCents = report ? report.expense_cents ?? report.total_expense_cents ?? 0 : null;
+  const netCents = report ? report.net_savings_cents ?? (incomeCents ?? 0) - (expenseCents ?? 0) : null;
+  const moneyValue = (cents: number | null) => cents == null ? '—' : formatNairaCents(cents);
   const rateText =
     report?.savings_rate_pct != null
       ? `${Math.round(Number(report.savings_rate_pct))}%`
-      : incomeCents > 0
+      : incomeCents != null && incomeCents > 0 && netCents != null
         ? `${Math.round((netCents / incomeCents) * 100)}%`
         : '—';
 
@@ -110,117 +108,41 @@ export default function MoneyRootScreen() {
       tab="today"
       backTo="/"
       headline={['Money', 'this month.']}
-      ctaLabel="Log expense"
-      onCtaPress={() => router.navigate('/money/expense' as never)}
     >
-      <MetricsCard
-        items={[
-          { label: 'Income', value: formatNairaCents(incomeCents) },
-          { label: 'Expenses', value: formatNairaCents(expenseCents) },
-        ]}
-      />
+      <HubTiles items={[
+        { icon: 'plus', label: 'Add expense or income', onPress: () => router.navigate('/money/expense' as never) },
+        { icon: 'chart', label: 'This month', onPress: () => o.sheet('This month', () => <MetricsCard items={[
+          { label: 'Income', value: moneyValue(incomeCents) },
+          { label: 'Expenses', value: moneyValue(expenseCents) },
+          { label: 'Net savings', value: moneyValue(netCents) },
+        ]} />) },
+        { icon: 'wallet', label: 'Budget', onPress: openBudgetSheet },
+        { icon: 'calc', label: 'Calculators', onPress: () => router.navigate('/calculators' as never) },
+      ]} />
 
-      <MetricsCard
-        items={[
-          { label: 'Net savings', value: formatNairaCents(netCents) },
-          { label: 'Savings rate', value: rateText },
-        ]}
-      />
+      <MetricsCard items={[
+        { label: 'Income', value: moneyValue(incomeCents) },
+        { label: 'Expenses', value: moneyValue(expenseCents) },
+        { label: 'Net savings', value: moneyValue(netCents) },
+        { label: 'Savings rate', value: rateText },
+      ]} />
 
-      <TipTarget
-        tip={{
-          key: 's32-budgets',
-          title: 'Set monthly limits',
-          text: 'Track spending against category budgets in Naira.',
-        }}
-      >
-        <AgCard title="Budgets">
-          {budgets.length > 0 ? (
-            budgets.slice(0, 3).map((b, idx) => (
-              <AgRow
-                key={b.id ?? b.category ?? String(idx)}
-                first={idx === 0}
-                icon="wallet"
-                title={b.category}
-                sub="Monthly limit"
-                value={formatNairaCents(b.limit_cents ?? Math.round((b.monthly_limit ?? 0) * 100))}
-                onPress={openBudgetSheet}
-              />
-            ))
-          ) : (
-            <AgRow
-              first
-              icon="wallet"
-              title="Groceries · Rent · Fuel"
-              sub="Set category budgets"
-              value={`${NAIRA}0`}
-              onPress={openBudgetSheet}
-            />
-          )}
-          <AgRow
-            icon="piggy"
-            title="Total"
-            sub={budgets.length > 0 ? `${budgets.length} category budget(s)` : 'No budgets set'}
-            value={formatNairaCents(budgetTotalCents)}
-          />
-        </AgCard>
-      </TipTarget>
-
-      <AgCard>
-        {bills.length > 0 ? (
-          bills.slice(0, 3).map((bi, idx) => (
-            <AgRow
-              key={bi.id}
-              first={idx === 0}
-              icon="cal"
-              title={bi.name}
-              sub={`Due ${bi.next_due_at || '—'} · ${bi.cadence || 'monthly'}`}
-              value={formatNairaCents(bi.amount_cents ?? Math.round((bi.amount ?? 0) * 100))}
-              onPress={openBillSheet}
-            />
-          ))
-        ) : (
-          <AgRow
-            first
-            icon="cal"
-            title="No bills due"
-            sub="Upcoming subscriptions appear here."
-            onPress={openBillSheet}
-          />
-        )}
-      </AgCard>
-
-      <AgCard>
-        {expenses.length > 0 ? (
-          expenses.slice(0, 4).map((tx, idx) => (
-            <AgRow
-              key={tx.id}
-              first={idx === 0}
-              icon="receipt"
-              title={tx.merchant || tx.category || 'Transaction'}
-              sub={`${tx.category || 'General'} · ${tx.spent_at || tx.created_at || '—'}`}
-              value={formatNairaCents(tx.amount_cents ?? Math.round((tx.amount ?? 0) * 100))}
-            />
-          ))
-        ) : (
-          <AgRow
-            first
-            icon="receipt"
-            title="No transactions"
-            sub="Income and expenses appear here."
-          />
-        )}
-      </AgCard>
-
-      <PillTray
-        items={[
-          { label: 'Import bank CSV', disabled: true, onPress: () => {} },
-          {
-            label: 'Calculators and decisions',
-            onPress: () => router.navigate('/calculators' as never),
-          },
-        ]}
-      />
-    </AgScreen>
+      <AgCard title="More">
+        <AgRow first icon="wallet" title="Monthly budgets"
+          sub={!available.budgets ? 'Budgets unavailable right now' : budgets.length ? `${budgets.length} set · ${formatNairaCents(budgetTotalCents)} total limit` : 'No budgets set yet'}
+          onPress={openBudgetSheet} />
+        <AgRow icon="cal" title="Add a recurring bill"
+          sub={!available.bills ? 'Bills unavailable right now' : bills.length ? `${bills.length} bills saved` : 'No bills saved yet'} onPress={openBillSheet} />
+        <AgRow icon="receipt" title="Recent transactions"
+          sub={!available.expenses ? 'Transactions unavailable right now' : expenses.length ? `${expenses.length} recorded` : 'No transactions yet'}
+          onPress={() => o.sheet('Recent transactions', () => <AgCard>
+            {expenses.length ? expenses.slice(0, 8).map((tx, index) => <AgRow key={tx.id}
+              first={index === 0} icon="receipt" title={tx.merchant || tx.category || 'Transaction'}
+              sub={`${tx.category || 'General'} · ${tx.spent_at || tx.created_at || 'No date'}`}
+              value={formatNairaCents(tx.amount_cents ?? Math.round((tx.amount ?? 0) * 100))} />)
+              : <AgRow first icon="receipt" title={available.expenses ? 'No transactions yet' : 'Transactions unavailable right now'}
+                sub={available.expenses ? 'Add an expense or income to begin.' : 'Try again when STEER is connected.'} />}
+          </AgCard>)} />
+      </AgCard>    </AgScreen>
   );
 }

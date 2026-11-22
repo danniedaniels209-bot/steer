@@ -31,6 +31,7 @@ export default function FlashcardReviewScreen() {
   const [doneCount, setDoneCount] = useState(0);
   const [goodCount, setGoodCount] = useState(0);
   const [nextInterval, setNextInterval] = useState('—');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     void learn.listCards().then(setCards).catch(() => {});
@@ -43,7 +44,7 @@ export default function FlashcardReviewScreen() {
       o.toast('No active flashcard to read');
       return;
     }
-    const text = revealed ? active.back : active.front;
+    const text = (revealed ? active.back : active.front).slice(0, 3800);
     try {
       Speech.stop();
       Speech.speak(text);
@@ -53,19 +54,24 @@ export default function FlashcardReviewScreen() {
   };
 
   const rateCard = async (quality: number) => {
+    if (submitting) return;
     if (!active) {
       o.toast('Add cards in Study decks first');
       return;
     }
+    setSubmitting(true);
     try {
       const res = await learn.reviewCard(active.id, quality);
       setDoneCount((d) => d + 1);
       if (quality >= 3) setGoodCount((g) => g + 1);
-      setNextInterval(res.next_interval_days != null ? `${res.next_interval_days} day(s)` : 'Scheduled');
+      const interval = res.interval_days ?? res.next_interval_days;
+      setNextInterval(interval != null ? `${interval} day(s)` : 'Scheduled');
       setIdx((i) => i + 1);
       setRevealed(false);
     } catch (e) {
       o.toast(describeDataError(e).message);
+    } finally {
+      setSubmitting(false);
     }
   };
 

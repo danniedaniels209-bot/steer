@@ -90,12 +90,19 @@ export class MakeApi {
     return rows.map((r) => r.payload as unknown as ContentDraftRecord);
   }
 
-  repurposeContent(input: { text: string; voice?: string; platform?: string }): Promise<FeatureToolResponse> {
+  draftContent(input: { kind: string; brief: string; platform?: string; variants?: number }): Promise<FeatureToolResponse> {
+    return this.api.request('/v1/content/draft', { method: 'POST', body: input });
+  }
+
+  repurposeContent(input: { item_id?: string; platforms?: string[]; text?: string; voice?: string; platform?: string }): Promise<FeatureToolResponse> {
     return this.api.request('/v1/content/repurpose', { method: 'POST', body: input });
   }
 
-  splitThread(input: { text: string; max_posts?: number }): Promise<FeatureToolResponse> {
-    return this.api.request('/v1/content/thread', { method: 'POST', body: input });
+  splitThread(input: { text: string; per_post?: number; max_posts?: number }): Promise<FeatureToolResponse> {
+    const body: Record<string, unknown> = { text: input.text };
+    if (input.per_post != null) body.per_post = input.per_post;
+    else if (input.max_posts != null) body.max_posts = input.max_posts;
+    return this.api.request('/v1/content/thread', { method: 'POST', body });
   }
 
   planContentCalendar(input: { topic: string; days?: number; voice?: string }): Promise<FeatureToolResponse> {
@@ -158,14 +165,42 @@ export class MakeApi {
   async searchDocuments(query: string): Promise<LibraryDocument[]> {
     const q = query.trim();
     if (!q) return this.listDocuments();
-    const res = await this.api.request<{ documents?: LibraryDocument[]; results?: LibraryDocument[] } | LibraryDocument[]>(
-      `/v1/documents/search?q=${encodeURIComponent(q)}`,
-    );
-    return Array.isArray(res) ? res : (res.documents ?? res.results ?? []);
+    const res = await this.api.request<
+      | {
+          documents?: LibraryDocument[];
+          results?: LibraryDocument[];
+          hits?: { document_id?: string; id?: string; filename?: string; content?: string }[];
+        }
+      | LibraryDocument[]
+    >(`/v1/documents/search?q=${encodeURIComponent(q)}`);
+    if (Array.isArray(res)) return res;
+    if (res.documents) return res.documents;
+    if (res.results) return res.results;
+    if (res.hits) {
+      const seen = new Set<string>();
+      const out: LibraryDocument[] = [];
+      for (const h of res.hits) {
+        const id = h.document_id || h.id || '';
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        out.push({
+          id,
+          document_id: id,
+          filename: h.filename || 'Document',
+          title: h.filename || 'Document',
+        });
+      }
+      return out;
+    }
+    return [];
   }
 
   getDocument(documentId: string): Promise<LibraryDocument> {
     return this.api.request(`/v1/documents/${encodeURIComponent(documentId)}`);
+  }
+
+  getDocumentText(documentId: string): Promise<string> {
+    return this.api.request(`/v1/documents/${encodeURIComponent(documentId)}/content`, { responseType: 'text' });
   }
 
   createDocumentRecord(input: UploadDocumentInput): Promise<LibraryDocument> {
@@ -210,7 +245,7 @@ export class MakeApi {
 
   async listOrFallbackDrafts(override?: OfflineContext): Promise<ContentDraftRecord[]> {
     try {
-      const res = await this.api.request<{ drafts?: ContentDraftRecord[] } | ContentDraftRecord[]>('/v1/messages/drafts');
+      const res = await this.api.request<{ drafts?: ContentDraftRecord[] } | ContentDraftRecord[]>('/v1/content/items');
       return Array.isArray(res) ? res : (res.drafts ?? []);
     } catch (error) {
       if (error instanceof NetworkUnavailable && this.activeOffline(override)) {

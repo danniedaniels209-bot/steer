@@ -26,7 +26,7 @@ export const careApi = {
   workspace: (api: ApiClient, id: string) => api.request<CareWorkspace>(`/v1/support/workspaces/${q(id)}`),
   createWorkspace: (api: ApiClient, body: Record<string, unknown>) => api.request<CareWorkspace>('/v1/support/workspaces', { method: 'POST', body }),
   updateWorkspace: (api: ApiClient, id: string, body: Record<string, unknown>) => api.request<CareWorkspace>(`/v1/support/workspaces/${q(id)}`, { method: 'PATCH', body }),
-  tickets: (api: ApiClient, id: string) => api.request<CareTicket[]>(`/v1/support/workspaces/${q(id)}/tickets`),
+  tickets: (api: ApiClient, id: string) => api.request<CareTicket[]>(`/v1/support/workspaces/${q(id)}/tickets?status=all`),
   escalations: (api: ApiClient, id: string) => api.request<CareEscalation[]>(`/v1/support/workspaces/${q(id)}/escalations`),
   ticket: (api: ApiClient, ws: string, id: string) => api.request<CareTicket>(`/v1/support/workspaces/${q(ws)}/tickets/${q(id)}`),
   reply: (api: ApiClient, ws: string, id: string, body: string, internal: boolean) => api.request<{ delivered?: boolean }>(`/v1/support/workspaces/${q(ws)}/tickets/${q(id)}/reply`, { method: 'POST', body: { body, internal } }),

@@ -47,7 +47,11 @@ export default function BatchesScreen() {
         submitLabel="Create promotion"
         close={close}
         onSubmit={async (vals) => {
-          await shop.createPromotion({ name: vals.name ?? '', discount_pct: Number(vals.discount_pct) });
+          await shop.createPromotion({
+            title: vals.name ?? '',
+            kind: 'pct_off',
+            discount_value: Number(vals.discount_pct),
+          });
           o.toast('Promotion created');
         }}
       />
@@ -105,7 +109,7 @@ export default function BatchesScreen() {
               icon="box"
               title={b.product_name || b.product_id}
               sub={`Lot ${b.batch_code || '—'} · Expiry ${b.expires_at || '—'}`}
-              value={`${b.qty ?? 0} remaining`}
+              value={`${b.qty_remaining ?? b.qty ?? 0} remaining`}
             />
           ))
         ) : (

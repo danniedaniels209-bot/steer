@@ -93,6 +93,8 @@ export interface OpportunityItem {
   id: string;
   title: string;
   organization?: string | null;
+  source?: string | null;
+  score?: number | null;
   deadline?: string | null;
   url?: string | null;
   status?: 'saved' | 'applying' | 'applied' | 'dismissed' | string;
@@ -106,6 +108,13 @@ export interface OpportunityWatch {
 }
 
 /** Data layer for Area 4: Plan & Tasks (10 screens: N39, O-PLAN, S42, S15, S44, S45, N04, N05, N06, S47) with OfflineStore integration for tasks, calendar, habits, habit_logs, briefings. */
+/** The engine stores task priority as 1 (low) to 3 (high/urgent); words used by screens are mapped here. */
+export function taskPriority(p: CreateTaskInput['priority']): number | undefined {
+  if (p == null) return undefined;
+  if (typeof p === 'number') return Math.min(3, Math.max(1, Math.round(p)));
+  return p === 'low' ? 1 : p === 'medium' ? 2 : 3;
+}
+
 export class PlanApi {
   constructor(
     private readonly api: ApiClient,
@@ -146,7 +155,7 @@ export class PlanApi {
     const body = {
       title: input.title.trim(),
       notes: input.notes,
-      priority: input.priority,
+      priority: taskPriority(input.priority),
       due_at: input.due_at,
     };
     try {
@@ -252,8 +261,10 @@ export class PlanApi {
     return this.api.request(`/v1/calendar/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' });
   }
 
-  findFreeSlots(): Promise<JsonObject> {
-    return this.api.request('/v1/calendar/free');
+  /** Open time in the next 24 hours (the engine requires a window; it answers { free_slots: [...] }). */
+  findFreeSlots(hours = 24, minMinutes = 30): Promise<{ free_slots?: { starts_at: string; ends_at: string; duration_minutes?: number }[] }> {
+    const start = new Date(), end = new Date(start.getTime() + hours * 3_600_000);
+    return this.api.request(`/v1/calendar/free?start_at=${encodeURIComponent(start.toISOString())}&end_at=${encodeURIComponent(end.toISOString())}&min_minutes=${minMinutes}`);
   }
 
   checkLeaveNow(body: JsonObject = {}): Promise<JsonObject> {
@@ -310,7 +321,7 @@ export class PlanApi {
           table: 'habit_logs',
           rowId: logId,
           op: 'upsert',
-          payload: { id: logId, habit_id: habitId, logged_at: new Date().toISOString() },
+          payload: (() => { const now = new Date().toISOString(); return { id: logId, habit_id: habitId, logged_at: now, completed_at: now, period_key: now.slice(0, 10) }; })(),
         });
         return queued.payload;
       }
@@ -344,7 +355,7 @@ export class PlanApi {
   }
 
   async listOpportunities(): Promise<OpportunityItem[]> {
-    const res = await this.api.request<{ opportunities?: OpportunityItem[] } | OpportunityItem[]>('/v1/opportunities');
+    const res = await this.api.request<{ opportunities?: OpportunityItem[] } | OpportunityItem[]>('/v1/opportunities?status=all&limit=200');
     return Array.isArray(res) ? res : (res.opportunities ?? []);
   }
 

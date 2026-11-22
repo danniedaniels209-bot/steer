@@ -55,7 +55,7 @@ export function sessionScope(session: Session): string {
 }
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
-type RequestOptions = { method?: string; body?: unknown; multipart?: FormData; expectedScope?: string; timeoutMs?: number; signal?: AbortSignal; responseType?: 'mp3' };
+type RequestOptions = { method?: string; body?: unknown; multipart?: FormData; expectedScope?: string; timeoutMs?: number; signal?: AbortSignal; responseType?: 'mp3' | 'text' };
 
 /** The server sleeps when idle (free tier), so the first call after a quiet spell may wait for a cold start. */
 export interface WakeOptions {
@@ -261,7 +261,7 @@ export class ApiClient {
     const response = await this.send(path, this.timed({ method: 'POST', body }, cold));
     this.assertEpoch(epoch);
     if (!response.ok) throw await this.rejected(response, epoch);
-    const data = await response.json() as AuthResponse;
+    const data = utcTimes(await response.json()) as AuthResponse;
     if (!data.user?.id || !data.access_token || !data.refresh_token) throw new Error('Invalid sign-in response');
     const session: Session = { ...data, serverUrl: this.serverUrl };
     await this.save(session, epoch);
@@ -375,6 +375,8 @@ export class ApiClient {
       const bytes = new Uint8Array(await readAudioBytes(response, options.signal));
       if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new Error('Invalid speech audio size');
       data = bytes as T;
+    } else if (options.responseType === 'text') {
+      data = (response.status === 204 ? '' : await response.text()) as T;
     } else data = response.status === 204 ? undefined as T : utcTimes(await response.json()) as T;
     this.assertEpoch(epoch);
     if (options.signal?.aborted) throw new Error('Voice request cancelled');

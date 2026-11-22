@@ -27,8 +27,9 @@ export default function JoinClassroomScreen() {
       return;
     }
     try {
-      await learn.joinShare(code, displayName.trim() || undefined);
-      o.toast('Joined classroom');
+      const res = await learn.joinShare(code, displayName.trim() || undefined);
+      const status = (res as { status?: string }).status;
+      o.toast(status === 'pending' ? 'Join request sent — waiting for teacher approval' : 'Joined classroom');
     } catch (e) {
       o.toast(describeDataError(e).message);
     }
@@ -41,7 +42,7 @@ export default function JoinClassroomScreen() {
       backTo="/learn"
       headline={['Join a', 'classroom.']}
       ctaLabel="Join classroom"
-      onCtaPress={() => void handleJoin()}
+      onCtaPress={handleJoin}
     >
       <AgCard>
         <AgRow

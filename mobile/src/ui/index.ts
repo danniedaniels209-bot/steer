@@ -13,7 +13,7 @@ export { GuideProvider, useGuide, TipTarget, PLACES, type Tip } from './Guide';
 export { EmptyState, OfflineState, ErrorState, Skeleton, Lift } from './State';
 export { useReducedMotion, motion } from './motion';
 export { useEngine, DataView, call, engine, ago, dayGroup, humanize, dataOf, LoadNote, dash, type Load } from './data';
-export { Field, ToggleRow, Segmented, TextLink, PasswordRules } from './Form';
+export { Field, LocalField, ToggleRow, Segmented, TextLink, PasswordRules } from './Form';
 export { BigTop, BackTitle, SectionLabel, Pill, OverdueChip, SmallButton, RowCard, Stats } from './Parts';
 export { TypedName, PageStreak, RiseIn, Wordmark, StepIn, afterHeadline } from './OnboardingMotion';
 export { TypingInput, type TypingInputProps } from './TypingInput';

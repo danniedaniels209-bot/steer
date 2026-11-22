@@ -75,6 +75,7 @@ export default function LearningGoalScreen() {
             url: vals.url || undefined,
           });
           o.toast('Resource added');
+          load();
         }}
       />
     ));
@@ -95,9 +96,15 @@ export default function LearningGoalScreen() {
   };
 
   const daysLeft =
-    goal?.deadline != null
-      ? String(Math.max(0, Math.ceil((new Date(goal.deadline).getTime() - nowMs) / 86400000)))
-      : '—';
+    goal?.days_left != null
+      ? String(goal.days_left)
+      : goal?.deadline != null
+        ? String(Math.max(0, Math.ceil((new Date(goal.deadline).getTime() - nowMs) / 86400000)))
+        : '—';
+
+  const prog = goal?.progress;
+  const milestones = goal?.plan?.milestones ?? [];
+  const resources = goal?.resources ?? [];
 
   return (
     <AgScreen
@@ -106,7 +113,7 @@ export default function LearningGoalScreen() {
       backTo="/learn"
       headline={['Learning', 'goal.']}
       ctaLabel="Re-plan missed tasks"
-      onCtaPress={() => void handleReplan()}
+      onCtaPress={handleReplan}
     >
       <PillTray
         items={[
@@ -122,40 +129,68 @@ export default function LearningGoalScreen() {
           first
           icon="target"
           title={goal?.goal || goal?.title || 'Study goal'}
-          sub={`Deadline ${goal?.deadline || '—'} · Pace ${goal?.target_daily_minutes ? `${goal.target_daily_minutes} min/day` : '—'} · Days left ${daysLeft}`}
+          sub={`Deadline ${goal?.deadline ? String(goal.deadline).slice(0, 10) : '—'} · Pace ${goal?.target_daily_minutes ? `${goal.target_daily_minutes} min/day` : (prog?.pace || '—')} · Days left ${daysLeft}`}
           onPress={openCreateGoal}
         />
       </AgCard>
 
       <MetricsCard
         items={[
-          { label: 'Progress', value: '—' },
-          { label: 'Milestones', value: '0' },
-          { label: 'Done', value: '0' },
-          { label: 'Overdue', value: '0' },
+          { label: 'Progress', value: prog?.completion_pct != null ? `${Math.round(prog.completion_pct)}%` : '—' },
+          { label: 'Milestones', value: String(prog?.total_tasks ?? milestones.length) },
+          { label: 'Done', value: String(prog?.completed_tasks ?? 0) },
+          { label: 'Overdue', value: String(prog?.overdue_tasks ?? 0) },
         ]}
       />
 
       <AgCard title="Today's study tasks">
-        <AgRow
-          first
-          icon="checkbox"
-          title="Task"
-          sub="Milestone —"
-          chev
-          onPress={() => router.navigate('/tasks' as never)}
-        />
+        {milestones.length > 0 ? (
+          milestones.slice(0, 5).map((m, idx) => (
+            <AgRow
+              key={`${m.title ?? idx}-${idx}`}
+              first={idx === 0}
+              icon="checkbox"
+              title={m.title || `Milestone ${idx + 1}`}
+              sub={`${m.date || 'Scheduled'} · ${m.status || 'open'}`}
+              chev
+              onPress={() => router.navigate('/tasks' as never)}
+            />
+          ))
+        ) : (
+          <AgRow
+            first
+            icon="checkbox"
+            title="Task"
+            sub="Milestone —"
+            chev
+            onPress={() => router.navigate('/tasks' as never)}
+          />
+        )}
       </AgCard>
 
       <AgCard title="Resources and timeline">
-        <AgRow
-          first
-          icon="book"
-          title="Resource"
-          sub="Book, document, website or video · Captions —"
-          chev
-          onPress={() => router.navigate('/learn/materials' as never)}
-        />
+        {resources.length > 0 ? (
+          resources.map((r, idx) => (
+            <AgRow
+              key={`${r.title ?? idx}-${idx}`}
+              first={idx === 0}
+              icon="book"
+              title={r.title || 'Resource'}
+              sub={r.url || r.kind || 'Study resource'}
+              chev
+              onPress={() => router.navigate('/learn/materials' as never)}
+            />
+          ))
+        ) : (
+          <AgRow
+            first
+            icon="book"
+            title="Resource"
+            sub="Book, document, website or video · Captions —"
+            chev
+            onPress={() => router.navigate('/learn/materials' as never)}
+          />
+        )}
         <AgRow
           icon="caption"
           title="Transcript"

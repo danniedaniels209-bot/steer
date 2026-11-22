@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Share, Text, View } from 'react-native';
 import type { ShopSale } from '@/api/shop';
 import {
   AgCard,
@@ -20,40 +20,52 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
   const { shop } = useSteerApis();
   const o = useOverlay();
   const [sale, setSale] = useState<ShopSale | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   useEffect(() => {
     if (sale?.created_at && Date.now() - new Date(sale.created_at).getTime() < 2 * 60_000) haptic.success();
   }, [sale?.id, sale?.created_at]);
 
-  useEffect(() => {
+  const loadSale = useCallback(() => {
     let cancelled = false;
     const promise = saleId
-      ? shop.getSale(saleId).catch(() => null)
-      : shop
-          .listSales()
-          .then((list) => list[0] ?? null)
-          .catch(() => null);
-    void promise.then((s) => {
-      if (!cancelled) setSale(s);
-    });
+      ? shop.getSale(saleId)
+      : shop.listSales().then((list) => list[0] ?? null);
+    void promise
+      .then((s) => {
+        if (!cancelled) { setLoadErr(null); setSale(s); }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadErr(describeDataError(e).message);
+      });
     return () => {
       cancelled = true;
     };
   }, [shop, saleId]);
+
+  useEffect(() => loadSale(), [loadSale]);
+
+  const saleLines = sale ? (sale.lines ?? sale.items ?? []) : [];
 
   const handleShare = () => {
     if (!sale) {
       o.toast('No receipt loaded');
       return;
     }
+    const itemsSummary = saleLines.map((it) => `${it.name || it.product_name || 'Item'} x${it.qty ?? 0}`).join(', ');
+    const summaryText = `Receipt ${sale.sale_number || sale.id}\nTotal: ${formatNairaCents(sale.total_cents ?? 0)}\nMethod: ${sale.payment_method || 'cash'}${itemsSummary ? `\nItems: ${itemsSummary}` : ''}`;
     o.confirm({
       title: 'Share receipt?',
       note: 'This leaves STEER. Check the receipt details.',
       lines: [
         ['Receipt', sale.sale_number || sale.id],
+        ['Items', itemsSummary || '—'],
         ['Total', formatNairaCents(sale.total_cents ?? 0)],
       ],
       confirm: 'Share receipt',
-      onConfirm: () => 'Receipt ready to share',
+      onConfirm: async () => {
+        await Share.share({ message: summaryText, title: `Receipt ${sale.sale_number || sale.id}` });
+        return 'Receipt shared';
+      },
     });
   };
 
@@ -71,7 +83,8 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
       ],
       confirm: 'Refund',
       onConfirm: async () => {
-        await shop.refundSale(sale.id);
+        await shop.refundSale(sale.id, { restock: true, refund_method: sale.payment_method || 'cash' });
+        loadSale();
         return 'Refund recorded';
       },
     });
@@ -84,10 +97,11 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
     }
     try {
       const rec = await shop.getSaleReceipt(sale.id);
+      const formatted = String((rec as { text_receipt?: string }).text_receipt ?? JSON.stringify(rec, null, 2));
       o.sheet('Thermal receipt', () => (
         <View style={{ marginTop: 12, gap: 8 }}>
-          <Text style={{ fontFamily: font.body, fontSize: 14, color: C.ink }}>
-            {JSON.stringify(rec, null, 2)}
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: C.ink }}>
+            {formatted}
           </Text>
         </View>
       ));
@@ -102,8 +116,9 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
       tab="shop"
       backTo="/shop"
       headline={['Sale history', 'and receipt.']}
+      sub={loadErr ?? undefined}
       ctaLabel="Print thermal receipt"
-      onCtaPress={() => void handlePrint()}
+      onCtaPress={handlePrint}
     >
       <PrintIn ready={!!sale}>
       <AgCard>
@@ -120,14 +135,14 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
       </AgCard>
 
       <AgCard title="Items">
-        {sale && (sale.items || []).length > 0 ? (
-          (sale.items ?? []).map((it, idx) => (
+        {sale && saleLines.length > 0 ? (
+          saleLines.map((it, idx) => (
             <AgRow
               key={it.product_id ?? String(idx)}
               first={idx === 0}
               icon="box"
               title={it.name || it.product_name || 'Item'}
-              sub={`Quantity ${it.qty ?? 0} · Unit price ${formatNairaCents(it.unit_price_cents ?? 0)} · Discount ${formatNairaCents(it.discount_cents ?? 0)}`}
+              sub={`Quantity ${it.qty ?? 0} · Unit price ${formatNairaCents(it.unit_price_cents ?? 0)} · Discount ${formatNairaCents(it.line_discount_cents ?? it.discount_cents ?? 0)}`}
               value={formatNairaCents(it.line_total_cents ?? 0)}
             />
           ))

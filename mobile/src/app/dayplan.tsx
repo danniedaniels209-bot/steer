@@ -3,9 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { HubTiles } from '@/features/hubs/HubTiles';
 import {
   AgCard,
-  AgIcon,
   AgRow,
   AgScreen,
   DarkGradientBar,
@@ -40,14 +40,15 @@ export default function DayPlanScreen() {
   const [dirty, setDirty] = useState(false);
   const [blocks, setBlocks] = useState<PlanBlock[]>([]);
   const [reminderCount, setReminderCount] = useState(0);
+  const [planLoad, setPlanLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void Promise.all([
-      plan.listTasks().catch(() => []),
-      plan.listEvents().catch(() => []),
-      plan.listSchedules().catch(() => []),
+      plan.listTasks(),
+      plan.listEvents(),
+      plan.listSchedules(),
     ]).then(([tks, evs, scs]) => {
       if (cancelled) return;
       const openTasks = tks.filter((t) => t.status !== 'done');
@@ -67,7 +68,8 @@ export default function DayPlanScreen() {
       ];
       setBlocks(merged);
       setReminderCount(scs.length);
-    });
+      setPlanLoad('ok');
+    }).catch(() => { if (!cancelled) setPlanLoad('error'); });
     return () => {
       cancelled = true;
     };
@@ -130,6 +132,15 @@ export default function DayPlanScreen() {
     { icon: 'layers', label: 'From routine', onPress: () => router.navigate('/me/routines' as never) },
   ];
 
+  const openTodayPlan = () => o.sheet("Today's plan", (close) => <AgCard>
+    {blocks.length ? blocks.slice(0, 6).map((block, index) => <AgRow key={`${block.href}-${index}`}
+      first={index === 0} icon={block.kind === 'Fixed' ? 'cal' : 'tasks'}
+      title={block.title} sub={block.meta} onPress={() => { close(); router.navigate(block.href as never); }} />)
+      : <AgRow first icon="cal" title={planLoad === 'loading' ? 'Checking your plan…' : planLoad === 'error' ? 'Plan unavailable right now' : 'Nothing planned yet'}
+        sub={planLoad === 'error' ? 'Tap to try again' : planLoad === 'ok' ? 'Add a focus block or choose a task below.' : 'Loading your tasks and events.'}
+        onPress={planLoad === 'error' ? () => setReloadKey((key) => key + 1) : undefined} />}
+  </AgCard>);
+
   const topBar = (
     <View
       style={{
@@ -187,9 +198,10 @@ export default function DayPlanScreen() {
         <Glass
           strong
           radius={24}
-          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+          style={{ minWidth: 48, minHeight: 48, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="dots" size={18} color={C.ink} />
+          <Icon name="dots" size={16} color={C.ink} />
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: C.ink3 }}>Menu</Text>
         </Glass>
       </Pressable>
 
@@ -232,6 +244,13 @@ export default function DayPlanScreen() {
       ctaLabel="Save plan"
       onCtaPress={() => void finishPlan(false)}
     >
+      <HubTiles items={[
+        { icon: 'today', label: "Today's plan", onPress: openTodayPlan },
+        { icon: 'tasks', label: 'Tasks', onPress: () => router.navigate('/tasks' as never) },
+        { icon: 'cal', label: 'Calendar', onPress: () => router.navigate('/plan/calendar' as never) },
+        { icon: 'listcheck', label: 'Habits', onPress: () => router.navigate('/plan/habits' as never) },
+      ]} />
+
       <TipTarget
         tip={{
           key: 'n39-focus',
@@ -252,7 +271,7 @@ export default function DayPlanScreen() {
 
       <DarkGradientBar
         icon="cal"
-        text={`${blocks.length} blocks · ${reminderCount} reminders · 0 alarms`}
+        text={planLoad === 'ok' ? `${blocks.length} blocks · ${reminderCount} reminders` : planLoad === 'loading' ? 'Checking your plan…' : 'Plan unavailable right now'}
         rightPill="To-do"
         onRightPress={() => router.navigate('/plan/todo' as never)}
       />
@@ -275,8 +294,9 @@ export default function DayPlanScreen() {
           <AgRow
             first
             icon="cal"
-            title="No blocks scheduled yet"
-            sub="Add from your tasks, calendar or ask STEER to suggest a plan."
+            title={planLoad === 'loading' ? 'Checking your plan…' : planLoad === 'error' ? 'Plan unavailable right now' : 'No blocks scheduled yet'}
+            sub={planLoad === 'error' ? 'Tap to try again' : planLoad === 'ok' ? "Add a focus block, like 'Morning stock check - 8:00 AM', or ask STEER to suggest a plan." : 'Loading your tasks and events.'}
+            onPress={planLoad === 'error' ? () => setReloadKey((key) => key + 1) : openFreeBlock}
           />
         </AgCard>
       )}
@@ -295,45 +315,10 @@ export default function DayPlanScreen() {
         />
       </TipTarget>
 
-      <AgCard title="+ Add block" tight>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {addGrid.map((item) => (
-            <Pressable
-              key={item.label}
-              onPress={item.onPress}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 62,
-                borderRadius: 12,
-                paddingHorizontal: 4,
-                paddingVertical: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 5,
-                backgroundColor: 'rgba(255,255,255,0.72)',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.92)',
-                opacity: pressed ? 0.72 : 1,
-              })}
-            >
-              <AgIcon name={item.icon} size={18} />
-              <Text
-                style={{
-                  fontFamily: font.bodySemi,
-                  fontSize: 11,
-                  lineHeight: 13,
-                  textAlign: 'center',
-                  color: C.ink,
-                }}
-                numberOfLines={2}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+      <AgCard title="More" tight>
+        {addGrid.map((item, index) => <AgRow key={item.label} first={index === 0}
+          icon={item.icon} title={item.label} onPress={item.onPress} />)}
+        <AgRow icon="bell" title="Reminders" onPress={() => router.navigate('/plan/reminders' as never)} />
       </AgCard>
     </AgScreen>
   );

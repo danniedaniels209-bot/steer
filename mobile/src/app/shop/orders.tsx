@@ -13,10 +13,11 @@ import {
 } from '@/lib/ag-ui';
 
 export default function CatalogueOrdersScreen() {
-  const { shop } = useSteerApis();
+  const { api, shop } = useSteerApis();
   const o = useOverlay();
   const [orders, setOrders] = useState<CatalogOrder[]>([]);
   const [filter, setFilter] = useState<'all' | 'pending' | 'fulfilled' | 'cancelled'>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     void shop.listCatalogOrders().then(setOrders).catch(() => {});
@@ -33,23 +34,41 @@ export default function CatalogueOrdersScreen() {
       ),
     [orders, filter],
   );
-  const selected = filtered[0] ?? null;
+  const selected = filtered.find((ord) => ord.id === selectedId) ?? filtered[0] ?? null;
 
   const handleReply = () => {
     if (!selected) {
       o.toast('No order selected');
       return;
     }
+    const orderRef = selected.order_code || selected.order_number || selected.id;
+    const recipient = selected.customer_email || selected.customer_phone || '';
+    if (!selected.customer_id && !recipient) {
+      o.toast('No customer contact on this order');
+      return;
+    }
     o.confirm({
       title: 'Draft customer reply?',
       note: 'Drafts a message for review before anything is sent.',
       lines: [
-        ['Order', selected.order_number || selected.id],
+        ['Order', orderRef],
         ['Customer', selected.customer_name || 'Customer'],
       ],
       confirm: 'Create draft',
       onConfirm: async () => {
-        await shop.draftShopMessage({ order_id: selected.id });
+        if (selected.customer_id) {
+          await shop.draftShopMessage({ recipient_type: 'customer', recipient_id: selected.customer_id });
+        } else {
+          await api.request('/v1/tools/message_draft/run', {
+            method: 'POST',
+            body: {
+              channel: selected.customer_email ? 'email' : 'telegram',
+              recipient,
+              subject: `Order ${orderRef}`,
+              body: `Hi ${selected.customer_name || 'there'}, an update regarding your catalogue order ${orderRef}.`,
+            },
+          });
+        }
         return 'Reply drafted';
       },
     });
@@ -63,7 +82,7 @@ export default function CatalogueOrdersScreen() {
     o.confirm({
       title: 'Cancel order?',
       note: 'This marks the catalogue order cancelled.',
-      lines: [['Order', selected.order_number || selected.id]],
+      lines: [['Order', selected.order_code || selected.order_number || selected.id]],
       confirm: 'Cancel order',
       onConfirm: async () => {
         await shop.cancelCatalogOrder(selected.id);
@@ -82,8 +101,8 @@ export default function CatalogueOrdersScreen() {
       title: 'Fulfill order?',
       note: 'Marks this catalogue order fulfilled and deducts stock.',
       lines: [
-        ['Order', selected.order_number || selected.id],
-        ['Total', formatNairaCents(selected.total_cents ?? 0)],
+        ['Order', selected.order_code || selected.order_number || selected.id],
+        ['Total', formatNairaCents(selected.estimated_total_cents ?? selected.total_cents ?? 0)],
       ],
       confirm: 'Fulfill order',
       onConfirm: async () => {
@@ -119,9 +138,10 @@ export default function CatalogueOrdersScreen() {
               key={ord.id}
               first={idx === 0}
               icon="bag"
-              title={ord.order_number || ord.id}
-              sub={`${ord.customer_name || 'Customer'} · ${(ord.items || []).length} items · ${ord.status || 'Pending'}`}
-              value={formatNairaCents(ord.total_cents ?? 0)}
+              title={ord.order_code || ord.order_number || ord.id}
+              sub={`${ord.customer_name || 'Customer'} · ${(ord.items || []).length} items · ${ord.status || 'Pending'}${selected?.id === ord.id ? ' · Selected' : ''}`}
+              value={formatNairaCents(ord.estimated_total_cents ?? ord.total_cents ?? 0)}
+              onPress={() => setSelectedId(ord.id)}
             />
           ))
         ) : (

@@ -55,10 +55,19 @@ export function DataView<T>({ load, what, empty, emptyWhen, children, reload, li
   return isEmpty ? <EmptyState {...empty} /> : <>{children(load.data)}</>;
 }
 
-/* Time words used across screens ("Just now", "9:41 AM", "Yesterday", "19 Nov"). */
+/* Time words used across screens ("Just now", "9:41 AM", "Yesterday", "19 Nov", or future "In 2 hr"). */
 export function ago(iso?: string | null): string {
   if (!iso) return '';
-  const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z'), s = (Date.now() - t.getTime()) / 1000;
+  const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+  if (Number.isNaN(t.getTime())) return '';
+  const s = (Date.now() - t.getTime()) / 1000;
+  if (s < 0) {
+    const abs = -s;
+    if (abs < 60) return 'In less than a minute';
+    if (abs < 3600) return `In ${Math.floor(abs / 60)} min`;
+    if (abs < 86400) return `In ${Math.floor(abs / 3600)} hr`;
+    return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  }
   if (s < 60) return 'Just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -67,7 +76,9 @@ export function ago(iso?: string | null): string {
   return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 export function dayGroup(iso: string): 'Today' | 'Yesterday' | 'Earlier' {
-  const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z'), d = new Date(); d.setHours(0, 0, 0, 0);
+  const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+  if (Number.isNaN(t.getTime())) return 'Earlier';
+  const d = new Date(); d.setHours(0, 0, 0, 0);
   return t >= d ? 'Today' : t.getTime() >= d.getTime() - 864e5 ? 'Yesterday' : 'Earlier';
 }
 export const humanize = (t?: string | null): string => (t || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());

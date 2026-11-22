@@ -17,7 +17,7 @@ import { useInternetCall } from '@/calls/useInternetCall';
 import type { Identity } from '@/nearby/crypto';
 import { getNearby, pairedPeers, stopNearby, type Nearby } from '@/nearby/session';
 import {
-  BackTitle, BigTop, Card, Field, Glass, GoButton, Headline, Icon, LoadNote, OverdueChip, Page, Pill, Row, RowCard, Screen, SectionLabel,
+  BackTitle, BigTop, Card, Field, LocalField, Glass, GoButton, Headline, Icon, LoadNote, OverdueChip, Page, Pill, Row, RowCard, Screen, SectionLabel,
   Segmented, SmallButton, StTop, TipTarget, ago, call, color as C, dash, dataOf, font, humanize, type, useEngine, useOverlay, type IconName,
 } from '@/ui';
 
@@ -63,7 +63,7 @@ export function ChatHome() {
       : <View style={{ gap: 12 }}><Text style={type.body}>Connect with someone first. Find people by their STEER ID.</Text><GoButton label="Find a STEER ID" onPress={() => { close(); router.push('/connections' as never); }} /></View>;
   });
   const newGroup = () => { let title = ''; o.sheet('New group', (close) => (
-    <View style={{ gap: 12 }}><Field value="" onChange={(x) => { title = x; }} placeholder="Group name" auto="words" />
+    <View style={{ gap: 12 }}><LocalField onText={(x) => { title = x; }} placeholder="Group name" auto="words" />
       <GoButton label="Create group" onPress={() => { close(); if (!title.trim()) return; o.confirm({ title: 'Create this group?', lines: [['Name', title.trim()], ['Members', 'Just you for now']], confirm: 'Create',
         onConfirm: async () => { const g = await call((api) => peopleApi.createGroup(api, title.trim())); router.push(`/chat/${encodeURIComponent(g.id)}` as never); return 'Group created'; } }); }} /></View>)); };
   return (
@@ -81,11 +81,11 @@ export function ChatHome() {
         <LoadNote loads={[chats, reqs]} reload={() => { chats.reload(); reqs.reload(); }} />
         {tab === 'chats' ? (
           <Card title="Chats">
-            {rooms.length === 0 ? <Row first icon="chat" title="No chats yet" sub={chats.state === 'ok' ? 'Start one with New message.' : 'Last activity — · 0 unread'} />
+            {rooms.length === 0 ? <Row first icon="chat" title="No chats yet" sub={chats.state === 'ok' ? "Start your first conversation, like 'Check with your supplier about tomorrow's delivery'." : 'Last activity — · 0 unread'} right={<SmallButton label="New message" tone="dark" onPress={newMessage} />} onPress={newMessage} />
               : rooms.map((r, i) => <Row key={r.id} first={i === 0} icon={r.kind === 'group' ? 'user' : 'chat'} title={label(r)} sub={`${r.kind === 'group' ? `${r.members.length} members` : 'Direct'} · ${unread(r)} unread${r.muted ? ' · Muted' : ''}`} onPress={go(`/chat/${encodeURIComponent(r.id)}`)} />)}
           </Card>) : null}
         <Card title="Requests">
-          {requests.length === 0 ? <Row first icon="mail" title="No requests" sub="Incoming requests appear here." />
+          {requests.length === 0 ? <Row first icon="mail" title="No requests" sub="Incoming message requests appear here." />
             : requests.map((r, i) => <Row key={r.id} first={i === 0} icon="mail" title={label(r)} sub="Wants to message you · Review" onPress={go(`/chat/${encodeURIComponent(r.id)}`)} />)}
         </Card>
         <View style={{ flexDirection: 'row', marginTop: 12 }}><SmallButton label="Open STEER chat" icon="wheel" onPress={go('/steer/chat')} /></View>
@@ -96,20 +96,30 @@ export function ChatHome() {
 }
 
 /* ---------------- S46 Contacts ---------------- */
-type Contact = { id: string; name: string; roles?: string[]; channels?: string[]; email?: string | null; phone?: string | null; last_contact_at?: string | null; notes?: string | null };
+/* The engine returns a contact's details as primary_email / primary_phone; older rows may use email / phone. */
+const emailOf = (c: { primary_email?: string | null; email?: string | null }) => c.primary_email ?? c.email ?? null;
+const phoneOf = (c: { primary_phone?: string | null; phone?: string | null }) => c.primary_phone ?? c.phone ?? null;
+
+type Contact = { id: string; name: string; roles?: string[]; channels?: string[]; email?: string | null; phone?: string | null; primary_email?: string | null; primary_phone?: string | null; last_contact_at?: string | null; notes?: string | null };
 export function ContactsScreen() {
   const o = useOverlay();
+  /* opening the phone or mail app leaves STEER, so show exactly where first */
+  const leaveTo = (action: 'Email' | 'Call', name: string, to: string, url: string) => o.confirm({
+    title: action === 'Call' ? `Call ${name}?` : `Email ${name}?`, note: 'This opens another app on your phone.',
+    lines: [[action === 'Call' ? 'Number' : 'Email', to]], confirm: action === 'Call' ? 'Call' : 'Open email',
+    onConfirm: async () => { await Linking.openURL(url).catch(() => { throw new Error(`Could not open the ${action === 'Call' ? 'phone' : 'email'} app`); }); },
+  });
   const [q, setQ] = useState(''), [stale, setStale] = useState(false);
   const all = useEngine((api) => api.request<{ contacts: Contact[] }>('/v1/contacts').then((r) => r.contacts), []);
   const st = useEngine((api) => api.request<{ stale: (Contact & { contact?: Contact })[] }>('/v1/contacts/stale').then((r) => r.stale.map((x) => x.contact?.id ?? x.id)), []);
   const staleIds = new Set(dataOf(st) ?? []);
-  const list = (dataOf(all) ?? []).filter((c) => (!stale || staleIds.has(c.id)) && (!q.trim() || `${c.name} ${(c.roles ?? []).join(' ')} ${c.email ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const list = (dataOf(all) ?? []).filter((c) => (!stale || staleIds.has(c.id)) && (!q.trim() || `${c.name} ${(c.roles ?? []).join(' ')} ${emailOf(c) ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())));
   const add = () => { const f = { name: '', email: '', phone: '', role: '' }; o.sheet('Add contact', (close) => (
     <View style={{ gap: 4 }}>
-      <Field value="" onChange={(x) => { f.name = x; }} placeholder="Name" auto="words" />
-      <Field value="" onChange={(x) => { f.role = x; }} placeholder="Role, for example Supplier" auto="words" />
-      <Field value="" onChange={(x) => { f.email = x; }} placeholder="Email (optional)" keyboard="email-address" />
-      <Field value="" onChange={(x) => { f.phone = x; }} placeholder="Phone (optional)" keyboard="phone-pad" />
+      <LocalField onText={(x) => { f.name = x; }} placeholder="Name" auto="words" />
+      <LocalField onText={(x) => { f.role = x; }} placeholder="Role, for example Supplier" auto="words" />
+      <LocalField onText={(x) => { f.email = x; }} placeholder="Email (optional)" keyboard="email-address" />
+      <LocalField onText={(x) => { f.phone = x; }} placeholder="Phone (optional)" keyboard="phone-pad" />
       <View style={{ marginTop: 10 }}><GoButton label="Save contact" onPress={() => { close(); if (!f.name.trim()) return; o.confirm({ title: 'Save this contact?', lines: [['Name', f.name.trim()], ['Role', dash(f.role.trim())], ['Email', dash(f.email.trim())], ['Phone', dash(f.phone.trim())]], confirm: 'Save',
         onConfirm: async () => { await call((api) => api.request('/v1/contacts', { method: 'POST', body: { name: f.name.trim(), roles: f.role.trim() ? [f.role.trim()] : [], email: f.email.trim() || null, phone: f.phone.trim() || null } })); all.reload(); return 'Contact saved'; } }); }} /></View>
     </View>)); };
@@ -124,22 +134,22 @@ export function ContactsScreen() {
   const log = (c?: Contact) => { const f = { who: c?.id ?? '', summary: '' }; o.sheet('Log interaction', (close) => (
     <View style={{ gap: 6 }}>
       {c ? <Text style={type.rowTitle}>{c.name}</Text> : <Card>{(dataOf(all) ?? []).slice(0, 8).map((x, i) => <Row key={x.id} first={i === 0} icon="user" title={x.name} onPress={() => { close(); log(x); }} />)}</Card>}
-      {c ? <><Field multiline value="" onChange={(x) => { f.summary = x; }} placeholder="What happened? For example: called about the delivery" />
+      {c ? <><LocalField multiline onText={(x) => { f.summary = x; }} placeholder="What happened? For example: called about the delivery" />
         <GoButton label="Save" onPress={() => { close(); if (!f.summary.trim()) return; o.confirm({ title: 'Log this interaction?', lines: [['Contact', c.name], ['Note', f.summary.trim()]], confirm: 'Log',
           onConfirm: async () => { await call((api) => api.request(`/v1/contacts/${c.id}/interactions`, { method: 'POST', body: { channel: 'other', summary: f.summary.trim() } })); all.reload(); st.reload(); return 'Logged'; } }); }} /></> : null}
     </View>)); };
   return (
     <Screen bg="contacts" mistTop nav={false} dock={<GoButton light label="Log interaction" onPress={() => log()} />} scroll={false}>
-      <BigTop title="Contacts" backTo="/connections" right={<View style={{ flexDirection: 'row', gap: 6 }}><SmallButton label="" name="Add contact" icon="plus" onPress={add} /><SmallButton label="Import" icon="down" tone="dark" onPress={() => void importFile().catch((e: Error) => o.toast(e.message))} /></View>} />
+      <BigTop title="Contacts" backTo="/connections" right={<View style={{ flexDirection: 'row', gap: 6 }}><SmallButton label="Add" name="Add contact" icon="plus" onPress={add} /><SmallButton label="Import" icon="down" tone="dark" onPress={() => void importFile().catch((e: Error) => o.toast(e.message))} /></View>} />
       <Page>
         <Field icon="search" value={q} onChange={setQ} placeholder="Search contacts..." />
-        <View style={{ flexDirection: 'row', marginTop: 10 }}><SmallButton label={stale ? `Stale (${staleIds.size})` : 'All · Stale'} icon="list" tone={stale ? 'dark' : 'outline'} onPress={() => setStale(!stale)} /></View>
+        <View style={{ flexDirection: 'row', marginTop: 10 }}><SmallButton label={stale ? `Overdue (${staleIds.size})` : 'All · Overdue'} icon="list" tone={stale ? 'dark' : 'outline'} onPress={() => setStale(!stale)} /></View>
         <LoadNote loads={[all]} reload={all.reload} />
         <FlatList data={list} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}
           keyExtractor={(c) => c.id} initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
           removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={all.state === 'loading' && list.length > 0} onRefresh={() => { all.reload(); st.reload(); }} colors={[C.orange]} tintColor={C.orange} />}
-          ListEmptyComponent={all.state === 'ok' ? <RowCard icon="user" title={stale ? 'Nobody is overdue' : 'No contacts yet'} sub={stale ? 'Contacts you have not spoken to in a while appear here.' : 'Add or import the people you work with.'} /> : undefined}
+          ListEmptyComponent={all.state === 'ok' ? <RowCard icon="user" title={stale ? 'Nobody is overdue' : 'No contacts yet'} sub={stale ? 'Contacts you have not spoken to in a while appear here.' : "Add your first contact, like 'Flour Distributor - 0803 000 0000'."} right={stale ? undefined : <SmallButton label="Add contact" tone="dark" onPress={add} />} onPress={stale ? undefined : add} /> : undefined}
           renderItem={({ item: c }) => {
           const due = staleIds.has(c.id);
           return (
@@ -153,8 +163,8 @@ export function ContactsScreen() {
                 <Text style={type.rowSub} numberOfLines={1}>{(c.roles ?? []).join(' · ') || '—'}</Text>
                 <Text style={[type.rowSub, { fontSize: 12 }]}>{due ? 'Follow-up due · ' : ''}Last interaction {c.last_contact_at ? ago(c.last_contact_at) : '—'}</Text>
               </Pressable>
-              {c.email ? <SmallButton label="" icon="mail" onPress={() => void Linking.openURL(`mailto:${c.email}`)} /> : null}
-              {c.phone ? <SmallButton label="" icon="phone" onPress={() => void Linking.openURL(`tel:${c.phone}`)} /> : null}
+              {emailOf(c) ? <SmallButton label="Email" name={`Email ${c.name}`} icon="mail" onPress={() => leaveTo('Email', c.name, emailOf(c)!, `mailto:${emailOf(c)}`)} /> : null}
+              {phoneOf(c) ? <SmallButton label="Call" name={`Call ${c.name}`} icon="phone" onPress={() => leaveTo('Call', c.name, phoneOf(c)!, `tel:${phoneOf(c)}`)} /> : null}
             </Glass>);
           }} />
       </Page>
@@ -193,7 +203,7 @@ export function ConnectionsScreen() {
     onConfirm: async () => { await startCall(p.handle, p.user_id); return 'Calling'; } });
   return (
     <Screen bg="contacts" mistTop nav={false} scroll={false}>
-      <BigTop title="Connections" backTo="/chat" right={<SmallButton label="" icon="user" onPress={go('/contacts')} />} />
+      <BigTop title="Connections" backTo="/chat" right={<SmallButton label="Contacts" icon="user" onPress={go('/contacts')} />} />
       <Page>
         <Segmented options={[['connections', 'Connections'], ['incoming', 'Incoming'], ['outgoing', 'Outgoing'], ['blocked', 'Blocked']]} value={tab} onChange={setTab} />
         <Field icon="search" value={q} onChange={setQ} placeholder="Find a STEER ID" auto="none" right={<SmallButton label="Find" tone="dark" onPress={() => void search()} />} />
@@ -206,7 +216,7 @@ export function ConnectionsScreen() {
             onRefresh={reload} colors={[C.orange]} tintColor={C.orange} />}
           ListEmptyComponent={found ? <RowCard icon="search" title="No one found" sub="Check the STEER ID and try again." />
             : tab === 'blocked' ? <RowCard icon="shield" title="Nobody blocked" />
-            : <RowCard icon="user" title={tab === 'connections' ? 'No connections yet' : tab === 'incoming' ? 'No incoming requests' : 'No outgoing requests'} sub="Find people by their STEER ID above." />}
+            : <RowCard icon="user" title={tab === 'connections' ? 'No connections yet' : tab === 'incoming' ? 'No incoming requests' : 'No outgoing requests'} sub="Find someone by their STEER ID above, like '@shop_partner'." right={<SmallButton label="My STEER ID" onPress={go('/steer-id')} />} onPress={go('/steer-id')} />}
           renderItem={({ item: entry }) => entry.kind === 'found' ? <RowCard icon="user"
             title={entry.item.display_name || `@${entry.item.handle}`}
             sub={`@${entry.item.handle}${entry.item.bio ? ` · ${entry.item.bio}` : ''}`}
@@ -220,7 +230,7 @@ export function ConnectionsScreen() {
             return <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10, borderWidth: tab === 'incoming' ? 1.5 : 0, borderColor: 'rgba(255,91,18,0.4)' }}>
             <Avatar text={initials(p.display_name || p.handle)} />
             <View style={{ flex: 1 }}><Text style={type.rowTitle} numberOfLines={1}>@{p.handle}</Text><Text style={type.rowSub} numberOfLines={1}>{tab === 'incoming' ? 'Incoming request' : tab === 'outgoing' ? 'Request sent' : p.display_name || 'Connected'}</Text></View>
-            {tab === 'connections' ? <><SmallButton label="" name={`Message @${p.handle}`} icon="chat" onPress={() => void openDirect(p.handle).catch((e: Error) => o.toast(e.message))} /><SmallButton label="" name={`Call @${p.handle}`} icon="phone" onPress={() => callP(p)} /><SmallButton label="" name="More options" icon="dots" onPress={() => more(p)} /></>
+            {tab === 'connections' ? <><SmallButton label="Chat" name={`Message @${p.handle}`} icon="chat" onPress={() => void openDirect(p.handle).catch((e: Error) => o.toast(e.message))} /><SmallButton label="Call" name={`Call @${p.handle}`} icon="phone" onPress={() => callP(p)} /><SmallButton label="More" name="More options" icon="dots" onPress={() => more(p)} /></>
               : tab === 'incoming' ? <><SmallButton label="Review" tone="dark" onPress={() => o.sheet(`@${p.handle}`, (close) => (
                 <View style={{ gap: 10 }}><Text style={type.body}>{p.display_name || `@${p.handle}`} wants to connect with you on STEER.</Text>
                   <GoButton label="Accept" onPress={() => { close(); decide(p, 'accept'); }} /><GoButton light label="Decline" onPress={() => { close(); decide(p, 'decline'); }} /></View>))} /></>
@@ -241,7 +251,7 @@ export function SpacesScreen() {
   const me = useEngine((api) => Promise.resolve(api.currentSession?.user.id ?? ''), []);
   const list = dataOf(sp) ?? [], invites = dataOf(inv) ?? [], uid = dataOf(me) ?? '';
   const create = () => { let name = ''; o.sheet('Create a space', (close) => (
-    <View style={{ gap: 12 }}><Field value="" onChange={(x) => { name = x; }} placeholder="Space name, for example Family board" auto="words" />
+    <View style={{ gap: 12 }}><LocalField onText={(x) => { name = x; }} placeholder="Space name, for example Family board" auto="words" />
       <GoButton label="Create space" onPress={() => { close(); if (!name.trim()) return; o.confirm({ title: 'Create this space?', lines: [['Name', name.trim()], ['Members', 'Just you for now']], confirm: 'Create',
         onConfirm: async () => { const s = await call((api) => spacesApi.create(api, name.trim())); router.push(`/spaces/${s.id}` as never); return 'Space created'; } }); }} /></View>)); };
   const myRole = (s: Space) => s.conversation.members.find((m) => m.user_id === uid)?.role;
@@ -297,8 +307,12 @@ export function ConversationInfoScreen() {
   const r = dataOf(room), uid = dataOf(me) ?? '';
   const invite = useInvite('conversation', id, ['member', 'admin']);
   const admin = r?.role === 'owner' || r?.role === 'admin';
+  /* one-to-one chats have no title and no group actions: show the other person's name instead */
+  const peer = r?.members.find((m) => m.user_id !== uid && m.user_id !== 'steer');
+  const groupChat = r?.kind === 'group' && !r.managed_by;  // a Space's chat is managed from the Space
+  const shownTitle = r?.title || peer?.display_name || (peer ? `@${peer.handle}` : '');
   const ask = (handle = '') => { let h = handle; o.sheet('Invite people', (close) => (
-    <View style={{ gap: 12 }}><Field value="" onChange={(x) => { h = x; }} placeholder="STEER ID, for example @handle" auto="none" />
+    <View style={{ gap: 12 }}><LocalField onText={(x) => { h = x; }} placeholder="STEER ID, for example @handle" auto="none" />
       <GoButton label="Send invite" onPress={() => { close(); if (h.trim()) invite('handle', 'member', 7, h.trim()); }} /></View>)); };
   return (
     <Screen bg="messages" mistTop nav={false}>
@@ -306,8 +320,8 @@ export function ConversationInfoScreen() {
       <Page>
         <LoadNote loads={[room]} reload={room.reload} />
         <Glass strong radius={26} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginTop: 14 }}>
-          <Avatar text={r?.kind === 'group' ? initials(r.title) : initials(r?.members[0]?.display_name)} size={60} />
-          <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 21, color: C.ink }} numberOfLines={1}>{r?.title || '—'}</Text><Text style={type.rowSub}>{r ? `${r.members.length} members · You are ${r.role}` : '— members'}</Text></View>
+          <Avatar text={initials(shownTitle)} size={60} />
+          <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 21, color: C.ink }} numberOfLines={1}>{shownTitle || '—'}</Text><Text style={type.rowSub}>{r ? `${r.members.length} members · You are ${r.role}` : '— members'}</Text></View>
           <SmallButton label="Open chat" icon="chat" tone="dark" onPress={() => router.back()} />
         </Glass>
         <Glass strong radius={20} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 16, marginTop: 10 }}>
@@ -325,21 +339,21 @@ export function ConversationInfoScreen() {
                   onConfirm: async () => { await call((api) => api.request(`/v1/people/conversations/${id}/members/${m.user_id}`, { method: 'DELETE' })); room.reload(); return 'Removed'; } }); }} />
               </Card>)) : undefined} />))}
         </Card>
-        <Card>
+        {groupChat ? <Card>
           <Row first icon="user" title="Invite people" onPress={() => ask()} />
           <Row icon="clip" title="Invite link" onPress={() => invite('link')} />
-        </Card>
+        </Card> : null}
         <RowCard dark icon="spark" title="Add STEER to this conversation" sub="Get answers, ideas and a plan from STEER right in this conversation." onPress={() => o.confirm({ title: 'Add STEER to this conversation?', note: 'Everyone in the conversation will see STEER join. It only answers when asked.', lines: [['Conversation', dash(r?.title)]], confirm: 'Add STEER',
           onConfirm: async () => { await call((api) => api.request(`/v1/people/conversations/${id}/steer`, { method: 'POST' })); room.reload(); return 'STEER added'; } })} />
         <RowCard icon="doc" title="Shared files" sub="Files sent in this conversation" onPress={() => router.back()} />
-        <SectionLabel>Ownership</SectionLabel>
+        {groupChat ? <><SectionLabel>Ownership</SectionLabel>
         <Card>
           <Row first icon="share" title="Transfer ownership" onPress={() => r?.role !== 'owner' ? o.toast('Only the owner can transfer ownership') : o.sheet('New owner', (close) => (
-            <Card>{r.members.filter((m) => m.user_id !== uid).map((m, i) => <Row key={m.user_id} first={i === 0} icon="user" title={m.display_name || `@${m.handle}`} onPress={() => { close(); o.confirm({ title: `Make @${m.handle} the owner?`, lines: [['New owner', `@${m.handle}`], ['You become', 'Admin']], confirm: 'Transfer',
+            <Card>{r.members.filter((m) => m.user_id !== uid && m.user_id !== 'steer').map((m, i) => <Row key={m.user_id} first={i === 0} icon="user" title={m.display_name || `@${m.handle}`} onPress={() => { close(); o.confirm({ title: `Make @${m.handle} the owner?`, lines: [['New owner', `@${m.handle}`], ['You become', 'Admin']], confirm: 'Transfer',
               onConfirm: async () => { await call((api) => api.request(`/v1/people/conversations/${id}/transfer-owner`, { method: 'POST', body: { user_id: m.user_id } })); room.reload(); return 'Ownership transferred'; } }); }} />)}</Card>))} />
           <Row icon="back" title="Leave conversation" onPress={() => o.confirm({ title: 'Leave this conversation?', lines: [['Conversation', dash(r?.title)]], confirm: 'Leave',
             onConfirm: async () => { await call((api) => api.request(`/v1/people/conversations/${id}/leave`, { method: 'POST' })); router.replace('/chat' as never); return 'Left'; } })} />
-        </Card>
+        </Card></> : null}
         <View style={{ height: 16 }} />
       </Page>
     </Screen>
@@ -377,7 +391,7 @@ export function SpaceMembersScreen() {
               <View style={{ flexDirection: 'row' }}><Pill label={`${m.user_id === uid ? 'You · ' : ''}${humanize(m.role)}`} tone={m.role === 'owner' ? 'on' : 'off'} /></View>
               <Text style={[type.rowSub, { fontSize: 12 }]}>{m.display_name || `@${m.handle}`} · {ROLE_TEXT[m.role] ?? ''}</Text>
             </View>
-            {(mine === 'owner' || mine === 'admin') && m.user_id !== uid && m.role !== 'owner' ? <SmallButton label="" icon="dots" onPress={() => memberMenu(m)} /> : null}
+            {(mine === 'owner' || mine === 'admin') && m.user_id !== uid && m.role !== 'owner' ? <SmallButton label="More" name={`Options for @${m.handle}`} icon="dots" onPress={() => memberMenu(m)} /> : null}
           </View>))}
         </Card>
         <Glass dark radius={24} style={{ padding: 16, marginTop: 14 }}>
@@ -416,8 +430,15 @@ export function CallScreen() {
   const [c, setC] = useState<PeopleCall | null>(null), [err, setErr] = useState(''), [uid, setUid] = useState(''), [now, setNow] = useState(() => Date.now());
   const [accepting, setAccepting] = useState(false), [acceptErr, setAcceptErr] = useState('');
   const load = useCallback(() => call((api) => { setUid(api.currentSession?.user.id ?? ''); return api.request<PeopleCall>(`/v1/people/calls/${encodeURIComponent(id)}`); }).then(setC).catch((e: Error) => setErr(e.message)), [id]);
-  useEffect(() => { void load(); const t = setInterval(() => { void load(); setNow(Date.now()); }, 2000); return () => clearInterval(t); }, [load]);
-  const act = (a: 'accept' | 'decline' | 'cancel' | 'end') => call((api) => api.request<PeopleCall>(`/v1/people/calls/${encodeURIComponent(id)}/${a}`, { method: 'POST' })).then(setC).catch((e: Error) => o.toast(e.message));
+  /* keep checking only while the call can still change; a finished call stops polling */
+  const finished = !!c && !['ringing', 'active', 'connecting'].includes(String(c.status));
+  useEffect(() => { void load(); if (finished) return; const t = setInterval(() => { void load(); setNow(Date.now()); }, 2000); return () => clearInterval(t); }, [load, finished]);
+  const [acting, setActing] = useState(false);
+  const act = (a: 'accept' | 'decline' | 'cancel' | 'end') => {
+    if (acting) return;  // one tap, one request
+    setActing(true);
+    call((api) => api.request<PeopleCall>(`/v1/people/calls/${encodeURIComponent(id)}/${a}`, { method: 'POST' })).then(setC).catch((e: Error) => o.toast(e.message)).finally(() => setActing(false));
+  };
   const media = useInternetCall(c, uid);
   const ms = media.state;
   // The microphone (and camera for video calls) opens only here, after the person taps Accept.
@@ -460,7 +481,7 @@ export function CallScreen() {
         <Text style={[type.body, { fontSize: 18, textAlign: 'center' }]} accessibilityLiveRegion="polite">
           {err && !c ? err : status === 'ringing' ? (caller ? `${title} · Ringing…` : `${humanize(c?.media)} call · Internet`) : status === 'active' ? `Connected · Internet · ${clock}` : status ? humanize(c?.end_reason) || humanize(status) : 'Loading…'}
         </Text>
-        {mediaErr ? <Text style={[type.rowSub, { textAlign: 'center', marginTop: 10, maxWidth: 300, color: C.orange }]} accessibilityLiveRegion="polite">{mediaErr}</Text>
+        {mediaErr ? <Text style={[type.rowSub, { textAlign: 'center', marginTop: 10, maxWidth: 300, color: C.orangeInk }]} accessibilityLiveRegion="polite">{mediaErr}</Text>
           : status === 'active' && ms?.status !== 'connected' ? <Text style={[type.rowSub, { textAlign: 'center', marginTop: 10, maxWidth: 300 }]}>Connecting audio…</Text> : null}
         {status === 'active' ? <View style={{ marginTop: 14 }}><Pill label={`${others.filter((p) => p.state === 'accepted').length + 1} active`} /></View> : null}
       </View>
@@ -530,7 +551,7 @@ export function NearbyScreen() {
   const scan = () => o.sheet('Scan peer', (close) => <Scanner onCode={(d) => { close(); pair(d); }} />);
   const enter = () => { let t = ''; o.sheet('Enter code', (close) => (
     <View style={{ gap: 12 }}><Text style={type.body}>Paste the pairing text the other phone shared with Share locally.</Text>
-      <Field multiline value="" onChange={(x) => { t = x; }} placeholder="Pairing text" auto="none" />
+      <LocalField multiline onText={(x) => { t = x; }} placeholder="Pairing text" auto="none" />
       <GoButton label="Check code" onPress={() => { close(); if (t.trim()) pair(t.trim()); }} /></View>)); };
   return (
     <Screen bg="nearby-pairing" mistTop nav={false}>
@@ -613,7 +634,7 @@ export function NearbyShareScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name="file" size={28} />
             <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 18, color: C.ink }}>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'Nothing selected'}</Text><Text style={type.rowSub}>{files.length ? `${(total / 1e6).toFixed(1)} MB` : 'Add documents, photos or notes'}</Text></View>
-            {files.length ? <SmallButton label="" icon="close" onPress={() => setFiles([])} /> : null}
+            {files.length ? <SmallButton label="Clear" name="Clear selected files" icon="close" onPress={() => setFiles([])} /> : null}
           </View>
           <View style={{ marginTop: 10 }}><SmallButton label="Add items" icon="plus" onPress={() => void add().catch((e: Error) => o.toast(e.message))} /></View>
         </Glass>

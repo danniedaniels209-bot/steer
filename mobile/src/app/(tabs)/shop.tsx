@@ -1,13 +1,12 @@
 // matches screens-final/S23-Shop-root.jpg
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import type { HeldCart, ShopReportSummary, ShopSale, ShopTodaySummary } from '@/api/shop';
+import { HubTiles } from '@/features/hubs/HubTiles';
 import {
   AgCard,
   AgRow,
   AgScreen,
-  AskSteerPill,
-  Grid2Tiles,
   MetricsCard,
   formatNairaCents,
   useSteerApis,
@@ -20,36 +19,38 @@ export default function ShopRootScreen() {
   const [report, setReport] = useState<ShopReportSummary | null>(null);
   const [sales, setSales] = useState<ShopSale[]>([]);
   const [carts, setCarts] = useState<HeldCart[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [available, setAvailable] = useState({ sales: false, carts: false });
 
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([
-      shop.today().catch(() => null),
-      shop.reports('today').catch(() => null),
-      shop.listSales().catch(() => []),
-      shop.listCarts().catch(() => []),
-    ]).then(([t, r, s, c]) => {
-      if (cancelled) return;
-      if (t) setToday(t);
-      if (r) setReport(r);
-      setSales(s);
-      setCarts(c);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [shop]);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void Promise.allSettled([
+        shop.today(), shop.reports('day'), shop.listSales(), shop.listCarts(),
+      ]).then(([t, r, s, c]) => {
+        if (cancelled) return;
+        if (t.status === 'fulfilled') setToday(t.value);
+        if (r.status === 'fulfilled') setReport(r.value);
+        if (s.status === 'fulfilled') setSales(s.value);
+        if (c.status === 'fulfilled') setCarts(c.value);
+        setAvailable({ sales: s.status === 'fulfilled', carts: c.status === 'fulfilled' });
+        setLoaded(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [shop]),
+  );
 
   const shopName =
     today?.shop_name && today.shop_name !== 'My Shop' ? today.shop_name : 'Your shop';
-  const shiftLabel = today?.active_shift ? 'Shift open' : 'No active shift';
-  const revenue = formatNairaCents(today?.revenue_cents ?? report?.gross_revenue_cents ?? 0);
-  const margin =
-    report?.gross_margin_pct != null ? `${Math.round(Number(report.gross_margin_pct))}%` : '—';
-  const salesCount = String(today?.sales_count ?? sales.length);
-  const lowStock = String(
-    Number(today?.low_stock_count ?? 0) + Number(today?.out_of_stock_count ?? 0),
-  );
+  const shiftLabel = !loaded ? 'Checking shift…' : today ? today.active_shift ? 'Shift open' : 'No active shift' : 'Shift unavailable';
+  const revenueCents = today?.revenue_cents ?? report?.revenue_cents ?? report?.gross_revenue_cents;
+  const revenue = revenueCents == null ? '—' : formatNairaCents(revenueCents);
+  const marginPct = report?.gross_margin_pct ?? (report?.gross_margin_bps != null ? Number(report.gross_margin_bps) / 100 : null);
+  const margin = marginPct != null ? `${Math.round(Number(marginPct))}%` : '—';
+  const salesCount = !loaded ? '—' : today?.sales_count != null ? String(today.sales_count) : available.sales ? String(sales.length) : '—';
+  const lowStock = today ? String(Number(today.low_stock_count ?? 0) + Number(today.out_of_stock_count ?? 0)) : '—';
 
   return (
     <AgScreen
@@ -58,9 +59,16 @@ export default function ShopRootScreen() {
       inTabs
       backTo="/"
       headline={['Your shop', 'at a glance.']}
-      ctaLabel="New sale"
-      onCtaPress={() => router.navigate('/shop/sale' as never)}
     >
+      <TipTarget tip={{ key: 's23-stock', title: 'Your main shop jobs', text: 'Start a sale, check stock, see who owes you, or see today’s money.' }}>
+        <HubTiles items={[
+          { icon: 'cart', label: 'New sale', onPress: () => router.navigate('/shop/sale' as never) },
+          { icon: 'box', label: 'Stock', onPress: () => router.navigate('/shop/stock' as never) },
+          { icon: 'userc', label: 'Who owes me', onPress: () => router.navigate('/shop/debtors' as never) },
+          { icon: 'chart', label: "Today's money", onPress: () => router.navigate('/shop/reports' as never) },
+        ]} />
+      </TipTarget>
+
       <AgCard>
         <AgRow
           first
@@ -88,57 +96,18 @@ export default function ShopRootScreen() {
         />
       </TipTarget>
 
-      <TipTarget
-        tip={{
-          key: 's23-stock',
-          title: 'Jump to stock',
-          text: 'Check inventory, receive deliveries or adjust product prices.',
-        }}
-      >
-        <Grid2Tiles
-          items={[
-            { icon: 'box', label: 'Stock', onPress: () => router.navigate('/shop/stock' as never) },
-            { icon: 'wallet', label: 'Debtors', onPress: () => router.navigate('/shop/debtors' as never) },
-            { icon: 'bag', label: 'Catalogue orders', onPress: () => router.navigate('/shop/orders' as never) },
-            { icon: 'wrench', label: 'Shop tools', onPress: () => router.navigate('/shop/tools' as never) },
-          ]}
-        />
-      </TipTarget>
-
-      <AgCard>
-        {sales.length > 0 ? (
-          sales.slice(0, 3).map((s, idx) => (
-            <AgRow
-              key={s.id}
-              first={idx === 0}
-              icon="receipt"
-              title={s.sale_number || s.id}
-              sub={s.payment_method || 'Sale'}
-              value={formatNairaCents(s.total_cents ?? 0)}
-              onPress={() => router.navigate(`/shop/sale/${encodeURIComponent(s.id)}` as never)}
-            />
-          ))
-        ) : (
-          <AgRow
-            first
-            icon="receipt"
-            title="No sales yet"
-            sub="Recent receipts appear here."
-            onPress={() => router.navigate('/shop/sales' as never)}
-          />
-        )}
-      </AgCard>
-
-      <AskSteerPill />
-
-      <AgCard>
+      <AgCard title="More">
+        <AgRow first icon="receipt" title="Sales history" sub={!available.sales ? 'Sales unavailable right now' : sales.length ? `${sales.length} recorded` : 'No sales yet'} onPress={() => router.navigate('/shop/sales' as never)} />
         <AgRow
-          first
           icon="cart"
           title="Held carts"
-          sub={`${carts.length} waiting`}
+          sub={available.carts ? `${carts.length} waiting` : 'Held carts unavailable right now'}
           onPress={() => router.navigate('/shop/carts' as never)}
         />
+        <AgRow icon="bag" title="Catalogue orders" onPress={() => router.navigate('/shop/orders' as never)} />
+        <AgRow icon="truck" title="Suppliers" onPress={() => router.navigate('/shop/suppliers' as never)} />
+        <AgRow icon="undo" title="Returns" onPress={() => router.navigate('/shop/returns' as never)} />
+        <AgRow icon="wrench" title="Shop tools" onPress={() => router.navigate('/shop/tools' as never)} />
       </AgCard>
     </AgScreen>
   );

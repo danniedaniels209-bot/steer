@@ -21,7 +21,7 @@ export function AdminModeFrame({ children }: { children: ReactNode }) {
   const wasActive = useRef(false);
 
   useEffect(() => {
-    if (active && !path.startsWith('/me/admin')) router.replace('/me/admin' as never);
+    if (active && !path.startsWith('/me/admin') && !path.startsWith('/guide')) router.replace('/me/admin' as never);
     if (!active && wasActive.current && path.startsWith('/me/admin')) router.replace(returnPath as never);
     wasActive.current = active;
   }, [active, path, returnPath]);
@@ -33,9 +33,11 @@ export function AdminModeFrame({ children }: { children: ReactNode }) {
   }, [active, path]);
 
   useEffect(() => {
-    if (!active || path !== '/me/admin') return;
+    if (!active) return;
+    // Phone back button in admin mode is predictable: a sub-screen goes to Admin home, Admin home leaves admin mode.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      void getAdminModeStore().exit();
+      if (path === '/me/admin') void getAdminModeStore().exit();
+      else router.replace('/me/admin' as never);
       return true;
     });
     return () => sub.remove();

@@ -7,12 +7,12 @@ import { AgCard, AgIcon, AgRow, AgScreen, type AgIconName, useSteerApis } from '
 import { Glass, Icon, color as C, font } from '@/ui';
 
 const STUDENT_TILES: { icon: AgIconName; title: string; sub: string; href: string }[] = [
-  { icon: 'book', title: 'Explain a topic', sub: 'Get clear, simple explanations.', href: '/tools/education_textbook_tutor' },
-  { icon: 'listcheck', title: 'Solve step by step', sub: 'Work through problems with guided steps.', href: '/tools/education_stem_solve' },
+  { icon: 'book', title: 'Explain a topic', sub: 'Get clear, simple explanations.', href: '/tools/edu_textbook_tutor' },
+  { icon: 'listcheck', title: 'Solve step by step', sub: 'Work through problems with guided steps.', href: '/tools/edu_stem_solve' },
   { icon: 'layers', title: 'Make flashcards', sub: 'Turn key ideas into quick-review cards.', href: '/learn/decks' },
   { icon: 'checkc', title: 'Quiz me', sub: 'Test your understanding with tailored questions.', href: '/learn/materials' },
   { icon: 'cal', title: 'Plan revision', sub: 'Build a focused, realistic study plan.', href: '/learn/exam-plan' },
-  { icon: 'doc', title: 'Summarize notes', sub: 'Get concise, structured summaries.', href: '/tools/education_lecture_notes' },
+  { icon: 'doc', title: 'Summarize notes', sub: 'Get concise, structured summaries.', href: '/tools/edu_lecture_capture' },
 ];
 
 export default function StudentHelpersScreen() {

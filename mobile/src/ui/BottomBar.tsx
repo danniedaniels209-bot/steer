@@ -1,5 +1,6 @@
 /* The bottom bar from the final images: a floating black pill, Today · Chat · STEER · Shop · Me, with the raised
    orange STEER disc in the middle carrying the real "needs your OK" count. Used as the tab bar of src/app/(tabs). */
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, Text, View } from 'react-native';
@@ -9,6 +10,7 @@ import { TipTarget } from './Guide';
 import { useKeyboardOpen } from './Screen';
 import { TabLine, TurnWheel, haptic } from './Animations';
 import { useAdminMode } from '@/me/adminMode';
+import { usePendingCount } from '@/features/approvals/pending';
 import { Icon, type IconName } from './Icon';
 import { color as C, font, knobGradient } from './tokens';
 
@@ -31,9 +33,11 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
 };
 
 /** `reselect`: tapping the lit section still goes to its main screen (used by the app-wide bar on sub-screens). */
-export function BottomBar({ state, emitter, navigateToTab, needs = 0, reselect = false }: BottomTabBarProps & { needs?: number; reselect?: boolean }) {
+export function BottomBar({ state, emitter, navigateToTab, needs: needsProp = 0, reselect = false }: BottomTabBarProps & { needs?: number; reselect?: boolean }) {
   const shopEnabled = useFeatureFlag('shop');
   const ins = useSafeAreaInsets();
+  const pending = usePendingCount();
+  const needs = needsProp || pending;
   const typing = useKeyboardOpen();
   const { active: adminMode } = useAdminMode();
   const activeName = state.routes[state.index]?.name ?? '';
@@ -51,11 +55,13 @@ export function BottomBar({ state, emitter, navigateToTab, needs = 0, reselect =
           const press = () => {
             haptic.tap();
             if (route.name === 'steer') setSpins((n) => n + 1);
+            // The badge says something needs your OK: the button takes you straight to it.
+            if (route.name === 'steer' && needs > 0) { router.push('/approvals' as never); return; }
             const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if ((reselect || activeName !== route.name) && !e.defaultPrevented) navigateToTab(route.key);
           };
           if (route.name === 'steer') {
-            const label = needs ? `STEER, ${needs} ${needs === 1 ? 'needs' : 'need'} your OK` : 'STEER';
+            const label = needs ? `STEER, ${needs} ${needs === 1 ? 'needs' : 'need'} your OK. Opens Decisions` : 'STEER';
             return (
               <TipTarget key={route.key} tip={{ key: 'nav-steer', title: 'Ask STEER anything', text: 'Tap here to ask for anything. When something needs your OK, a number shows here first.' }} style={{ flex: 1, alignItems: 'center' }}>
                 <Pressable onPress={press} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={{ alignItems: 'center', minHeight: 50, justifyContent: 'flex-end', width: '100%' }}>

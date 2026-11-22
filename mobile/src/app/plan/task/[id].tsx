@@ -98,7 +98,7 @@ export default function TaskDetailScreen() {
       bg="learn-pages-wave"
       backTo="/tasks"
       headline={['Task', 'details.']}
-      ctaLabel="Mark task as done"
+      ctaLabel={existing ? 'Mark task as done' : 'Save task'}
       onCtaPress={() => void handlePrimary()}
     >
       <FieldsCard

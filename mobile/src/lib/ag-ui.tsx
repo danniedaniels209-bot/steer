@@ -13,7 +13,6 @@ import { MakeApi } from '@/api/make';
 import { MoneyApi, type OfflineContext } from '@/api/money';
 import { PlanApi } from '@/api/plan';
 import { NAIRA, ShopApi, describeDataError, formatNairaCents } from '@/api/shop';
-import { SecureSessionVault } from '@/auth/vault';
 import { getMobileRuntime } from '@/runtime';
 
 import {
@@ -54,11 +53,14 @@ export function AgIcon({
   return <Icon name={name} size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
-const FALLBACK_API = new ApiClient('http://127.0.0.1:8000', new SecureSessionVault(), globalThis.fetch, true);
+/* Inert vault prevents boot-time fallback client from wiping SecureStore on non-localhost servers. */
+const NOOP_VAULT = { read: async () => null, write: async () => {} };
+const FALLBACK_API = new ApiClient('http://127.0.0.1:8000', NOOP_VAULT, globalThis.fetch, true);
 
 export function useSteerApis() {
   const [client, setClient] = useState<ApiClient>(FALLBACK_API);
   const [offline, setOffline] = useState<OfflineContext | undefined>(undefined);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,8 +73,11 @@ export function useSteerApis() {
         } catch {
           setOffline(undefined);
         }
+        setReady(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -81,6 +86,7 @@ export function useSteerApis() {
   return useMemo(
     () => ({
       api: client,
+      ready,
       shop: new ShopApi(client),
       money: new MoneyApi(client, offline),
       learn: new LearnApi(client, offline),
@@ -88,7 +94,7 @@ export function useSteerApis() {
       make: new MakeApi(client, offline),
       find: new FindApi(client),
     }),
-    [client, offline],
+    [client, offline, ready],
   );
 }
 
@@ -146,7 +152,7 @@ export function AgScreen({
   headline?: [string, string];
   sub?: string;
   ctaLabel?: string;
-  onCtaPress?: () => void;
+  onCtaPress?: () => unknown;
   ctaDisabled?: boolean;
   children: ReactNode;
 }) {
@@ -260,10 +266,10 @@ export function MetricsCard({
                 idx > 0 && { borderLeftWidth: 1, borderLeftColor: 'rgba(0,0,0,0.1)' },
               ]}
             >
-              <Text style={{ fontFamily: font.bodyMedium, fontSize: 11.5, color: C.ink3 }} numberOfLines={1}>
+              <Text style={{ fontFamily: font.bodyMedium, fontSize: 11.5, color: C.ink3 }} numberOfLines={2}>
                 {it.label}
               </Text>
-              <CountText text={it.value} style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink, marginTop: 3 }} numberOfLines={1} />
+              <CountText text={it.value} style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink, marginTop: 3 }} numberOfLines={2} />
             </View>
           );
           if (!it.onPress) return cell;

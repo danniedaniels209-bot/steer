@@ -1,7 +1,7 @@
 /* Form parts from the final images: labelled fields in frosted rows (optional icon, show-password eye),
    toggle rows, segmented tabs, a link-style text button, and password rule checks. */
 import { TypingInput } from './TypingInput';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Pressable, Switch, Text, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { useReducedMotion } from './motion';
 import { haptic } from './Animations';
@@ -9,11 +9,12 @@ import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { color as C, font, type } from './tokens';
 
-export function Field({ label, value, onChange, placeholder, icon, secure, multiline, keyboard, auto, right, inline, editable = true, content, plain }: {
+export function Field({ label, value, onChange, placeholder, icon, secure, multiline, keyboard, auto, right, inline, editable = true, content, plain, maxLength }: {
   label?: string; value: string; onChange: (v: string) => void; placeholder?: string; icon?: IconName; secure?: boolean; multiline?: boolean;
   keyboard?: KeyboardTypeOptions; auto?: TextInputProps['autoCapitalize']; right?: ReactNode; inline?: boolean; editable?: boolean; content?: TextInputProps['textContentType'];
   /** No typing effect (account and sign-in forms). */
   plain?: boolean;
+  maxLength?: number;
 }) {
   const [hidden, setHidden] = useState(true);
   return (
@@ -24,7 +25,7 @@ export function Field({ label, value, onChange, placeholder, icon, secure, multi
         {icon ? <View style={{ paddingTop: multiline ? 14 : 0 }}><Icon name={icon} size={20} color={C.ink2} /></View> : null}
         <TypingInput plain={plain} value={value} onChangeText={onChange} placeholder={placeholder ?? label} placeholderTextColor={C.ink3} accessibilityLabel={label ?? placeholder}
           secureTextEntry={secure && hidden} multiline={multiline} keyboardType={keyboard} autoCapitalize={auto ?? (secure || keyboard === 'email-address' ? 'none' : 'sentences')}
-          autoCorrect={!secure && keyboard !== 'email-address'} editable={editable} textContentType={content} selectionColor={C.orange}
+          autoCorrect={!secure && keyboard !== 'email-address'} editable={editable} textContentType={content} selectionColor={C.orange} maxLength={maxLength}
           style={{ flex: 1, minHeight: 48, fontFamily: font.body, fontSize: 16, color: C.ink, paddingVertical: multiline ? 12 : 0, textAlignVertical: multiline ? 'top' : 'center' }} />
         {secure ? (
           <Pressable onPress={() => setHidden(!hidden)} accessibilityRole="button" accessibilityLabel={hidden ? 'Show password' : 'Hide password'} hitSlop={8} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -97,4 +98,10 @@ export function PasswordRules({ value }: { value: string }) {
       ))}
     </View>
   );
+}
+
+/** A field inside a sheet that keeps its own text and reports each change (a fixed value="" threw every keystroke away). */
+export function LocalField({ onText, initial = '', ...rest }: Omit<ComponentProps<typeof Field>, 'value' | 'onChange'> & { onText: (v: string) => void; initial?: string }) {
+  const [v, setV] = useState(initial);
+  return <Field {...rest} value={v} onChange={(x) => { setV(x); onText(x); }} />;
 }

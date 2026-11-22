@@ -1,17 +1,17 @@
 // matches screens-final/S86-Stocktake.jpg
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ShopProduct, ShopStocktake } from '@/api/shop';
 import {
   AgCard,
   AgRow,
   AgScreen,
   FieldsCard,
-  NAIRA,
   SearchPill,
   formatNairaCents,
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { SmallButton } from '@/ui';
 
 export default function StocktakeScreen() {
   const { shop } = useSteerApis();
@@ -20,16 +20,25 @@ export default function StocktakeScreen() {
   const [history, setHistory] = useState<ShopStocktake[]>([]);
   const [query, setQuery] = useState('');
   const [counted, setCounted] = useState('');
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+
+  const loadData = useCallback(() => {
+    let cancelled = false;
+    setLoadState('loading');
+    void Promise.all([shop.listProducts(), shop.listStocktakes()]).then(([p, h]) => {
+      if (cancelled) return;
+      setProducts(p); setHistory(h); setLoadedAt(new Date()); setLoadState('ready');
+    }).catch(() => { if (!cancelled) setLoadState('error'); });
+    return () => { cancelled = true; };
+  }, [shop]);
 
   useEffect(() => {
-    void Promise.all([
-      shop.listProducts().catch(() => []),
-      shop.listStocktakes().catch(() => []),
-    ]).then(([p, h]) => {
-      setProducts(p);
-      setHistory(h);
-    });
-  }, [shop]);
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void Promise.resolve().then(() => { if (!cancelled) cleanup = loadData(); });
+    return () => { cancelled = true; cleanup?.(); };
+  }, [loadData]);
 
   const selected = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -49,6 +58,10 @@ export default function StocktakeScreen() {
       : 0;
 
   const postAdjustment = () => {
+    if (loadState !== 'ready') {
+      o.toast(loadState === 'loading' ? 'Still loading stock. Try again in a moment.' : 'Stock could not be loaded. Retry before saving a count.');
+      return;
+    }
     if (!selected || counted.trim() === '') {
       o.toast('Search a product and enter its counted quantity');
       return;
@@ -76,10 +89,13 @@ export default function StocktakeScreen() {
       bg="corp-warehouse-aisle"
       tab="shop"
       backTo="/shop/tools"
-      headline={['Stocktake', 'and variance.']}
-      ctaLabel="Post stock adjustments"
+      headline={['Count my', 'stock.']}
+      ctaLabel="Save stock count"
       onCtaPress={postAdjustment}
+      onRefresh={loadData}
     >
+      {loadState === 'error' && (products.length > 0 || history.length > 0) ? <AgCard><AgRow first icon="alert" title="Could not refresh" sub={`Showing what was loaded${loadedAt ? ` at ${loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.`} right={<SmallButton label="Retry" tone="dark" onPress={loadData} />} /></AgCard> : null}
+      {loadState === 'error' && products.length === 0 && history.length === 0 ? <AgCard><AgRow first icon="alert" title="Could not load stock" sub="Check your connection and try again." right={<SmallButton label="Retry" tone="dark" onPress={loadData} />} onPress={loadData} /></AgCard> : null}
       <AgCard>
         <AgRow
           first
@@ -117,17 +133,17 @@ export default function StocktakeScreen() {
         ]}
       />
 
-      <AgCard title="Variance">
+      <AgCard title="Difference">
         <AgRow
           first
           icon="box"
           title={selected ? selected.name : 'Product'}
-          sub={
+            sub={
             diff != null
               ? `Difference ${diff >= 0 ? `+${diff}` : diff} · Value impact ${formatNairaCents(impactCents)}`
-              : `Difference — · Value impact ${NAIRA}0`
+              : 'Not measured yet'
           }
-          value={diff != null ? formatNairaCents(impactCents) : `${NAIRA}0`}
+            value={diff != null ? formatNairaCents(impactCents) : '—'}
         />
       </AgCard>
 
@@ -135,11 +151,11 @@ export default function StocktakeScreen() {
         <AgRow
           first
           icon="history"
-          title="Stocktake history"
+          title="Past stock counts"
           sub={
             history.length > 0
-              ? `${history.length} report(s) recorded`
-              : `No reports yet · Net shrinkage ${NAIRA}0.`
+              ? `${history.length} count(s) recorded`
+              : 'No counts recorded yet.'
           }
         />
       </AgCard>

@@ -199,17 +199,23 @@ function NewItem({ spaceId, spaceName, initial, close, onSaved }: { spaceId: str
   const o = useOverlay();
   const [kind, setKind] = useState<Kind>(initial);
   const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
   const review = () => {
     const clean = title.trim();
     if (!clean) { o.toast('Give the item a title first.'); return; }
+    // the engine only saves a bill with its amount and currency
+    const value = Number(amount.replace(/[,\s₦]/g, ''));
+    if (kind === 'bill' && !(value > 0)) { o.toast('Enter how much the bill is.'); return; }
+    const money = kind === 'bill' ? { amount: Math.round(value * 100) / 100, currency: 'NGN' } : {};
     close();
-    o.confirm({ title: 'Add this to the space?', note: 'Everyone in the space can see and update it.', lines: [['Type', KIND_ONE[kind]], ['Title', clean], ['Space', spaceName]], confirm: 'Add item',
-      onConfirm: async () => { await call((api) => api.request(`/v1/spaces/${encodeURIComponent(spaceId)}/items`, { method: 'POST', body: { kind, title: clean } })); onSaved(); return 'Item added'; } });
+    o.confirm({ title: 'Add this to the space?', note: 'Everyone in the space can see and update it.', lines: [['Type', KIND_ONE[kind]], ['Title', clean], ...(kind === 'bill' ? [['Amount', `₦${value.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`] as [string, string]] : []), ['Space', spaceName]], confirm: 'Add item',
+      onConfirm: async () => { await call((api) => api.request(`/v1/spaces/${encodeURIComponent(spaceId)}/items`, { method: 'POST', body: { kind, title: clean, ...money } })); onSaved(); return 'Item added'; } });
   };
   return (
     <View style={{ marginTop: 4 }}>
       <Segmented options={KINDS.map(([k, l]) => [k, l] as [Kind, string])} value={kind} onChange={setKind} />
       <Field value={title} onChange={setTitle} placeholder={kind === 'bill' ? 'For example, Electricity' : kind === 'grocery' ? 'For example, Rice' : 'What needs doing?'} auto="sentences" />
+      {kind === 'bill' ? <Field value={amount} onChange={setAmount} placeholder="Amount in Naira, for example 15000" keyboard="decimal-pad" /> : null}
       <View style={{ marginTop: 14 }}><GoButton label="Review item" onPress={review} /></View>
     </View>
   );

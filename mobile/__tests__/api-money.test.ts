@@ -69,11 +69,40 @@ test('runs money decision models and commercial calculators and exports breakdow
   await expect(money.calcLoan({ principal: 500000, annual_rate_pct: 24, months: 12 })).resolves.toMatchObject({
     ok: true,
   });
-  await expect(money.calcQuotation({ subtotal: 100000, tax_pct: 7.5 })).resolves.toMatchObject({ ok: true });
+  await expect(money.calcQuotation({ items: [{ description: 'Items', quantity: 1, unit_price: 100000 }], tax_percent: 7.5 })).resolves.toMatchObject({ ok: true });
   await expect(money.exportCalculationPdf('Loan breakdown', { total: 576000 })).resolves.toMatchObject({
     id: 'f_pdf',
   });
   await expect(money.exportCalculationSpreadsheet('Loan breakdown', { total: 576000 })).resolves.toMatchObject({
     id: 'f_xlsx',
   });
+});
+
+test('setting a budget uses the engine contract: PUT with the Naira amount (it used to POST and was refused)', async () => {
+  const seen: { method?: string; body?: Record<string, unknown> } = {};
+  const { money } = await setup((url, init) => {
+    if (url.endsWith('/v1/finance/budgets')) {
+      seen.method = init?.method; seen.body = JSON.parse(String(init?.body));
+      return init?.method === 'PUT' ? response(200, { category: 'Food', monthly_limit_cents: 5000000, currency: 'NGN' }) : response(405, { detail: 'Method Not Allowed' });
+    }
+    return response(404, {});
+  });
+  await expect(money.setBudget({ category: 'Food', monthly_limit: 50000 })).resolves.toMatchObject({ category: 'Food' });
+  expect(seen.method).toBe('PUT');
+  expect(seen.body).toEqual({ category: 'Food', amount: 50000, currency: 'NGN' });
+});
+
+test('monthly report: asks for Naira and maps the engine field names so spent/net are not shown as zero', async () => {
+  let asked = '';
+  const { money } = await setup((url) => {
+    asked = url;
+    return response(200, { year: 2026, month: 11, currency: 'NGN', total_income_cents: 20_000_000, total_spent_cents: 5_000_000, net_cents: 15_000_000, by_category_cents: { Food: 3_000_000 } });
+  });
+  const r = await money.report(2026, 11);
+  expect(asked).toContain('currency=NGN');
+  expect(r.expense_cents).toBe(5_000_000);
+  expect(r.income_cents).toBe(20_000_000);
+  expect(r.net_savings_cents).toBe(15_000_000);
+  expect(r.savings_rate_pct).toBe(75);
+  expect(r.by_category).toEqual({ Food: 3_000_000 });
 });

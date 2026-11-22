@@ -11,6 +11,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { SmallButton } from '@/ui';
 
 const PACK_CATS = ['Clothes', 'Toiletries', 'Electronics', 'Documents'] as const;
 
@@ -91,12 +92,13 @@ export default function TripsScreen() {
         <AgRow
           first
           icon="route"
-          title={trip?.title || trip?.destination || 'Trip'}
+          title={trip?.title || trip?.destination || 'No trips planned yet'}
           sub={
             trip
               ? `${trip.destination || 'Place'} · Departure ${trip.start_date || '—'} · Days left ${daysLeft}`
-              : 'Place · Departure — · Days left —'
+              : "Plan a trip, like 'Abuja wholesale visit - 14 Dec'."
           }
+          right={trip ? undefined : <SmallButton label="Plan a trip" tone="dark" onPress={openCreateTrip} />}
           onPress={openCreateTrip}
         />
       </AgCard>
