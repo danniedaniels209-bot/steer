@@ -10,10 +10,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from steer.api.deps import current_user, get_app, get_session
 from steer.app_context import AppContext
+from steer.people.engine import RateLimiter
 
 from . import quizzes, service, sharing
 
 router = APIRouter(tags=["education"])
+_share_limiter = RateLimiter()
+
+
+def _rate_limit(app: AppContext, key: str, action: str, limit: int, window: int = 60) -> None:
+    edu = app.engines.get("education") if hasattr(app, "engines") else None
+    limiter = getattr(edu, "share_limiter", None)
+    if limiter is None:
+        if edu is not None:
+            limiter = RateLimiter()
+            edu.share_limiter = limiter
+        else:
+            limiter = _share_limiter
+    limiter.check(key, action, limit, window)
 
 
 def _base(app: AppContext) -> str | None:
@@ -34,9 +48,12 @@ def _http(exc: Exception) -> HTTPException:
 @router.get("/s/{code}")
 async def public_share_view(
     code: str,
+    request: Request,
     s: AsyncSession = Depends(get_session),
     app: AppContext = Depends(get_app),
 ) -> dict[str, Any]:
+    ip = request.client.host if request.client else "unknown"
+    _rate_limit(app, f"ip:{ip}", "public-share-view", 30, 60)
     try:
         view = await sharing.get_public_share_view(s, code, base_url=_base(app))
     except (LookupError, PermissionError) as exc:
@@ -50,9 +67,9 @@ async def public_share_view(
 
 class ShareCreateIn(BaseModel):
     kind: str
-    title: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1, max_length=200)
     payload: dict[str, Any] = Field(default_factory=dict)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=1000)
     permission_default: str = "participant"
     join_rule: str = "code"
     sealed_answers: dict[str, Any] | None = None
@@ -62,23 +79,23 @@ class ShareCreateIn(BaseModel):
 
 
 class ShareJoinIn(BaseModel):
-    display_name: str = "Participant"
+    display_name: str = Field(default="Participant", max_length=80)
 
 
 class ShareApproveIn(BaseModel):
-    user_id: str
+    user_id: str = Field(..., max_length=64)
     approve: bool = True
 
 
 class ShareUpdateIn(BaseModel):
     payload_patch: dict[str, Any] | None = None
-    append_relay_chunk: str | None = None
+    append_relay_chunk: str | None = Field(default=None, max_length=16000)
     study_circle_progress: dict[str, Any] | None = None
 
 
 class ShareSubmitIn(BaseModel):
-    participant_name: str = "Participant"
-    question_id: str | None = None
+    participant_name: str = Field(default="Participant", max_length=80)
+    question_id: str | None = Field(default=None, max_length=64)
     answer: Any = None
     submission_payload: dict[str, Any] | None = None
 
@@ -89,6 +106,7 @@ class ShareImportIn(BaseModel):
 
 @router.post("/v1/shares")
 async def create_share_route(body: ShareCreateIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-create", 20, 60)
     try:
         res = await sharing.create_share(
             s, user, body.kind, body.title, body.payload,
@@ -104,6 +122,7 @@ async def create_share_route(body: ShareCreateIn, user: str = Depends(current_us
 
 @router.post("/v1/shares/import")
 async def import_share_route(body: ShareImportIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-import", 30, 60)
     try:
         res = await sharing.import_transport_bundle(s, user, body.bundle, base_url=_base(app))
     except (ValueError, PermissionError) as exc:
@@ -114,6 +133,7 @@ async def import_share_route(body: ShareImportIn, user: str = Depends(current_us
 
 @router.get("/v1/shares/{code}/bundle")
 async def export_share_bundle_route(code: str, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-export", 30, 60)
     share = await sharing.get_share_by_code(s, code)
     if share is None:
         raise HTTPException(status_code=404, detail="Share not found")
@@ -126,7 +146,8 @@ async def export_share_bundle_route(code: str, user: str = Depends(current_user)
 
 
 @router.post("/v1/shares/{code}/join")
-async def join_share_route(code: str, body: ShareJoinIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+async def join_share_route(code: str, body: ShareJoinIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-join", 30, 60)
     try:
         m = await sharing.join_share(s, code, user, display_name=body.display_name)
     except (LookupError, PermissionError) as exc:
@@ -136,7 +157,8 @@ async def join_share_route(code: str, body: ShareJoinIn, user: str = Depends(cur
 
 
 @router.post("/v1/shares/{code}/members")
-async def approve_member_route(code: str, body: ShareApproveIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+async def approve_member_route(code: str, body: ShareApproveIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-approve", 60, 60)
     try:
         m = await sharing.approve_share_member(s, code, user, body.user_id, approve=body.approve)
     except (LookupError, PermissionError) as exc:
@@ -146,7 +168,8 @@ async def approve_member_route(code: str, body: ShareApproveIn, user: str = Depe
 
 
 @router.patch("/v1/shares/{code}")
-async def update_share_route(code: str, body: ShareUpdateIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+async def update_share_route(code: str, body: ShareUpdateIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-update", 60, 60)
     try:
         res = await sharing.update_share_payload(
             s, code, user,
@@ -160,7 +183,8 @@ async def update_share_route(code: str, body: ShareUpdateIn, user: str = Depends
 
 
 @router.post("/v1/shares/{code}/submit")
-async def submit_share_route(code: str, body: ShareSubmitIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+async def submit_share_route(code: str, body: ShareSubmitIn, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-submit", 60, 60)
     try:
         res = await sharing.submit_share_entry(
             s, code, user,
@@ -174,7 +198,8 @@ async def submit_share_route(code: str, body: ShareSubmitIn, user: str = Depends
 
 
 @router.get("/v1/shares/{code}/state")
-async def share_state_route(code: str, user: str = Depends(current_user), s: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+async def share_state_route(code: str, user: str = Depends(current_user), s: AsyncSession = Depends(get_session), app: AppContext = Depends(get_app)) -> dict[str, Any]:
+    _rate_limit(app, user, "share-state", 120, 60)
     try:
         return await sharing.get_share_live_state(s, code, requester_id=user)
     except (LookupError, PermissionError) as exc:

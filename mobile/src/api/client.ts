@@ -9,6 +9,16 @@ import type {
   Platform, RegisterDeviceInput, RegisterInput, SearchKeyGuide, SearchKeyStatus, SearchKeyTest, Session,
   SpreadsheetInput, SyncPull, SyncPush, SyncWrite, Task, TokenPair, VersionState, VoiceChatInput, VoiceChatResult,
 } from './types';
+
+/* Sent with every request so the server can refuse versions the owner no longer supports (the server-side update lock). */
+const APP_IDENTITY: Record<string, string> = {};
+/** One live step from /v1/agent/run/stream. */
+export type AgentStreamEvent = { type: string; run_id?: string; call?: { i: number; tool: string; title?: string; friendly?: string | null; live?: string | null; status: string }; [key: string]: unknown };
+
+export function setAppIdentity(platform: string, version: string | null | undefined): void {
+  APP_IDENTITY['X-Steer-Platform'] = platform;
+  if (version) APP_IDENTITY['X-Steer-App-Version'] = version;
+}
 export { ApiError } from './errors';
 
 /* The engine sends UTC times without a zone marker ("2026-11-20T18:26:10.8"). Read as-is, phones would treat them
@@ -241,7 +251,7 @@ export class ApiClient {
       const response = await this.fetchFn(this.serverUrl + path, {
         method: options.method ?? 'GET', signal: controller.signal,
         headers: { Accept: options.responseType === 'mp3' ? 'audio/mpeg' : 'application/json', ...(options.body === undefined || options.multipart ? {} : { 'Content-Type': 'application/json' }),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          ...APP_IDENTITY, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         ...(options.multipart ? { body: options.multipart } : options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       });
       this.lastActivityAt = Date.now();
@@ -282,7 +292,7 @@ export class ApiClient {
     const timer = setTimeout(() => controller.abort(), 5_000);
     try {
       await this.fetchFn(previousUrl + '/v1/auth/logout', {
-        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', ...APP_IDENTITY },
         body: JSON.stringify({ refresh_token: previous.refresh_token }),
       });
     } catch { /* Offline sign-out clears local credentials; remote token expires normally. */ }
@@ -423,6 +433,59 @@ export class ApiClient {
   reject(id: string, note?: string): Promise<{ id: string; status: string }> {
     return this.request(`/v1/approvals/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
   }
+  /** Same as run(), but reports each step live ("Creating your PDF") through onEvent while STEER works.
+      streamFetch must support streamed bodies (expo/fetch on phones; the browser's fetch on web). Any problem with
+      the stream before STEER starts falls back to an ordinary run, so the chat never breaks. */
+  async runStream(goal: string, history: ChatMessage[], onEvent: (event: AgentStreamEvent) => void, streamFetch?: Fetcher,
+                  model?: string): Promise<AgentResult> {
+    let started = false;
+    try {
+      await this.request('/v1/auth/me');  // same sign-in refresh, wake-up and activation checks as every request
+      const token = this.session?.access_token;
+      if (!token) throw new AuthenticationRequired();
+      const f = streamFetch ?? this.fetcher;
+      const response = await f(this.serverUrl + '/v1/agent/run/stream', {
+        method: 'POST',
+        headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', ...APP_IDENTITY, Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ goal, history, mode: 'interactive', model }),
+      });
+      if (!response.ok) throw await responseError(response);
+      let result: AgentResult | null = null;
+      let failure: string | null = null;
+      const handle = (block: string) => {
+        const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
+        if (!data) return;
+        let ev: AgentStreamEvent;
+        try { ev = JSON.parse(data) as AgentStreamEvent; } catch { return; }
+        started = true;
+        if (ev.type === 'result') result = ev.result as AgentResult;
+        else if (ev.type === 'error') failure = String(ev.error ?? 'STEER stopped');
+        else onEvent(ev);
+      };
+      const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader?.();
+      if (reader) {
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+          let cut = buffer.indexOf('\n\n');
+          while (cut >= 0) { handle(buffer.slice(0, cut)); buffer = buffer.slice(cut + 2); cut = buffer.indexOf('\n\n'); }
+        }
+        if (buffer.trim()) handle(buffer);
+      } else {
+        (await response.text()).replace(/\r\n/g, '\n').split('\n\n').forEach(handle);  // no live updates, same result
+      }
+      if (failure) throw new Error(failure);
+      if (result) return result;
+      throw new Error('The answer stopped before it finished');
+    } catch (error) {
+      if (started || error instanceof AuthenticationRequired) throw error;  // the run happened: never send it twice
+      return this.run(goal, history, model);
+    }
+  }
+
   run(goal: string, history: ChatMessage[] = [], model?: string): Promise<AgentResult> {
     return this.request('/v1/agent/run', { method: 'POST', body: { goal, history, mode: 'interactive', model }, timeoutMs: 120_000 });
   }

@@ -48,12 +48,19 @@ async def me(app=Depends(get_app), user=Depends(current_user), session=Depends(g
 
 @router.put("/v1/people/me")
 async def update_me(body: ProfileIn, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    layer = engine(app)
+    layer.limiter.check(user, "profile-update", 30, 60)
     changes = body.model_dump(exclude_unset=True)
     if any(value is None for key, value in changes.items() if key != "avatar_document_id"):
         raise HTTPException(422, "profile fields cannot be null")
+    if "handle" in changes:
+        clean = profiles.handle(changes["handle"])
+        existing = await session.get(PeopleProfile, user)
+        if existing is not None and existing.handle != clean:
+            layer.limiter.check(user, "handle-change", 5, 3600)
     person = await profiles.update_profile(session, user, changes)
     await session.commit()
-    return profiles.own_profile(person, engine(app))
+    return profiles.own_profile(person, layer)
 
 
 @router.post("/v1/people/me/rotate-connect-token")
@@ -68,7 +75,8 @@ async def rotate_connect(app=Depends(get_app), user=Depends(current_user), sessi
 async def public_profile(handle: str, request: Request, response: Response, connect: str | None = Query(None, max_length=64),
                          viewer=Depends(optional_user), app=Depends(get_app), session=Depends(get_session)):
     layer = engine(app)
-    layer.limiter.check(request.client.host if request.client else "unknown", "public-profile", 60)
+    rate_key = f"user:{viewer}" if viewer else f"ip:{request.client.host if request.client else 'unknown'}"
+    layer.limiter.check(rate_key, "public-profile", 60)
     person = await profiles.by_handle(session, handle, viewer, connect, layer)
     response.headers["Cache-Control"] = "no-store"
     return profiles.public_profile(person, layer)
@@ -78,7 +86,8 @@ async def public_profile(handle: str, request: Request, response: Response, conn
 async def avatar(handle: str, request: Request, connect: str | None = Query(None, max_length=64), viewer=Depends(optional_user),
                  app=Depends(get_app), session=Depends(get_session)):
     from pathlib import Path
-    engine(app).limiter.check(request.client.host if request.client else "unknown", "public-avatar", 120)
+    rate_key = f"user:{viewer}" if viewer else f"ip:{request.client.host if request.client else 'unknown'}"
+    engine(app).limiter.check(rate_key, "public-avatar", 120)
     person = await profiles.by_handle(session, handle, viewer, connect, engine(app))
     doc = await session.get(DocumentRecord, person.avatar_document_id) if person.avatar_document_id else None
     if doc is None or doc.user_id != person.user_id or not Path(doc.storage_path).is_file():

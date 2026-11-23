@@ -200,7 +200,9 @@ class AgentRuntime:
 
     async def run(self, user_id: str, goal: str, **kwargs: Any) -> RunResult:
         """Run the agent for one user. Every AI call inside (tools and engines included) is scoped to this user."""
-        with user_scope(user_id):
+        from .request_intent import request_scope
+
+        with user_scope(user_id), request_scope(goal, kwargs.get("history")):
             return await self._run(user_id, goal, **kwargs)
 
     async def _run(

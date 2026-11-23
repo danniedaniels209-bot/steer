@@ -2,9 +2,11 @@
    shows every tool step STEER took, and a "Waiting for your OK" card that opens Decisions when something must be approved. */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { fetch as streamingFetch } from 'expo/fetch';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AgentResult } from '@/api/types';
+import type { AgentStreamEvent } from '@/api/client';
 import { chatMemory as memory, type Turn } from '@/steer/chatMemory';
 import { Orb } from '@/ui/Orb';
 import { DrawTick, RowIn } from '@/ui/Animations';
@@ -17,6 +19,7 @@ export default function SteerChat() {
   const [turns, setTurns] = useState<Turn[]>(memory.turns);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<string[]>([]);  // what STEER is doing right now, step by step
   const scroll = useRef<ScrollViewInstance | null>(null);
   const sent = useRef(false);
   const send = async (t: string) => {
@@ -25,7 +28,17 @@ export default function SteerChat() {
     const next = [...memory.turns, { you: goal }]; memory.turns = next; setTurns(next);
     let turn: Turn;
     try {
-      const r = await call((api) => api.run(goal, memory.history.slice(-20)) as Promise<AgentResult>);
+      setLive([]);
+      const steps: Record<number, string> = {};
+      const onEvent = (ev: AgentStreamEvent) => {
+        if (!ev.call || (ev.type !== 'tool_call.started' && ev.type !== 'tool_call.finished')) return;
+        const label = ev.call.live ?? ev.call.friendly ?? humanize(String(ev.call.title ?? ev.call.tool));
+        steps[ev.call.i] = ev.type === 'tool_call.started' ? `${label}…` : `${ev.call.friendly ?? label}`;
+        setLive(Object.keys(steps).map(Number).sort((a, b) => a - b).map((k) => steps[k]!));
+      };
+      // phones need expo's fetch to read the answer as it streams; browsers stream with their own fetch
+      const r = await call((api) => api.runStream(goal, memory.history.slice(-20), onEvent,
+        Platform.OS === 'web' ? undefined : (streamingFetch as unknown as typeof fetch)) as Promise<AgentResult>);
       const out = (r.output ?? '').trim() || (r.needs_input && r.question ? r.question.question : 'Done.');
       memory.history = [...memory.history, { role: 'user', content: goal }, { role: 'assistant', content: out }];
       turn = { you: goal, reply: out, approvals: r.approvals.length,
@@ -90,7 +103,14 @@ export default function SteerChat() {
           {busy ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Orb size={32} thinking />
-              <Text style={{ fontFamily: font.body, fontStyle: 'italic', fontSize: 15, color: 'rgba(255,255,255,0.62)' }} accessibilityLiveRegion="polite">STEER is working…</Text>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={{ fontFamily: font.body, fontStyle: 'italic', fontSize: 15, color: 'rgba(255,255,255,0.62)' }} accessibilityLiveRegion="polite">
+                  {live.length ? live[live.length - 1] : 'STEER is working…'}
+                </Text>
+                {live.slice(0, -1).slice(-3).map((step, k) => (
+                  <Text key={k} style={{ fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.45)' }}>{step}</Text>
+                ))}
+              </View>
             </View>
           ) : null}
         </ScrollView>

@@ -84,6 +84,18 @@ def reply_text(result) -> str:
     return text[:MAX_REPLY]
 
 
+GROUP_SAFE_TOOLS = frozenset({
+    "web_search", "web_read", "web_research",
+    "calc_quotation", "calc_shift_pay", "calc_split_expense",
+    "decide_compare", "decide_pros_cons", "money_break_even", "money_loan_schedule", "money_rent_vs_buy", "money_savings_goal",
+})
+
+
+def group_safe_tools(registry) -> list[str]:
+    names = set(registry.names())
+    return sorted((GROUP_SAFE_TOOLS | {n for n in names if registry.get(n).engine == "timeutil"}) & names)
+
+
 class ChatBridge:
     def __init__(self, app) -> None:
         self.app = app
@@ -102,8 +114,11 @@ class ChatBridge:
             return  # already answered (at-least-once delivery)
         if _mention_text(messages, event.message_id) is None:
             return  # the calling message is no longer visible
+        # Everyone in the group can read the answer and can plant text for the AI, so in a group STEER only gets
+        # public, harmless tools: never the invoker's email, calendar, money, memory, files or contacts.
+        safe = group_safe_tools(self.app.registry)
         result = await self.app.runtime.run(event.invoker_id, build_goal(messages, event.message_id, event.invoker_id),
-                                            mode="interactive", trigger="chat_mention")
+                                            mode="interactive", trigger="chat_mention", tool_names=safe)
         attachments = [img["document_id"] for img in (result.images or []) if isinstance(img, dict) and img.get("document_id")][:8]
         text = reply_text(result)
         if attachments:

@@ -15,7 +15,7 @@ export class BleTransport implements NearbyTransport {
   private links = new Map<string, { link: NearbyLink; reader: FrameReader }>();
   private writer = new Mutex();
   private running = false;
-  constructor(private bluetooth: typeof Bluetooth, private name: string) {}
+  constructor(private bluetooth: typeof Bluetooth, private name: string, private handshakeTimeoutMs = 5_000, private idleTimeoutMs = 120_000) {}
   private make(id: string, central: boolean): NearbyLink {
     const key = `${central ? 'central' : 'peripheral'}:${id}`;
     const prior = this.links.get(key);
@@ -24,8 +24,19 @@ export class BleTransport implements NearbyTransport {
     const listeners = new Set<(data: Uint8Array) => void>();
     const closing = new Set<() => void>();
     let closed = false;
+    let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimers = () => {
+      if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    };
+    const bumpIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      if (!closed && this.idleTimeoutMs > 0) idleTimer = setTimeout(() => { void link.close(); }, this.idleTimeoutMs);
+    };
     const link: NearbyLink = { id: key, medium: 'ble',
       send: (data) => this.writer.run(async () => {
+        bumpIdle();
         const encoded = frame(data, BLE_LIMIT);
         for (let offset = 0; offset < encoded.length; offset += 20) {
           const chunk = Buffer.from(encoded.subarray(offset, offset + 20)).toString('hex');
@@ -35,10 +46,15 @@ export class BleTransport implements NearbyTransport {
       }),
       receive(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
       closed(listener) { closing.add(listener); return () => { closing.delete(listener); }; },
-      close: async () => { if (closed) return; closed = true; if (central) this.bluetooth.disconnect(id);
+      markAuthenticated() { if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; } bumpIdle(); },
+      close: async () => { if (closed) return; closed = true; clearTimers(); if (central) this.bluetooth.disconnect(id);
         for (const listener of closing) listener(); closing.clear(); listeners.clear(); this.links.delete(key); },
     };
-    const reader = new FrameReader((data) => { for (const listener of listeners) listener(data); }, BLE_LIMIT);
+    if (!central && this.handshakeTimeoutMs > 0) {
+      handshakeTimer = setTimeout(() => { void link.close(); }, this.handshakeTimeoutMs);
+    }
+    bumpIdle();
+    const reader = new FrameReader((data) => { bumpIdle(); for (const listener of listeners) listener(data); }, BLE_LIMIT);
     this.links.set(key, { link, reader });
     return link;
   }

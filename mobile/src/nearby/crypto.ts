@@ -55,6 +55,19 @@ export function pairingCode(left: Identity, right: Identity): string {
   return hash([`${left.realm}:${left.device_id}:${left.sign_key}:${left.box_key}`,
     `${right.realm}:${right.device_id}:${right.sign_key}:${right.box_key}`].sort().join('\n')).slice(0, 12).toUpperCase();
 }
+export const BEACON_WINDOW_MS = 15 * 60 * 1000;
+/** Rotating 15-minute discovery pseudonym derived from the device's certificate; never broadcasts permanent device_id. */
+export function discoveryBeacon(identity: Pick<Identity, 'realm' | 'device_id' | 'sign_key'>, now = Date.now(), slotOffset = 0): string {
+  const slot = Math.floor(now / BEACON_WINDOW_MS) + slotOffset;
+  return hash(`steer-nearby-beacon-v1:${identity.realm}:${identity.device_id}:${identity.sign_key}:${slot}`).slice(0, 32);
+}
+export function matchesDiscoveryBeacon(identity: Pick<Identity, 'realm' | 'device_id' | 'sign_key'>, candidate: string, now = Date.now()): boolean {
+  for (const offset of [-1, 0, 1]) {
+    const expected = discoveryBeacon(identity, now, offset);
+    if (candidate === expected || candidate === `STEER-${expected.slice(0, 12)}`) return true;
+  }
+  return false;
+}
 
 /** Audited primitives: Ed25519 signatures; X25519/XSalsa20-Poly1305 authenticated boxes. */
 export class NearbyCrypto {

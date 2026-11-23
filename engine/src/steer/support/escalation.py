@@ -77,6 +77,38 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
             "forward_customer_replies": bool(data.get("forward_customer_replies", True)), "learn_answers": bool(data.get("learn_answers", True))}
 
 
+async def telegram_target_owner(s: AsyncSession, target: str) -> str | None:
+    """The STEER account that linked this Telegram chat to itself (None if nobody did)."""
+    from steer.telegram.models import TelegramLink
+
+    link = await s.scalar(select(TelegramLink).where(TelegramLink.chat_id == str(target), TelegramLink.active.is_(True)))
+    return link.user_id if link else None
+
+
+async def verify_target(s: AsyncSession, actor: str, cfg: dict[str, Any]) -> None:
+    """An escalation can only go to the person's OWN linked Telegram: never a stranger's chat or a group."""
+    from .service import SupportError
+
+    if cfg.get("channel") == "telegram":
+        if str(cfg.get("target", "")).startswith("-"):
+            raise SupportError("escalation must go to your own Telegram chat, not a group", 422)
+        if await telegram_target_owner(s, cfg["target"]) != actor:
+            raise SupportError("link your own Telegram in STEER first; escalations can only go to your own chat", 422)
+
+
+async def _target_still_allowed(s: AsyncSession, ws: SupportWorkspace, cfg: dict[str, Any]) -> bool:
+    """At send time: the Telegram target must still belong to an owner/admin of this business."""
+    if cfg.get("channel") != "telegram":
+        return True
+    owner = await telegram_target_owner(s, cfg.get("target", ""))
+    if owner is None:
+        return False
+    from .models import SupportMember
+
+    member = await s.scalar(select(SupportMember).where(SupportMember.workspace_id == ws.id, SupportMember.user_id == owner))
+    return member is not None and member.role in ("owner", "admin")
+
+
 async def _new_code(s: AsyncSession, ws_id: str, target: str | None = None) -> str:
     """Unique among active escalations of this workspace AND of this admin (one phone can serve several businesses)."""
     scope = SupportEscalation.workspace_id == ws_id
@@ -94,7 +126,7 @@ async def _send(engine, s: AsyncSession, ws: SupportWorkspace, esc: SupportEscal
     """Send text to the admin on the configured channel. 'app' (or a missing adapter) falls back to a notification."""
     cfg = settings(ws)
     sender: OwnerSend | None = engine.owner_channels.get(cfg["channel"]) if engine else None
-    if cfg["channel"] != "app" and sender is not None and cfg["target"]:
+    if cfg["channel"] != "app" and sender is not None and cfg["target"] and await _target_still_allowed(s, ws, cfg):
         try:
             if getattr(engine, "owner_channel_scoped", {}).get(cfg["channel"]):
                 mid = await sender(cfg["target"], text, workspace_id=ws.id, session=s)  # this business's number; caller's transaction

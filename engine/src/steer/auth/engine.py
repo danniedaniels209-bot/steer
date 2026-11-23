@@ -17,13 +17,16 @@ class LoginLimiter:
     buckets: OrderedDict = field(default_factory=OrderedDict)
 
     def allow(self, email: str, ip: str) -> bool:
+        # per account across every address too: an attacker spreading guesses over many addresses still hits a wall
+        return self._take((email, "*"), self.attempts * 4) and self._take((email, ip), self.attempts)
+
+    def _take(self, key: tuple, limit: int) -> bool:
         now = self.clock()
-        key = (email, ip)
         bucket = self.buckets.setdefault(key, deque())
         self.buckets.move_to_end(key)
         while bucket and bucket[0] <= now - self.window:
             bucket.popleft()
-        if len(bucket) >= self.attempts:
+        if len(bucket) >= limit:
             return False
         bucket.append(now)
         # Bounded memory; this is intentionally a per-worker development limiter.
@@ -32,9 +35,21 @@ class LoginLimiter:
         return True
 
 
+def hosted_environment() -> bool:
+    """True on a real host (Render and similar), where development shortcuts must never run."""
+    import os
+
+    if os.environ.get("STEER_ENV", "").lower() in ("production", "prod", "staging"):
+        return True
+    return any(os.environ.get(k) for k in ("RENDER", "RENDER_SERVICE_ID", "FLY_APP_NAME", "K_SERVICE", "DYNO", "RAILWAY_ENVIRONMENT"))
+
+
 class AuthEngine:
     def __init__(self, settings: AuthSettings):
         self.settings = settings
+        if settings.auth_mode == "dev" and hosted_environment():
+            # dev mode accepts one shared token plus any X-User-Id: on a real server that would let anyone be anyone
+            raise ValueError("STEER_AUTH_MODE=dev is refused on a hosted server; set STEER_AUTH_MODE=prod")
         if settings.jwt_secret and len(settings.jwt_secret.encode()) < 32:
             raise ValueError("STEER_JWT_SECRET must contain at least 32 bytes")
         if settings.auth_mode == "prod" and not settings.jwt_secret:

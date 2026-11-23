@@ -48,15 +48,45 @@ async function setup() {
     async close() { left.dispose(); right.dispose(); await peers.close(); } };
 }
 
-test('all selected item types import as independent receiver snapshots without Internet', async () => {
+test('all selected item types wait for explicit accept, then import as independent receiver snapshots without Internet', async () => {
   const state = await setup();
   try {
     const [a, b] = mockLinkPair(); state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, a);
     const id = await state.sharesA.send(state.b.profile.device_id, 'Selected items', SHARE_KINDS.map((kind) => ({ kind, title: kind, data: { selected: true } })));
+    await waitFor(async () => Boolean((await state.sharesB.pendingOffers()).length));
+    // Before explicit Accept: no receipt signed, no copy imported.
+    expect((await state.storeA.get(id))?.receipt).toBeUndefined();
+    expect((await state.storeB.get(id))?.receipt).toBeUndefined();
+    expect(await state.sharesB.copies()).toEqual([]);
+    await state.sharesB.accept(id);
     await waitFor(async () => Boolean((await state.sharesB.copies()).length));
+    await waitFor(async () => Boolean((await state.storeA.get(id))?.receipt));
     const copy = (await state.sharesB.copies())[0]!;
     expect(copy.id).toBe(id); expect(copy.owner_scope).toBe(state.storeB.scope);
     expect(copy.manifest.items.map((item) => item.kind)).toEqual([...SHARE_KINDS]);
+  } finally { await state.close(); }
+});
+
+test('declined or unaccepted share never allocates disk space, signs a receipt, or accepts pushed chunks', async () => {
+  const state = await setup();
+  try {
+    const source = join(state.rootA, 'unwanted.bin'); writeFileSync(source, Buffer.alloc(60_000, 42));
+    const [a, b] = mockLinkPair(); state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, a);
+    const id = await state.sharesA.send(state.b.profile.device_id, 'Unwanted', [{ kind: 'file', title: 'Big', data: {}, fileIndexes: [0] }],
+      [{ uri: source, name: 'unwanted.bin', mime: 'application/octet-stream' }]);
+    await waitFor(async () => (await state.sharesB.pendingOffers()).some((t) => t.id === id));
+    // Nothing read or written before Accept.
+    expect(state.filesA.reads).toEqual([]);
+    expect((await state.storeB.get(id))?.receipt).toBeUndefined();
+    expect((await state.sharesB.list())[0]?.uris).toEqual({});
+    // Sender trying to push unsolicited chunk before Accept is ignored.
+    const offer = (await state.sharesB.pendingOffers())[0]!;
+    await state.left.send(state.b.profile.device_id, 'share_chunk', { transfer: id, file: offer.manifest.files[0]!.id, index: 0, data: Buffer.alloc(49152, 1).toString('base64') });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(await state.sharesB.copies()).toEqual([]);
+    await state.sharesB.decline(id);
+    expect(await state.sharesB.list()).toEqual([]);
+    expect(await state.storeB.get(id)).toBeNull();
   } finally { await state.close(); }
 });
 
@@ -67,6 +97,8 @@ test('Wi-Fi transfers multiple chunks and verifies the complete file before decl
     const [a, b] = mockLinkPair(); state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, a);
     const id = await state.sharesA.send(state.b.profile.device_id, 'Document', [{ kind: 'document', title: 'Report', data: {}, fileIndexes: [0] }],
       [{ uri: source, name: 'report.pdf', mime: 'application/pdf' }]);
+    await waitFor(async () => (await state.sharesB.pendingOffers()).some((t) => t.id === id));
+    await state.sharesB.accept(id);
     await waitFor(async () => Boolean((await state.sharesB.copies()).find((copy) => copy.id === id)));
     const copy = (await state.sharesB.copies())[0]!;
     expect(await fs.readFile(Object.values(copy.files)[0]!)).toEqual(data);
@@ -92,6 +124,8 @@ test('an interrupted transfer resumes only missing file ranges after reconnect',
     state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, broken);
     const id = await state.sharesA.send(state.b.profile.device_id, 'Resume', [{ kind: 'file', title: 'Binary', data: {}, fileIndexes: [0] }],
       [{ uri: source, name: 'data.bin', mime: 'application/octet-stream' }]);
+    await waitFor(async () => (await state.sharesB.pendingOffers()).some((t) => t.id === id));
+    await state.sharesB.accept(id);
     await waitFor(() => lost);
     expect(await state.sharesB.copies()).toEqual([]);
     const [nextA, nextB] = mockLinkPair(); state.right.attachIncoming(nextB);
@@ -108,8 +142,10 @@ test('small voice notes use Bluetooth; larger files remain queued for Wi-Fi', as
   try {
     const source = join(state.rootA, 'short.m4a'); writeFileSync(source, Buffer.alloc(3000, 7));
     const [a, b] = mockLinkPair('ble'); state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, a);
-    await state.sharesA.send(state.b.profile.device_id, 'Voice note', [{ kind: 'voice_note', title: 'Memo', data: {}, fileIndexes: [0] }],
+    const smallId = await state.sharesA.send(state.b.profile.device_id, 'Voice note', [{ kind: 'voice_note', title: 'Memo', data: {}, fileIndexes: [0] }],
       [{ uri: source, name: 'memo.m4a', mime: 'audio/mp4' }]);
+    await waitFor(async () => (await state.sharesB.pendingOffers()).some((t) => t.id === smallId));
+    await state.sharesB.accept(smallId);
     await waitFor(async () => (await state.sharesB.copies()).length === 1);
     const large = join(state.rootA, 'large.bin'); writeFileSync(large, Buffer.alloc(30_000, 1));
     await state.sharesA.send(state.b.profile.device_id, 'Wait for Wi-Fi', [{ kind: 'file', title: 'Large', data: {}, fileIndexes: [0] }],
@@ -124,6 +160,8 @@ test('server reconciliation uploads missing ranges, retries safely and preserves
   try {
     const [a, b] = mockLinkPair(); state.right.attachIncoming(b); await state.left.attachPeer(state.b.profile.device_id, a);
     const id = await state.sharesA.send(state.b.profile.device_id, 'Task', [{ kind: 'task', title: 'Review', data: { status: 'open' } }]);
+    await waitFor(async () => (await state.sharesB.pendingOffers()).some((t) => t.id === id));
+    await state.sharesB.accept(id);
     await waitFor(async () => (await state.sharesB.copies()).length === 1);
     const server = { begin: jest.fn(async (_delivery: Required<Delivery>) => ({ id, status: 'ready', missing: {}, documents: {} })),
       chunk: jest.fn(async () => ({})), finish: jest.fn(async () => ({ id, status: 'ready', missing: {}, documents: {} })) };

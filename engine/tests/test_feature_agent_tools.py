@@ -56,7 +56,7 @@ def test_consequential_tools_cannot_silently_become_automatic(new_registry):
         "people_connection_request", "people_connection_decide", "people_block", "people_unblock", "people_report",
         "people_conversation_create", "people_message_request_decide", "people_message_send", "people_message_edit",
         "people_message_delete", "people_message_react", "people_receipt", "people_leave", "people_invite",
-        "people_invite_accept", "people_invite_revoke", "people_member_role", "people_member_remove",
+        "people_invite_accept", "people_invite_decline", "people_invite_revoke", "people_member_role", "people_member_remove",
         "people_owner_transfer", "people_add_steer", "people_call_start", "people_call_end", "inbound_delete", "outbound_cancel",
     }
     assert {name for name in new_registry.names() if new_registry.get(name).permission == Permission.APPROVAL} == required
@@ -189,6 +189,10 @@ async def test_people_tools_end_to_end_with_approvals_acls_and_events(app, clien
     invite = await run("people_invite", {"conversation_id": gid, "handle": "bobby", "max_uses": 1})
     assert (await run("people_invites", user="u2"))["items"]
     await run("people_invite_accept", {"invitation_id": invite["id"]}, "u2")
+    # an unwanted targeted invitation can be declined (it no longer sits there for 30 days)
+    spare = await run("people_conversation_create", {"kind": "group", "title": "Spare"})
+    unwanted = await run("people_invite", {"conversation_id": spare["id"], "handle": "bobby"})
+    await run("people_invite_decline", {"invitation_id": unwanted["id"]}, "u2")
     await run("people_add_steer", {"conversation_id": gid})
     await run("people_member_role", {"conversation_id": gid, "target_id": "u2", "role": "admin"})
     revoke = await run("people_invite", {"conversation_id": gid})

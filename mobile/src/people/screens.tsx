@@ -640,9 +640,22 @@ export function NearbyShareScreen() {
         </Glass>
         <RowCard icon={target && files.length ? 'check' : 'ring'} title={target && files.length ? 'Ready to send' : 'Not ready yet'} sub="Encrypted · peer verified when paired" />
         <SectionLabel>Recent transfers</SectionLabel>
-        {recent.length === 0 ? <RowCard icon="history" title="No transfers yet" /> : recent.slice(0, 8).map((t) => (
-          <RowCard key={t.id} icon="doc" title={t.manifest.title} sub={`${t.manifest.files.length} file${t.manifest.files.length === 1 ? '' : 's'} · ${(t.manifest.files.reduce((s, f) => s + f.size, 0) / 1e6).toFixed(1)} MB · Nearby`}
-            right={<Pill label={!t.complete ? 'In progress' : t.outgoing ? 'Sent' : t.synced ? 'Synced' : 'Received'} tone={t.complete ? 'ok' : 'on'} />} />))}
+        {recent.length === 0 ? <RowCard icon="history" title="No transfers yet" /> : recent.slice(0, 8).map((t) => {
+          const awaiting = !t.outgoing && !t.accepted;
+          const sizeLabel = `${(t.manifest.files.reduce((s, f) => s + f.size, 0) / 1e6).toFixed(1)} MB`;
+          return (
+            <RowCard key={t.id} icon="doc" title={t.manifest.title} sub={`${t.manifest.files.length} file${t.manifest.files.length === 1 ? '' : 's'} · ${sizeLabel} · Nearby`}
+              onPress={awaiting && nb ? () => o.confirm({ title: `Accept "${t.manifest.title}"?`, note: 'Files only download after you accept.',
+                lines: [['Files', String(t.manifest.files.length)], ['Size', sizeLabel]], confirm: 'Accept',
+                onConfirm: async () => { await nb.shares.accept(t.id); refresh(nb); return 'Accepted'; } }) : undefined}
+              right={awaiting && nb ? (
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <SmallButton label="Accept" onPress={() => void nb.shares.accept(t.id).then(() => refresh(nb)).catch((e: Error) => o.toast(e.message))} />
+                  <SmallButton label="Decline" onPress={() => void nb.shares.decline(t.id).then(() => refresh(nb)).catch((e: Error) => o.toast(e.message))} />
+                </View>
+              ) : <Pill label={!t.complete ? 'In progress' : t.outgoing ? 'Sent' : t.synced ? 'Synced' : 'Received'} tone={t.complete ? 'ok' : 'on'} />} />
+          );
+        })}
         <View style={{ height: 16 }} />
       </Page>
     </Screen>

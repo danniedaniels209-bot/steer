@@ -225,9 +225,12 @@ async def documents_download(
     if raw is None:
         raise HTTPException(404, "Document content not found")
     safe_name = _safe_download_filename(doc.filename)
+    raw_mime = (doc.mime_type or "application/octet-stream").strip().lower()
+    if any(tok in raw_mime for tok in ("html", "svg", "javascript", "xml", "android.package", "x-msdownload", "x-sh")):
+        raw_mime = "application/octet-stream"
     return Response(
         content=raw,
-        media_type=doc.mime_type or "application/octet-stream",
+        media_type=raw_mime,
         headers={
             "Content-Disposition": f'attachment; filename="{safe_name}"',
             "X-Content-Type-Options": "nosniff",

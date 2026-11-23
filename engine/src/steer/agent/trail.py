@@ -64,6 +64,37 @@ def redact(value: Any, limit: int = MAX_VALUE, depth: int = 0) -> Any:
     return clean_text(value, limit)
 
 
+def progress_label(tool: str, arguments: dict[str, Any] | None) -> tuple[str, str] | None:
+    """(while running, once done) in plain words for steps that take a while, so the app never sits silent."""
+    a = arguments or {}
+    if tool == "files_create_document":
+        kind = "Word document" if a.get("format") == "docx" else "PDF"
+        n = str(a.get("markdown") or "").count("](generate:")
+        extra = f" with {n} new image{'s' if n != 1 else ''}" if n else ""
+        return f"Creating your {kind}{extra}", f"Created your {kind}"
+    if tool == "files_create_spreadsheet":
+        return "Creating your spreadsheet", "Created your spreadsheet"
+    if tool == "files_export":
+        fmt = str(a.get("format") or "file").upper()
+        return f"Making your {fmt} file", f"Made your {fmt} file"
+    if tool == "image_generate":
+        shape = {"portrait": "tall ", "landscape": "wide ", "wide": "wide "}.get(str(a.get("size") or ""), "")
+        return f"Creating a {shape}image", "Created an image"
+    if tool in ("web_image_search", "content_find_images"):
+        return "Searching the web for images", "Found images on the web"
+    if tool == "web_page_images":
+        return "Looking at the images on a web page", "Listed a page's images"
+    if tool == "web_download":
+        return "Downloading from the web", "Downloaded from the web"
+    if tool == "web_search":
+        return "Searching the web", "Searched the web"
+    if tool == "web_read":
+        return "Reading a web page", "Read a web page"
+    if tool == "web_research":
+        return "Researching on the web", "Researched on the web"
+    return None
+
+
 def title_of(tool: str) -> str:
     return tool.replace("_", " ").strip().capitalize()
 
@@ -119,8 +150,10 @@ class Trail:
             pass
 
     async def start(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        labels = progress_label(tool, arguments)
         entry = {"i": len(self.entries) + 1, "tool": tool, "title": title_of(tool), "label": f"Called {tool}",
-                 "friendly": FRIENDLY.get(tool), "status": "running", "summary": "", "arguments": redact(arguments or {}),
+                 "friendly": FRIENDLY.get(tool) or (labels[0] if labels else None), "live": labels[0] if labels else None,
+                 "status": "running", "summary": "", "arguments": redact(arguments or {}),
                  "started_at": _now(), "finished_at": None, "duration_ms": None}
         self.entries.append(entry)
         self._t0[entry["i"]] = time.monotonic()
@@ -129,6 +162,9 @@ class Trail:
 
     async def finish(self, entry: dict[str, Any], outcome: Any) -> None:
         entry["status"], entry["summary"] = summarise(outcome)
+        labels = progress_label(entry["tool"], entry.get("arguments"))
+        if labels and not FRIENDLY.get(entry["tool"]):
+            entry["friendly"] = labels[1] if entry["status"] in ("done", "ok", "executed", "success", "completed") else labels[0]
         entry["finished_at"] = _now()
         entry["duration_ms"] = int((time.monotonic() - self._t0.pop(entry["i"], time.monotonic())) * 1000)
         await self.emit("tool_call.finished", {"call": dict(entry)})

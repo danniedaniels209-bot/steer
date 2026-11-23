@@ -50,12 +50,15 @@ async def authenticated(app, token):
         return await authenticate(session, app.engines["auth"], token)
 
 
-async def handle_frame(engine, user, data):
-    frame = Frame.model_validate(data)
-    engine.limiter.check(user, "ws-event", 180)
+async def handle_frame(engine, user, data, *, _prevalidated=None):
+    if _prevalidated is None:
+        engine.limiter.check(user, "ws-event", 180)
+        frame = Frame.model_validate(data)
+    else:
+        frame = _prevalidated
+    if frame.type == "ping":
+        return {"type": "pong"}
     async with engine.app.db.session_factory() as session:
-        if frame.type == "ping":
-            return {"type": "pong"}
         if frame.type == "call.signal":
             if not all((frame.call_id, frame.target_id, frame.kind)) or frame.payload is None:
                 raise HTTPException(422, "signal fields missing")
@@ -88,8 +91,11 @@ async def handle_frame(engine, user, data):
                        PeopleProfile.share_presence.is_(True)))).all()
             result = []
             for peer in peers:
-                if peer.user_id != BOT_ID and not await profiles.blocked(session, user, peer.user_id):
-                    result.append({"user_id": peer.user_id, "online": bool(engine.broker.subscribers.get(peer.user_id))})
+                if peer.user_id == BOT_ID or await profiles.blocked(session, user, peer.user_id):
+                    continue
+                if peer.user_id != user and not await profiles.connected(session, user, peer.user_id):
+                    continue
+                result.append({"user_id": peer.user_id, "online": bool(engine.broker.subscribers.get(peer.user_id))})
             return {"type": "presence", "conversation_id": frame.conversation_id, "members": result}
         else:
             raise HTTPException(422, "unsupported event")
@@ -124,6 +130,8 @@ async def resolve_event(engine, user, event):
             if event["type"] == "presence":
                 person = await session.get(PeopleProfile, event["actor_id"])
                 if person is None or not person.share_presence:
+                    return None
+                if event["actor_id"] != user and not await profiles.connected(session, user, event["actor_id"]):
                     return None
             return event
         except HTTPException:
@@ -164,22 +172,45 @@ async def websocket(socket: WebSocket):
         await presence_changed(engine, user, True)
 
         async def receive():
+            bad_frames = 0
             while True:
                 try:
-                    data = await receive_json(socket)
+                    raw = await socket.receive_text()
+                    # Rate-limit and parse/validate cheaply BEFORE hitting the database.
+                    engine.limiter.check(user, "ws-event", 180)
+                    if len(raw.encode("utf-8")) > MAX_FRAME:
+                        await socket.close(code=1009)
+                        raise WebSocketDisconnect(1009)
+                    try:
+                        data = json.loads(raw)
+                    except (ValueError, RecursionError):
+                        raise HTTPException(422, "invalid JSON frame") from None
+                    if not isinstance(data, dict):
+                        raise HTTPException(422, "frame must be an object")
+                    frame = Frame.model_validate(data)
+                    bad_frames = 0
                     await authenticated(app, token)  # Revocation/account deletion/expiration apply immediately.
                     with user_scope(user):
-                        result = await handle_frame(engine, user, data)
+                        result = await handle_frame(engine, user, data, _prevalidated=frame)
                     if result.get("type") == "presence" and "members" in result:
                         result = {"type": "presence.snapshot", "conversation_id": result["conversation_id"]}
                     engine.broker.publish(user, result)
                 except ValidationError:
-                    engine.broker.publish(user, {"type": "error", "status": 422, "detail": "invalid event fields"})
+                    bad_frames += 1
+                    await socket.send_json({"type": "error", "status": 422, "detail": "invalid event fields"})
+                    if bad_frames >= 5:
+                        await socket.close(code=1008)
+                        return
                 except HTTPException as exc:
-                    if exc.status_code == 401:
+                    if exc.status_code in (401, 403):
                         await socket.close(code=4401)
                         return
-                    engine.broker.publish(user, {"type": "error", "status": exc.status_code, "detail": exc.detail})
+                    if exc.status_code == 422:
+                        bad_frames += 1
+                    await socket.send_json({"type": "error", "status": exc.status_code, "detail": exc.detail})
+                    if bad_frames >= 5:
+                        await socket.close(code=1008)
+                        return
 
         async def send():
             while True:

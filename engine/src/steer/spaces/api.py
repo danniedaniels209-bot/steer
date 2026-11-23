@@ -87,6 +87,7 @@ async def accept(body: Accept, app=Depends(get_app), user=Depends(current_user),
 
 @router.patch("/{space_id}/members/{target_id}")
 async def role(space_id: str, target_id: str, body: Role, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    app.engines["people"].limiter.check(user, "space-member", 30)
     _, room, _ = await service.access(session, user, space_id, admin=True)
     ended = await conversations.change_member(session, user, room.id, target_id, role=body.role, manager="spaces")
     await session.commit()
@@ -97,6 +98,7 @@ async def role(space_id: str, target_id: str, body: Role, app=Depends(get_app), 
 
 @router.delete("/{space_id}/members/{target_id}", status_code=204)
 async def remove(space_id: str, target_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    app.engines["people"].limiter.check(user, "space-member", 30)
     _, room, _ = await service.access(session, user, space_id, admin=True)
     ended = await conversations.change_member(session, user, room.id, target_id, remove=True, manager="spaces")
     await session.commit()
@@ -105,7 +107,8 @@ async def remove(space_id: str, target_id: str, app=Depends(get_app), user=Depen
 
 
 @router.post("/{space_id}/transfer-owner")
-async def transfer(space_id: str, body: Owner, user=Depends(current_user), session=Depends(get_session)):
+async def transfer(space_id: str, body: Owner, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    app.engines["people"].limiter.check(user, "space-transfer", 10)
     space, room, _ = await service.access(session, user, space_id, admin=True)
     await conversations.transfer_owner(session, user, room.id, body.user_id, manager="spaces")
     space.user_id = body.user_id
@@ -115,6 +118,7 @@ async def transfer(space_id: str, body: Owner, user=Depends(current_user), sessi
 
 @router.post("/{space_id}/leave", status_code=204)
 async def leave(space_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    app.engines["people"].limiter.check(user, "space-leave", 20)
     _, room, _ = await service.access(session, user, space_id)
     ended = await conversations.leave(session, user, room.id, manager="spaces")
     await session.commit()
@@ -150,7 +154,8 @@ async def update_item(space_id: str, item_id: str, body: UpdateItem, app=Depends
 
 @router.delete("/{space_id}/items/{item_id}")
 async def delete_item(space_id: str, item_id: str, expected_version: int = Query(ge=1),
-                       user=Depends(current_user), session=Depends(get_session)):
+                       app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    app.engines["people"].limiter.check(user, "space-item", 60)
     row = await service.delete_item(session, user, space_id, item_id, expected_version)
     await session.commit()
     return service.item_dict(row)

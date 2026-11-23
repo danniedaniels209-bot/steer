@@ -93,6 +93,7 @@ export class NearbyService {
           if (!header.from || (expected && header.from !== expected)) throw new Error('Unexpected nearby sender');
           const peer = await this.peer(header.from);
           const packet = this.crypto.open(peer, wire);
+          link.markAuthenticated?.();
           this.remember(peer.device_id, link);
           if (packet.kind === 'receipt') {
             const prior = await this.store.get(packet.id);
@@ -111,6 +112,13 @@ export class NearbyService {
             this.volatileIds.add(content.id);
             if (this.volatileIds.size > 4096) this.volatileIds.delete(this.volatileIds.values().next().value!);
             for (const listener of this.listeners) listener({ content, medium: link.medium });
+            return;
+          }
+          if (content.kind === 'share') {
+            // Shares require explicit receiver acceptance before signing a receipt or downloading files.
+            const added = await this.store.put(delivery, peer.device_id, false);
+            this.assertActive();
+            if (added) for (const listener of this.listeners) listener({ content, medium: link.medium });
             return;
           }
           const receipt = this.crypto.receipt(delivery);
@@ -142,6 +150,21 @@ export class NearbyService {
         || !['quiz', 'notes', 'deck', 'worksheet', 'study_circle', 'assignment', 'progress_summary'].includes(bundle.kind ?? '')
         || !bundle.payload || typeof bundle.payload !== 'object' || Array.isArray(bundle.payload)) throw new Error('Invalid nearby classroom bundle');
     }
+  }
+  /** Explicitly sign and send a receipt after the receiver taps Accept on an incoming delivery (e.g. a share). */
+  async acceptDelivery(id: string): Promise<string> {
+    this.assertActive();
+    const stored = await this.store.get(id);
+    if (!stored || stored.outgoing) throw new Error('Incoming nearby delivery not found');
+    const peer = await this.peer(stored.peer_device);
+    const receipt = stored.receipt ?? this.crypto.receipt(stored);
+    if (!stored.receipt) await this.store.receipt(id, receipt);
+    const link = this.links.get(peer.device_id);
+    if (link) {
+      try { await link.send(this.crypto.seal(peer, { kind: 'receipt', id, signature: receipt })); }
+      catch { /* Peer may be out of range; receipt stays recorded locally. */ }
+    }
+    return receipt;
   }
   async send(device: string, kind: Content['kind'], payload: Content['payload'], id?: string): Promise<string> {
     const peer = await this.peer(device);

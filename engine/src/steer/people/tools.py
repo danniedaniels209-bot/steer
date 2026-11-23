@@ -50,6 +50,14 @@ async def ring(conversation_id, handle, steer_ids, route, media, participant_ids
             if not await profiles.connected(session, user, target_id):
                 raise HTTPException(403, f"connect with STEER user {target_id} before calling")
             people.append(person)
+        # Validate media, participant bounds, and pairwise blocks BEFORE creating or committing any room.
+        all_ids = [user, *target_ids]
+        if not 2 <= len(all_ids) <= 8 or media not in ("audio", "video"):
+            raise HTTPException(422, "invalid call participants or media")
+        for index, left_id in enumerate(all_ids):
+            for right_id in all_ids[index + 1:]:
+                if await profiles.blocked(session, left_id, right_id):
+                    raise HTTPException(404, "call participants unavailable")
         if len(people) == 1:
             # Canonical direct-room creation preserves block/request rules and
             # commits before the client later starts the call.
@@ -121,6 +129,7 @@ def register_tools(registry, app):
     add("people_invites", chat.invitations, "List invitations addressed to you.")
     add("people_invite", chat.invite, "Invite someone to a group or create an invite link after approval.", ROOM, chat.Invitation, True)
     add("people_invite_accept", chat.accept_targeted, "Accept a group invitation addressed to you after approval.", {"invitation_id": ID}, approval=True)
+    add("people_invite_decline", chat.decline_targeted, "Decline a group invitation addressed to you after approval.", {"invitation_id": ID}, approval=True)
     add("people_invite_revoke", chat.revoke_invite, "Revoke a group invitation after approval (group admins only).",
         {**ROOM, "invitation_id": ID}, approval=True)
     add("people_member_role", chat.change_role, "Change a group member role after approval (group admins only).", {**ROOM, "target_id": ID}, chat.Role, True)

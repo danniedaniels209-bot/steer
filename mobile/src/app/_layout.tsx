@@ -20,6 +20,12 @@ import { GuideTourProvider } from '@/features/guide/GuideTour';
 import { AdminModeFrame } from '@/me/AdminModeFrame';
 import { GlobalBottomBar } from '@/ui/AppNav';
 import { WakingNotice } from '@/features/waking/WakingNotice';
+import * as Application from 'expo-application';
+import Constants from 'expo-constants';
+import { setAppIdentity } from '@/api/client';
+
+// before any request: tell the server which app and version is asking (it refuses versions the owner retired)
+setAppIdentity(Platform.OS, Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null);
 import { getMobileRuntime, type MobileRuntime } from '@/runtime';
 import { GuideProvider, OverlayProvider, color } from '@/ui';
 

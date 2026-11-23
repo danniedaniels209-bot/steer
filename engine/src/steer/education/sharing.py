@@ -9,7 +9,7 @@ import secrets
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steer.db import utcnow
@@ -27,6 +27,8 @@ from .models import (
 # Unambiguous 32-char alphabet (excludes 0/O, 1/I/L)
 SHARE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_SHARE_BUNDLE_BYTES = 512_000
+MAX_SHARE_SUBMISSION_BYTES = 32_768
+MAX_SUBMISSIONS_PER_USER_PER_SHARE = 100
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:
@@ -645,6 +647,18 @@ async def submit_share_entry(
         feedback = "Correct!" if is_correct else "Incorrect."
 
     new_payload = submission_payload if submission_payload is not None else {"answer": answer}
+    encoded_sub = json.dumps(new_payload, ensure_ascii=False, default=str).encode("utf-8")
+    if len(encoded_sub) > MAX_SHARE_SUBMISSION_BYTES:
+        raise ValueError(f"Submission payload exceeds maximum size ({MAX_SHARE_SUBMISSION_BYTES} bytes).")
+    if existing_sub is None:
+        sub_count = await session.scalar(
+            select(func.count(EduShareSubmission.id)).where(
+                EduShareSubmission.share_id == share.id,
+                EduShareSubmission.user_id == user_id,
+            )
+        )
+        if int(sub_count or 0) >= MAX_SUBMISSIONS_PER_USER_PER_SHARE:
+            raise ValueError("Submission limit reached for this share.")
     if existing_sub is not None:
         existing_sub.participant_name = member.display_name
         existing_sub.payload = new_payload

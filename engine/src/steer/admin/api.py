@@ -230,6 +230,8 @@ async def admin_policy(body: PolicyIn, s: AsyncSession = Depends(get_session), w
     except svc.AdminError as exc:
         raise _err(exc) from exc
     await s.commit()
+    from .version_gate import forget_cached_policy
+    forget_cached_policy()  # a new minimum applies to every phone straight away
     return row.to_dict()
 
 

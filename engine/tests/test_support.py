@@ -153,6 +153,8 @@ async def test_roles_and_isolation(client, app):
     assert (await client.get(f"/v1/support/workspaces/{ws['id']}/tickets", headers=other)).status_code == 404
     await client.put(f"/v1/support/workspaces/{ws['id']}/members/agent1", json={"role": "viewer"})
     viewer = {"Authorization": "Bearer test-token", "X-User-Id": "agent1"}
+    assert (await client.get(f"/v1/support/workspaces/{ws['id']}/tickets", headers=viewer)).status_code == 403  # not until they accept
+    assert (await client.post(f"/v1/support/workspaces/{ws['id']}/invite/accept", headers=viewer)).status_code == 200
     assert (await client.get(f"/v1/support/workspaces/{ws['id']}/tickets", headers=viewer)).status_code == 200
     r = await client.post(f"/v1/support/workspaces/{ws['id']}/knowledge", json={"title": "x", "content": "y"}, headers=viewer)
     assert r.status_code == 403

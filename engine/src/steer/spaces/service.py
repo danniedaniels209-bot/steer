@@ -107,6 +107,12 @@ async def visible_item_dict(session, actor, item):
     result = item_dict(item)
     if result["assignee_id"] and await profiles.blocked(session, actor, result["assignee_id"]):
         result["assignee_id"] = None
+    if item.user_id != actor and await profiles.blocked(session, actor, item.user_id):
+        result["title"] = "[Hidden item]"
+        result["notes"] = ""
+        if isinstance(result.get("details"), dict):
+            result["details"] = {**result["details"], "notes": ""}
+        result["redacted"] = True
     return result
 
 

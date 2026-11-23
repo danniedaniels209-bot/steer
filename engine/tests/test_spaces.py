@@ -137,3 +137,25 @@ async def test_viewer_demotion_ends_call_and_disallows_signaling(people):
     with pytest.raises(HTTPException):
         await handle_frame(app.engines["people"], "u2", {"type": "call.signal", "call_id": call,
             "target_id": "u1", "kind": "offer", "payload": {}})
+
+
+async def test_blocked_member_space_items_are_redacted(people):
+    _, client = people
+    home = await space(client)
+    key = home["id"]
+    await join(client, key)
+    created = await client.post(
+        f"/v1/spaces/{key}/items",
+        headers=actor(2),
+        json={"kind": "task", "title": "Harassing title", "notes": "Private abusive notes"},
+    )
+    assert created.status_code == 201
+    assert (await client.post("/v1/people/blocks", headers=actor(1), json={"user_id": "u2"})).status_code == 204
+    u1_items = (await client.get(f"/v1/spaces/{key}/items", headers=actor(1))).json()["items"]
+    assert len(u1_items) == 1
+    assert u1_items[0]["title"] == "[Hidden item]"
+    assert u1_items[0]["notes"] == ""
+    assert u1_items[0]["redacted"] is True
+    # Author still sees their own item unredacted.
+    u2_items = (await client.get(f"/v1/spaces/{key}/items", headers=actor(2))).json()["items"]
+    assert u2_items[0]["title"] == "Harassing title"

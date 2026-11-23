@@ -62,11 +62,37 @@ async def owned(s, user, copy_id):
     return row
 
 
+ALLOWED_SHARE_MIMES = frozenset({
+    "text/plain", "text/csv", "text/markdown",
+    "application/pdf", "application/json", "application/octet-stream", "application/zip",
+    "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "image/png", "image/jpeg", "image/webp", "image/gif",
+    "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm", "audio/x-m4a",
+    "video/mp4", "video/webm", "video/quicktime",
+})
+BLOCKED_SHARE_EXTENSIONS = frozenset({
+    ".html", ".htm", ".xhtml", ".svg", ".svgz", ".js", ".mjs", ".cjs",
+    ".apk", ".aab", ".exe", ".dll", ".msi", ".bat", ".cmd", ".ps1", ".sh", ".vbs", ".scr", ".com", ".jar", ".dmg", ".pkg",
+})
+
+
+def _validate_file_type(file_info: SharedFile) -> None:
+    mime = file_info.mime.strip().lower()
+    ext = PurePosixPath(file_info.name).suffix.lower()
+    if mime not in ALLOWED_SHARE_MIMES or ext in BLOCKED_SHARE_EXTENSIONS:
+        raise HTTPException(422, "file type is not allowed for nearby share")
+
+
 def manifest(value):
     try:
         result = Manifest.model_validate(value)
     except (ValidationError, RecursionError):
         raise HTTPException(422, "invalid share bundle") from None
+    for f in result.files:
+        _validate_file_type(f)
     ids = {f.id for f in result.files}
     if len(ids) != len(result.files) or sum(f.size for f in result.files) > 100 * 1024 * 1024 or any(set(item.files) - ids for item in result.items):
         raise HTTPException(422, "invalid share file references or size")
@@ -113,8 +139,11 @@ async def structured_copies(s, row):
                 raise HTTPException(409, "imported contact ID conflict")
             entities[str(index)] = {"kind": "contact", "id": stable_id}
         elif item["kind"] in ("deck", "quiz", "notes"):
-            imported = await import_transport_bundle(s, row.user_id, {"kind": item["kind"], "title": item["title"],
-                "payload": data, "version": 1, "permission_default": "viewer", "join_rule": "code"})
+            try:
+                imported = await import_transport_bundle(s, row.user_id, {"kind": item["kind"], "title": item["title"],
+                    "payload": data, "version": 1, "permission_default": "viewer", "join_rule": "code"})
+            except (ValueError, TypeError, RecursionError):
+                raise HTTPException(422, "invalid shared classroom item") from None
             entities[str(index)] = {"kind": "education", "id": imported["share"]["id"]}
     row.entities = entities
 
@@ -167,6 +196,7 @@ async def status(copy_id: str, s=Depends(get_session), user=Depends(current_user
 
 @router.put("/import/{copy_id}/files/{file_id}/chunks/{index}")
 async def chunk(copy_id: str, file_id: str, index: int, body: Chunk, app=Depends(get_app), s=Depends(get_session), user=Depends(current_user)):
+    app.engines["people"].limiter.check(user, "share-chunk", 600, 60)
     row = await owned(s, user, copy_id)
     info = next((f for f in row.manifest["files"] if f["id"] == file_id), None)
     if row.status != "pending" or info is None or index < 0 or index >= math.ceil(info["size"] / info["chunk_size"]):
@@ -268,7 +298,8 @@ async def finish_copy(copy_id, s, user):
 
 
 @router.delete("/import/{copy_id}")
-async def remove(copy_id: str, s=Depends(get_session), user=Depends(current_user)):
+async def remove(copy_id: str, app=Depends(get_app), s=Depends(get_session), user=Depends(current_user)):
+    app.engines["people"].limiter.check(user, "share-delete", 30, 60)
     row = await owned(s, user, copy_id)
     if row.status == "finalizing":
         raise HTTPException(409, "wait for finalization before removing this copy")

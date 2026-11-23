@@ -57,8 +57,14 @@ async def test_install_binding_and_targeted_phone_revocation(people):
         await s.commit()
     # Even the other recipient cannot upload a signed delivery from the revoked phone.
     assert (await client.post('/v1/people/nearby/reconcile', headers=actor(2), json=sent)).status_code == 403
-    state = (await client.post('/v1/people/nearby/devices/check', json={"devices": ['1' * 32, 'f' * 32, 'e' * 32, '2' * 32]})).json()
-    assert state == {'1' * 32: False, 'f' * 32: True, 'e' * 32: False, '2' * 32: True}
+    # Without a pairing certificate or mutual connection, arbitrary stranger device IDs are never disclosed.
+    unpaired = (await client.post('/v1/people/nearby/devices/check', json={"devices": ['1' * 32, 'f' * 32, 'e' * 32, '2' * 32]})).json()
+    assert unpaired == {'1' * 32: False, 'f' * 32: True, 'e' * 32: False, '2' * 32: False}
+    # Presenting u2's server-signed pairing certificate authorizes checking u2's revocation status.
+    _, reg2 = await enroll(client, 2)
+    paired = (await client.post('/v1/people/nearby/devices/check',
+        json={"devices": ['1' * 32, 'f' * 32, 'e' * 32, '2' * 32], "certificates": [reg2["certificate"]]})).json()
+    assert paired == {'1' * 32: False, 'f' * 32: True, 'e' * 32: False, '2' * 32: True}
 
 
 async def test_nearby_enrollment_requires_registered_current_account_install(people):
@@ -111,11 +117,18 @@ async def test_enrollment_proof_attestation_and_cross_account_reassignment(peopl
 
 async def test_sender_and_receiver_reconcile_one_canonical_message(people):
     app, client = people
+    # Without connection or allow_message_requests, reconcile must NOT force-create a request_accepted room.
     sent = await delivery(client)
+    assert (await client.post('/v1/people/nearby/reconcile', json=sent)).status_code == 403
+    assert (await client.post('/v1/people/nearby/reconcile', headers=actor(2), json=sent)).status_code == 403
+    # When receiver allows message requests, reconcile creates a pending request room (request_accepted=False, calls blocked).
+    await client.put('/v1/people/me', headers=actor(2), json={"allow_message_requests": True})
     response = await client.post('/v1/people/nearby/reconcile', headers=actor(2), json=sent)
     assert response.status_code == 200, response.text
     room = response.json()["conversation_id"]
     assert response.json()["duplicate"] is False
+    # Internet calls are still blocked until the receiver accepts the request or connects.
+    assert (await client.post(f'/v1/people/conversations/{room}/calls', json={})).status_code in (403, 422)
     repeated = await client.post('/v1/people/nearby/reconcile', json=sent)
     assert repeated.status_code == 200 and repeated.json()["duplicate"] is True
     for user in (1, 2):
@@ -132,15 +145,19 @@ async def test_forged_receipt_tamper_other_account_and_revocation_rejected(peopl
     for changes in ({"receipt": encoded(b'x' * 64)}, {"body": sent["body"].replace('Delivered', 'Altered')}):
         assert (await client.post('/v1/people/nearby/reconcile', json={**sent, **changes})).status_code == 403
     assert (await client.post('/v1/people/nearby/reconcile', headers=actor(3), json=sent)).status_code == 403
+    _, reg2 = await enroll(client, 2)
     assert (await client.delete('/v1/people/nearby/devices/' + '2' * 32)).status_code == 404
     assert (await client.delete('/v1/people/nearby/devices/' + '2' * 32, headers=actor(2))).status_code == 200
-    registered = await client.post('/v1/people/nearby/devices/check', json={"devices": ['1' * 32, '2' * 32, '0' * 32]})
+    registered = await client.post('/v1/people/nearby/devices/check',
+        json={"devices": ['1' * 32, '2' * 32, '0' * 32], "certificates": [reg2["certificate"]]})
     assert registered.status_code == 200 and registered.json() == {'1' * 32: True, '2' * 32: False, '0' * 32: False}
     assert (await client.post('/v1/people/nearby/reconcile', json=sent)).status_code == 403
 
 
 async def test_blocks_and_left_memberships_are_not_bypassed(people):
     _, client = people
+    req = (await client.post('/v1/people/connections', json={"handle": "bobby"})).json()["id"]
+    await client.post(f'/v1/people/connections/{req}/accept', headers=actor(2))
     sent = await delivery(client)
     first = (await client.post('/v1/people/nearby/reconcile', json=sent)).json()
     await client.post(f"/v1/people/conversations/{first['conversation_id']}/leave", headers=actor(2))
@@ -169,6 +186,8 @@ async def test_classroom_import_is_receiver_owned_and_idempotent(people):
 
 async def test_simultaneous_import_deduplicates(people):
     _, client = people
+    req = (await client.post('/v1/people/connections', json={"handle": "bobby"})).json()["id"]
+    await client.post(f'/v1/people/connections/{req}/accept', headers=actor(2))
     sent = await delivery(client)
     replies = await asyncio.gather(client.post('/v1/people/nearby/reconcile', json=sent),
         client.post('/v1/people/nearby/reconcile', headers=actor(2), json=sent))

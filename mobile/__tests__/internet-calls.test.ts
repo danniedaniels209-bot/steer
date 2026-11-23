@@ -29,7 +29,10 @@ class FakeServer {
       socket: (url) => { expect(url).toBe('ws://engine.test:8000/v1/ws'); return new FakeSocket(this); },
       request: async <T,>(path: string, method = 'GET') => {
         requests.push(`${method} ${path}`);
-        if (path === '/v1/people/calls/ice') return { iceServers: [{ urls: ['stun:stun.test:3478'] }] } as T;
+        if (path.startsWith('/v1/people/calls/ice')) {
+          const relay = path.includes('relay_only=true');
+          return { iceServers: [{ urls: [relay ? 'turns:turn.test:5349' : 'stun:stun.test:3478'] }], relay_only: relay, iceTransportPolicy: relay ? 'relay' : 'all' } as T;
+        }
         if (path.endsWith('/accept')) {
           this.call = { ...this.call, status: 'active', participants: this.call.participants.map((p) => p.user_id === user ? { ...p, state: 'accepted' } : p) };
           this.deliver('alice', { type: 'call.accept', call: this.call });
@@ -97,7 +100,7 @@ test('nothing is captured while ringing; accept captures, then offer/answer/ICE 
 
   const accepted = await callee.accept();
   expect(accepted.status).toBe('active');
-  expect(bobRequests).toEqual(['GET /v1/people/calls/ice', `POST /v1/people/calls/${server.call.id}/accept`]);
+  expect(bobRequests).toEqual([`GET /v1/people/calls/ice?call_id=${server.call.id}`, `POST /v1/people/calls/${server.call.id}/accept`]);
   await waitFor(() => (a.peers[0]?.added.length ?? 0) > 0 && (b.peers[0]?.added.length ?? 0) > 0);
   expect(b.peers[0]!.added[0]!.candidate).toContain('10.0.0.1');
   expect(a.peers[0]!.added[0]!.candidate).toContain('10.0.0.2');
@@ -162,4 +165,31 @@ test('group calls say so instead of capturing', async () => {
   await expect(callee.accept()).rejects.toThrow('Group call');
   expect(b.rtc.create).not.toHaveBeenCalled();
   callee.close();
+});
+
+test('relayOnly privacy option requests relay_only ICE and passes iceTransportPolicy=relay when TURN exists, and falls back to all without TURN', async () => {
+  const server = new FakeServer();
+  const b = fakeRtc();
+  const requests: string[] = [];
+  const callee = new InternetCall({ ...server.deps('bob', b.rtc, requests), relayOnly: true }, server.call, 'bob');
+  await callee.accept();
+  expect(requests[0]).toBe(`GET /v1/people/calls/ice?call_id=${server.call.id}&relay_only=true`);
+  expect(b.rtc.create).toHaveBeenCalledWith(false, [{ urls: ['turns:turn.test:5349'] }], expect.any(Object), { iceTransportPolicy: 'relay' });
+  callee.close();
+
+  // Without a TURN URL in iceServers, never force 'relay' (otherwise calls cannot connect without TURN).
+  const server2 = new FakeServer();
+  const b2 = fakeRtc();
+  const baseDeps = server2.deps('bob', b2.rtc);
+  const calleeNoTurn = new InternetCall({
+    ...baseDeps,
+    relayOnly: true,
+    request: async <T,>(path: string, method?: 'GET' | 'POST') => {
+      if (path.startsWith('/v1/people/calls/ice')) return { iceServers: [{ urls: ['stun:stun.test:3478'] }], relay_only: true, iceTransportPolicy: 'relay' } as T;
+      return baseDeps.request<T>(path, method);
+    },
+  }, server2.call, 'bob');
+  await calleeNoTurn.accept();
+  expect(b2.rtc.create).toHaveBeenCalledWith(false, [{ urls: ['stun:stun.test:3478'] }], expect.any(Object), { iceTransportPolicy: 'all' });
+  calleeNoTurn.close();
 });

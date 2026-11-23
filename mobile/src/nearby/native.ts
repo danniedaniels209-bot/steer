@@ -2,7 +2,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { ApiClient, AuthenticationRequired, SessionChanged } from '../api/client';
 import { getInstallId } from '../device/device';
-import { type Authority, type Certificate, type Identity, type PrivateIdentity, enrollment, hash, newIdentity, NearbyCrypto, pairingCode, verifyCertificate } from './crypto';
+import { type Authority, type Certificate, type Identity, type PrivateIdentity, discoveryBeacon, enrollment, hash, matchesDiscoveryBeacon, newIdentity, NearbyCrypto, pairingCode, verifyCertificate } from './crypto';
 import { NearbyService } from './service';
 import type { NearbyStore } from './store';
 import type { NearbyPeer, NearbyTransport } from './transport';
@@ -60,9 +60,10 @@ export async function prepareNearby(api: ApiClient, store: NearbyStore, offline 
   const shares = store.shares(service, new NativeShareFiles(fileSystem, Crypto, shareDirectory.uri), () => Crypto.randomUUID().replace(/-/g, ''), active);
   await shares.initialize();
   async function checkRegistrations() {
-    const peerIds = (await store.peers()).map((certificate) => (JSON.parse(certificate.body) as Identity).device_id);
+    const peerCerts = await store.peers();
+    const peerIds = peerCerts.map((certificate) => (JSON.parse(certificate.body) as Identity).device_id);
     const registrations = await api.request<Record<string, boolean>>('/v1/people/nearby/devices/check',
-      { method: 'POST', body: { devices: [identity.device_id, ...peerIds] }, expectedScope: scope! });
+      { method: 'POST', body: { devices: [identity.device_id, ...peerIds], certificates: peerCerts }, expectedScope: scope! });
     if (!registrations[identity.device_id]) throw new Error('Nearby identity was revoked; explicitly reset and enroll again');
     for (const device of peerIds) if (!registrations[device]) await service.unpair(device);
   }
@@ -95,11 +96,11 @@ export async function prepareNearby(api: ApiClient, store: NearbyStore, offline 
     },
     async wifi(): Promise<NearbyTransport> {
       const [tcp, discovery] = await Promise.all([import('react-native-tcp-socket'), import('react-native-zeroconf')]);
-      const transport = new WifiTransport(tcp.default, new discovery.default(), `steer-${Crypto.randomUUID().slice(0, 8)}`, identity.device_id);
+      const transport = new WifiTransport(tcp.default, new discovery.default(), `steer-${Crypto.randomUUID().slice(0, 8)}`, discoveryBeacon(identity));
       transports.add(transport); return transport;
     },
     async bluetooth(): Promise<NearbyTransport> {
-      const transport = new BleTransport(await import('munim-bluetooth'), `STEER-${identity.device_id.slice(0, 12)}`);
+      const transport = new BleTransport(await import('munim-bluetooth'), `STEER-${discoveryBeacon(identity).slice(0, 12)}`);
       transports.add(transport); return transport;
     },
     /** Enable discovery explicitly. Only QR-paired devices are connected automatically. */
@@ -122,8 +123,8 @@ export async function prepareNearby(api: ApiClient, store: NearbyStore, offline 
         options.onPeer?.(peer);
         void (async () => {
           if (!active() || generation !== discoveryGeneration) return;
-          const matches = (await known()).filter((candidate) => peer.device ? candidate.device_id === peer.device
-            : peer.name === `STEER-${candidate.device_id.slice(0, 12)}`);
+          const tag = peer.beacon ?? peer.device ?? peer.name;
+          const matches = (await known()).filter((candidate) => matchesDiscoveryBeacon(candidate, tag));
           if (matches.length !== 1) return;
           const device = matches[0]!;
           if (await store.blocked(device.user_id) || service.medium(device.device_id) === 'wifi'
@@ -143,8 +144,8 @@ export async function prepareNearby(api: ApiClient, store: NearbyStore, offline 
         try {
           if (medium === 'wifi') {
             const [tcp, discovery] = await Promise.all([import('react-native-tcp-socket'), import('react-native-zeroconf')]);
-            transport = new WifiTransport(tcp.default, new discovery.default(), `steer-${Crypto.randomUUID().slice(0, 8)}`, identity.device_id);
-          } else transport = new BleTransport(await import('munim-bluetooth'), `STEER-${identity.device_id.slice(0, 12)}`);
+            transport = new WifiTransport(tcp.default, new discovery.default(), `steer-${Crypto.randomUUID().slice(0, 8)}`, discoveryBeacon(identity));
+          } else transport = new BleTransport(await import('munim-bluetooth'), `STEER-${discoveryBeacon(identity).slice(0, 12)}`);
           transports.add(transport);
           const currentTransport = transport;
           await transport.discover((peer) => discovered(currentTransport, peer), (link) => {

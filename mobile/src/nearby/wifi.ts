@@ -20,27 +20,50 @@ export class WifiTransport implements NearbyTransport {
   readonly medium = 'wifi' as const;
   private server: ReturnType<typeof Tcp.createServer> | null = null;
   private links = new Set<NearbyLink>();
+  private hostCounts = new Map<string, number>();
   private advertised = false;
   private publishedName: string | null = null;
   private nativeListeners = true;
-  constructor(private tcp: typeof Tcp, private zeroconf: Zeroconf, private instanceName: string, private deviceId?: string) {}
+  constructor(private tcp: typeof Tcp, private zeroconf: Zeroconf, private instanceName: string, private beaconId?: string,
+    private handshakeTimeoutMs = 4_000, private maxPerHost = 2) {}
 
-  private link(socket: Socket): NearbyLink {
+  private link(socket: Socket, incoming = false): NearbyLink {
+    const host = socket.remoteAddress ?? '';
     const listeners = new Set<(data: Uint8Array) => void>();
     const closing = new Set<() => void>();
-    const link: NearbyLink = { id: `wifi:${socket.remoteAddress ?? ''}:${socket.remotePort ?? ''}`, medium: 'wifi',
+    let closed = false;
+    let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearHandshake = () => { if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; } };
+    const releaseHost = () => {
+      if (!host) return;
+      const n = (this.hostCounts.get(host) ?? 1) - 1;
+      if (n <= 0) this.hostCounts.delete(host); else this.hostCounts.set(host, n);
+    };
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      clearHandshake();
+      releaseHost();
+      this.links.delete(link);
+    };
+    if (host) this.hostCounts.set(host, (this.hostCounts.get(host) ?? 0) + 1);
+    const link: NearbyLink = { id: `wifi:${host}:${socket.remotePort ?? ''}`, medium: 'wifi',
       send: (data) => new Promise<void>((resolve, reject) => {
         try { socket.write(Buffer.from(frame(data)), undefined, (error) => error ? reject(error) : resolve()); }
         catch (error) { reject(error); }
       }),
       receive(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
       closed(listener) { closing.add(listener); return () => { closing.delete(listener); }; },
-      close: async () => { socket.destroy(); listeners.clear(); this.links.delete(link); },
+      markAuthenticated: clearHandshake,
+      close: async () => { cleanup(); socket.destroy(); listeners.clear(); },
     };
+    if (incoming && this.handshakeTimeoutMs > 0) {
+      handshakeTimer = setTimeout(() => { void link.close(); }, this.handshakeTimeoutMs);
+    }
     const reader = new FrameReader((data) => { for (const listener of listeners) listener(data); });
     socket.on('data', (data) => { try { reader.push(typeof data === 'string' ? Buffer.from(data) : data); } catch { void link.close(); } });
     socket.on('error', () => { void link.close(); });
-    socket.on('close', () => { for (const listener of closing) listener(); closing.clear(); listeners.clear(); this.links.delete(link); });
+    socket.on('close', () => { cleanup(); for (const listener of closing) listener(); closing.clear(); listeners.clear(); });
     socket.setTimeout(120_000, () => { void link.close(); });
     this.links.add(link);
     return link;
@@ -50,8 +73,9 @@ export class WifiTransport implements NearbyTransport {
     if (!this.nativeListeners) { this.zeroconf.addDeviceListeners(); this.nativeListeners = true; }
     if (await this.zeroconf.checkLocalNetworkAccess({ type: 'steer-nearby', protocol: 'tcp', request: true }) === 'denied') throw new Error('Local network permission was denied');
     this.server = this.tcp.createServer((socket) => {
-      if (this.links.size >= 8 || !localAddress(socket.remoteAddress ?? '')) { socket.destroy(); return; }
-      incoming(this.link(socket));
+      const host = socket.remoteAddress ?? '';
+      if (this.links.size >= 8 || !localAddress(host) || (this.hostCounts.get(host) ?? 0) >= this.maxPerHost) { socket.destroy(); return; }
+      incoming(this.link(socket, true));
     });
     const server = this.server;
     server.on('error', () => { void this.close(); });
@@ -64,13 +88,16 @@ export class WifiTransport implements NearbyTransport {
     if (!address || typeof address === 'string') { await this.close(); throw new Error('Nearby listener has no port'); }
     this.zeroconf.on('resolved', (service: Service) => {
       const host = service.addresses.find(localAddress);
-      if (host && service.name !== this.instanceName && (!this.deviceId || service.txt.device !== this.deviceId) && service.port >= 1 && service.port <= 65535) {
+      const rawBeacon = service.txt.beacon ?? service.txt.device;
+      if (host && service.name !== this.instanceName && (!this.beaconId || rawBeacon !== this.beaconId) && service.port >= 1 && service.port <= 65535) {
+        const validHex = /^[a-f0-9]{32}$/.test(rawBeacon ?? '') ? rawBeacon : undefined;
         listener({ id: service.fullName, medium: 'wifi', name: service.name, host, port: service.port,
-          device: /^[a-f0-9]{32}$/.test(service.txt.device ?? '') ? service.txt.device : undefined });
+          beacon: validHex, device: validHex });
       }
     });
     this.zeroconf.on('error', () => { /* A failed resolution does not authenticate a peer or send any data. */ });
-    const published = await this.zeroconf.publishService({ type: 'steer-nearby', protocol: 'tcp', domain: 'local.', name: this.instanceName, port: address.port, txt: { v: '1', ...(this.deviceId ? { device: this.deviceId } : {}) } });
+    const published = await this.zeroconf.publishService({ type: 'steer-nearby', protocol: 'tcp', domain: 'local.', name: this.instanceName, port: address.port,
+      txt: { v: '1', ...(this.beaconId ? { beacon: this.beaconId } : {}) } });
     this.publishedName = published.name;
     this.advertised = true;
     this.zeroconf.scan({ type: 'steer-nearby', protocol: 'tcp', domain: 'local.' });

@@ -100,7 +100,8 @@ async def detail(conversation_id: str, user=Depends(current_user), session=Depen
 
 @router.post("/conversations/{conversation_id}/request/{action}")
 async def request_decision(conversation_id: str, action: Literal["accept", "decline"],
-                           user=Depends(current_user), session=Depends(get_session)):
+                           app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "request-decision", 30)
     result = await service.accept_request(session, user, conversation_id, action == "accept")
     await session.commit()
     return result
@@ -149,8 +150,20 @@ async def accept_targeted(invitation_id: str, app=Depends(get_app), user=Depends
     return await service.room_dict(session, room, user)
 
 
+@router.post("/invites/{invitation_id}/decline")
+async def decline_targeted(invitation_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "invite-decline", 30)
+    row = await session.get(GroupInvite, invitation_id)
+    if row is None or row.target_id != user or row.revoked_at is not None:
+        raise HTTPException(404, "invitation not found")
+    row.revoked_at = utcnow()
+    await session.commit()
+    return {"id": invitation_id, "status": "declined"}
+
+
 @router.delete("/conversations/{conversation_id}/invites/{invitation_id}", status_code=204)
-async def revoke_invite(conversation_id: str, invitation_id: str, user=Depends(current_user), session=Depends(get_session)):
+async def revoke_invite(conversation_id: str, invitation_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "invite-revoke", 30)
     await service.require_admin(session, conversation_id, user)
     row = await session.get(GroupInvite, invitation_id)
     if row is None or row.conversation_id != conversation_id:
@@ -163,6 +176,7 @@ async def revoke_invite(conversation_id: str, invitation_id: str, user=Depends(c
 @router.patch("/conversations/{conversation_id}/members/{target_id}")
 async def change_role(conversation_id: str, target_id: str, body: Role,
                        app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "member-role", 30)
     ended = await service.change_member(session, user, conversation_id, target_id, role=body.role)
     await session.commit()
     if ended:
@@ -172,6 +186,7 @@ async def change_role(conversation_id: str, target_id: str, body: Role,
 
 @router.delete("/conversations/{conversation_id}/members/{target_id}", status_code=204)
 async def remove(conversation_id: str, target_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "member-remove", 30)
     ended = await service.change_member(session, user, conversation_id, target_id, remove=True)
     await session.commit()
     await people(app).membership_revoked(target_id, ended)
@@ -179,7 +194,8 @@ async def remove(conversation_id: str, target_id: str, app=Depends(get_app), use
 
 
 @router.post("/conversations/{conversation_id}/transfer-owner")
-async def transfer(conversation_id: str, body: Owner, user=Depends(current_user), session=Depends(get_session)):
+async def transfer(conversation_id: str, body: Owner, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "owner-transfer", 10)
     await service.transfer_owner(session, user, conversation_id, body.user_id)
     await session.commit()
     return {"owner_id": body.user_id}
@@ -187,6 +203,7 @@ async def transfer(conversation_id: str, body: Owner, user=Depends(current_user)
 
 @router.post("/conversations/{conversation_id}/leave", status_code=204)
 async def leave(conversation_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "conversation-leave", 20)
     ended = await service.leave(session, user, conversation_id)
     await session.commit()
     await people(app).membership_revoked(user, ended)
@@ -194,7 +211,8 @@ async def leave(conversation_id: str, app=Depends(get_app), user=Depends(current
 
 
 @router.put("/conversations/{conversation_id}/mute")
-async def mute(conversation_id: str, body: Mute, user=Depends(current_user), session=Depends(get_session)):
+async def mute(conversation_id: str, body: Mute, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "conversation-mute", 60)
     _, member = await service.membership(session, conversation_id, user, requested=True)
     member.muted = body.muted
     await session.commit()
@@ -202,7 +220,8 @@ async def mute(conversation_id: str, body: Mute, user=Depends(current_user), ses
 
 
 @router.post("/conversations/{conversation_id}/steer", status_code=201)
-async def add_bot(conversation_id: str, user=Depends(current_user), session=Depends(get_session)):
+async def add_bot(conversation_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "add-steer", 10)
     room, _ = await service.require_admin(session, conversation_id, user)
     await service.activate_member(session, room, BOT_ID, "member")
     await session.commit()
@@ -238,6 +257,7 @@ async def edit(message_id: str, body: TextIn, app=Depends(get_app), user=Depends
 
 @router.delete("/messages/{message_id}")
 async def delete(message_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "message-delete", 60)
     row = await service.delete_message(session, user, message_id)
     await session.commit()
     await people(app).message_event("message.deleted", row.id)
@@ -265,7 +285,8 @@ async def receipt(conversation_id: str, body: Receipt, app=Depends(get_app), use
 
 
 @router.get("/messages/{message_id}/attachments/{document_id}")
-async def attachment(message_id: str, document_id: str, user=Depends(current_user), session=Depends(get_session)):
+async def attachment(message_id: str, document_id: str, app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    people(app).limiter.check(user, "attachment-download", 60)
     message = await service.get_message(session, user, message_id)
     document = await session.get(DocumentRecord, document_id) if document_id in message.attachments and not message.deleted_at else None
     if document is None or not Path(document.storage_path).is_file():

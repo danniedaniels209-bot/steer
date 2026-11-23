@@ -12,7 +12,7 @@ export function CallVideo(props: VideoViewProps) { return videoView ? createElem
 export async function nativePeerFactory(): Promise<PeerFactory> {
   const rtc = await import('react-native-webrtc');
   videoView = rtc.RTCView as unknown as ComponentType<VideoViewProps>;
-  return { async create(video: boolean, iceServers: IceServer[], events) {
+  return { async create(video: boolean, iceServers: IceServer[], events, options) {
     const { Platform, PermissionsAndroid } = await import('react-native');
     if (Platform.OS === 'android') {
       const needed = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, ...(video ? [PermissionsAndroid.PERMISSIONS.CAMERA] : [])];
@@ -20,7 +20,7 @@ export async function nativePeerFactory(): Promise<PeerFactory> {
       if (needed.some((p) => granted[p] !== PermissionsAndroid.RESULTS.GRANTED)) throw new Error(video ? 'Allow the microphone and camera for STEER to join the call' : 'Allow the microphone for STEER to join the call');
     }
     const stream = await rtc.mediaDevices.getUserMedia({ audio: true, video: video ? { facingMode: 'user' } : false });
-    const pc = new rtc.RTCPeerConnection({ iceServers });
+    const pc = new rtc.RTCPeerConnection({ iceServers, ...(options?.iceTransportPolicy ? { iceTransportPolicy: options.iceTransportPolicy } : {}) });
     let closed = false;
     const close = () => {
       if (closed) return; closed = true;

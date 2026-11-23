@@ -1,5 +1,9 @@
 """WebRTC signaling state only. SDP, ICE and media are never persisted."""
+import base64
+import hashlib
+import hmac
 import os
+import time
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -65,8 +69,28 @@ async def prepare(session, actor, conversation_id, media="audio", participant_id
     return room, ids
 
 
-async def create(session, actor, conversation_id, media="audio", participant_ids=None):
+CALL_DECLINE_COOLDOWN_SECONDS = 30
+
+
+async def create(session, actor, conversation_id, media="audio", participant_ids=None, *, enforce_cooldown=True):
     room, ids = await prepare(session, actor, conversation_id, media, participant_ids)
+    if enforce_cooldown:
+        targets = [uid for uid in ids if uid != actor and uid != BOT_ID]
+        if targets:
+            cutoff = utcnow() - timedelta(seconds=CALL_DECLINE_COOLDOWN_SECONDS)
+            declined = await session.scalar(
+                select(CallMember.id)
+                .join(Call, Call.id == CallMember.call_id)
+                .where(
+                    Call.user_id == actor,
+                    CallMember.user_id.in_(targets),
+                    CallMember.state == "declined",
+                    CallMember.updated_at >= cutoff,
+                )
+                .limit(1)
+            )
+            if declined is not None:
+                raise HTTPException(429, "call was declined recently; wait before calling again")
     call = Call(user_id=actor, conversation_id=room.id, active_key=room.id, media=media,
                 expires_at=utcnow() + timedelta(seconds=45))
     session.add(call)
@@ -129,8 +153,11 @@ async def action(session, actor, call_id, decision):
     elif decision == "end":
         if member.state != "accepted":
             raise HTTPException(403, "join the call before ending it")
-        # A participant may hang up the whole call; clients are told immediately.
-        await finish(session, call, "hangup")
+        member.state, member.updated_at = "left", utcnow()
+        await session.flush()
+        remaining = list((await session.scalars(select(CallMember.state).where(CallMember.call_id == call.id))).all())
+        if remaining.count("accepted") + remaining.count("invited") < 2 or remaining.count("accepted") < 1:
+            await finish(session, call, "hangup")
     else:
         raise HTTPException(422, "invalid call action")
     return call
@@ -168,13 +195,59 @@ async def history(session, actor, conversation_id, before=None, limit=30):
             "has_more": len(rows) > limit, "next_before": rows[limit - 1].id if len(rows) >= limit else None}
 
 
-def ice_config():
-    servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+TURN_CREDENTIAL_TTL_SECONDS = 600
+
+
+async def active_call_for_ice(session, actor, call_id=None):
+    query = select(Call).join(CallMember, CallMember.call_id == Call.id).where(
+        CallMember.user_id == actor,
+        CallMember.state.in_(("invited", "accepted")),
+        Call.status.in_(("ringing", "active")),
+    )
+    if call_id:
+        query = query.where(Call.id == call_id)
+    call = await session.scalar(query.order_by(Call.created_at.desc()).limit(1))
+    if call is None:
+        raise HTTPException(403, "active or ringing call required for ICE configuration")
+    await authorized(session, actor, call.id)
+    others = (await session.scalars(select(CallMember.user_id).where(
+        CallMember.call_id == call.id, CallMember.user_id != actor, CallMember.user_id != BOT_ID,
+        CallMember.state.in_(("invited", "accepted"))))).all()
+    has_non_connection = False
+    for other in others:
+        if not await profiles.connected(session, actor, other):
+            has_non_connection = True
+            break
+    return call, has_non_connection
+
+
+def ice_config(*, user_id: str, relay_only: bool = False):
     urls = [value.strip() for value in os.getenv("STEER_TURN_URLS", "").split(",") if value.strip()]
-    username = os.getenv("STEER_TURN_USERNAME", "")
-    credential = os.getenv("STEER_TURN_CREDENTIAL", "")
+    secret = os.getenv("STEER_TURN_SECRET", "") or os.getenv("STEER_TURN_CREDENTIAL", "")
+    base_user = os.getenv("STEER_TURN_USERNAME", "").strip()
+    turn_available = False
+    turn_server = None
+    ttl = None
     if urls:
-        if not username or not credential or any(not url.startswith(("turn:", "turns:")) for url in urls):
+        if not secret or any(not url.startswith(("turn:", "turns:")) for url in urls):
             raise HTTPException(503, "TURN configuration incomplete")
-        servers.append({"urls": urls, "username": username, "credential": credential})
-    return {"iceServers": servers, "turn_configured": bool(urls)}
+        expiry = int(time.time()) + TURN_CREDENTIAL_TTL_SECONDS
+        turn_username = f"{expiry}:{base_user}:{user_id}" if base_user else f"{expiry}:{user_id}"
+        turn_credential = base64.b64encode(
+            hmac.new(secret.encode("utf-8"), turn_username.encode("utf-8"), hashlib.sha1).digest()
+        ).decode("ascii")
+        turn_server = {"urls": urls, "username": turn_username, "credential": turn_credential}
+        turn_available = True
+        ttl = TURN_CREDENTIAL_TTL_SECONDS
+    effective_relay = bool(relay_only and turn_available)
+    servers = [] if effective_relay else [{"urls": ["stun:stun.l.google.com:19302"]}]
+    if turn_server is not None:
+        servers.append(turn_server)
+    return {
+        "iceServers": servers,
+        "turn_configured": turn_available,
+        "privacy_relay_available": turn_available,
+        "relay_only": effective_relay,
+        "iceTransportPolicy": "relay" if effective_relay else "all",
+        "credential_ttl_seconds": ttl,
+    }

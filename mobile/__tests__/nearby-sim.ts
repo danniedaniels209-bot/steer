@@ -80,7 +80,7 @@ export class SimTransport implements NearbyTransport {
     readonly deviceId: string | undefined, readonly host: string) {}
   get peer(): NearbyPeer {
     return this.medium === 'wifi'
-      ? { id: `${this.name}._steer-nearby._tcp.local.`, medium: 'wifi', name: this.name, host: this.host, port: 41_000, device: this.deviceId }
+      ? { id: `${this.name}._steer-nearby._tcp.local.`, medium: 'wifi', name: this.name, host: this.host, port: 41_000, beacon: this.deviceId, device: this.deviceId }
       : { id: `ble:${this.label}`, medium: 'ble', name: this.name };
   }
   async discover(listener: (peer: NearbyPeer) => void, incoming: (link: NearbyLink) => void): Promise<void> {
@@ -304,7 +304,17 @@ export class FakeServer {
     const out = (() => {
       if (path === '/v1/people/me') return { id: user, handle: user };
       if (path === '/v1/people/nearby/devices' && method === 'POST') return this.enroll(user, body as never);
-      if (path === '/v1/people/nearby/devices/check') return Object.fromEntries((body.devices as string[]).map((device) => [device, Boolean(this.devices.get(device) && !this.devices.get(device)!.revoked)]));
+      if (path === '/v1/people/nearby/devices/check') {
+        const certs = (body.certificates as Certificate[] | undefined) ?? [];
+        const certified = new Set<string>();
+        for (const cert of certs) {
+          try { certified.add(verifyCertificate(cert, this.authority).device_id); } catch { /* ignore */ }
+        }
+        return Object.fromEntries((body.devices as string[]).map((device) => {
+          const row = this.devices.get(device);
+          return [device, Boolean(row && !row.revoked && (row.user === user || certified.has(device)))];
+        }));
+      }
       if (path === '/v1/people/blocks' && method === 'GET') return [...(this.blocks.get(user) ?? [])].map((user_id) => ({ user_id }));
       if (path === '/v1/people/blocks' && method === 'POST') { const set = this.blocks.get(user) ?? new Set(); set.add(body.user_id as string); this.blocks.set(user, set); return {}; }
       if (path === '/v1/people/nearby/reconcile') return this.reconcile(user, body as never);

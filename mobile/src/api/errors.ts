@@ -9,6 +9,7 @@ export class ApiError extends Error {
   readonly needsConfirmation: boolean;
   constructor(public readonly status: number, details: ErrorDetails = {}) {
     super(details.code === 'feature_disabled' ? 'This feature is switched off'
+      : status === 426 ? 'This version of STEER is no longer supported. Install the update to keep using it.'
       : status === 404 ? 'Record not found' : `The server rejected the request (${status})`);
     this.name = 'ApiError';
     this.code = details.code ?? statusCode(status);
@@ -31,11 +32,11 @@ const messages = new Map([
 ]);
 const codes = new Set(['invalid_input', 'conflict', 'not_found', 'rate_limited', 'confirmation_required',
   'unavailable', 'no_internet', 'usage_limit', 'keys_rejected', 'model_unavailable', 'provider_down',
-  'voice_unavailable', 'password_mismatch', 'suspended', 'device_signed_out', 'activation_required', 'feature_disabled']);
+  'voice_unavailable', 'password_mismatch', 'suspended', 'device_signed_out', 'activation_required', 'feature_disabled', 'update_required']);
 
 function statusCode(status: number): string {
   return ({ 400: 'invalid_input', 404: 'not_found', 409: 'conflict', 422: 'invalid_input',
-    428: 'confirmation_required', 429: 'rate_limited', 503: 'unavailable' } as Record<number, string>)[status] ?? 'request_rejected';
+    426: 'update_required', 428: 'confirmation_required', 429: 'rate_limited', 503: 'unavailable' } as Record<number, string>)[status] ?? 'request_rejected';
 }
 function object(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;

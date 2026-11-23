@@ -1,11 +1,13 @@
+from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
+from steer.auth.service import aware
 from steer.db import utcnow
 
 from . import profiles
-from .models import BOT_ID, Block, Call, CallMember, Connection, Member, Message, PeopleProfile, Report
+from .models import BOT_ID, Block, Call, CallMember, Connection, GroupInvite, Member, Message, NearbyShareCopy, PeopleProfile, Report
 
 
 async def edge(session, first, second):
@@ -19,16 +21,27 @@ async def known_profile(session, actor, target_id):
         raise HTTPException(404, "person not found")
     if await profiles.visible(session, profile, actor):
         return profile
-    # Prior contact or shared-room membership authorizes reporting/blocking without exposing strangers.
+    # Prior contact, shared/requested room, targeted invite, or nearby share authorizes blocking/reporting without exposing strangers.
     if await edge(session, actor, target_id):
         return profile
-    actor_rooms = select(Member.conversation_id).where(Member.user_id == actor, Member.state == "active")
-    if await session.scalar(select(Member.id).where(Member.user_id == target_id, Member.state == "active",
+    actor_rooms = select(Member.conversation_id).where(Member.user_id == actor, Member.state.in_(("active", "requested")))
+    if await session.scalar(select(Member.id).where(Member.user_id == target_id, Member.state.in_(("active", "requested")),
                                                     Member.conversation_id.in_(actor_rooms)).limit(1)):
+        return profile
+    if await session.scalar(select(GroupInvite.id).where(
+            GroupInvite.target_id == actor, GroupInvite.user_id == target_id,
+            GroupInvite.revoked_at.is_(None)).limit(1)):
+        return profile
+    if await session.scalar(select(NearbyShareCopy.id).where(or_(
+            and_(NearbyShareCopy.user_id == actor, NearbyShareCopy.source_user == target_id),
+            and_(NearbyShareCopy.user_id == target_id, NearbyShareCopy.source_user == actor))).limit(1)):
         return profile
     if await session.scalar(select(Block.id).where(Block.user_id == actor, Block.blocked_id == target_id)):
         return profile
     raise HTTPException(404, "person not found")
+
+
+DECLINE_COOLDOWN_DAYS = 7
 
 
 async def request_connection(session, actor, target, token, engine):
@@ -39,6 +52,9 @@ async def request_connection(session, actor, target, token, engine):
     current = await edge(session, actor, person.user_id)
     if current and current.status in ("pending", "accepted"):
         raise HTTPException(409, "a pending request or connection already exists")
+    if (current and current.status == "declined" and current.user_id == actor
+            and aware(current.updated_at) + timedelta(days=DECLINE_COOLDOWN_DAYS) > utcnow()):
+        raise HTTPException(429, "connection request was declined; wait 7 days before requesting again")
     if current:
         current.user_id, current.target_id, current.status = actor, person.user_id, "pending"
         current.created_at = current.updated_at = utcnow()

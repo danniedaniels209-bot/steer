@@ -274,16 +274,33 @@ export function DeliveryScreen() {
 let chosenWs = '';
 export function useWorkspace() {
   const ws = useEngine((api) => careApi.workspaces(api), []);
-  const list = dataOf(ws) ?? [];
+  const all = dataOf(ws) ?? [];
+  // an invitation is not membership: those businesses stay out of the care screens until the person accepts
+  const list = all.filter((w) => !isInvite(w));
   const cur: CareWorkspace | undefined = list.find((w) => w.id === chosenWs) ?? list[0];
-  return { ws, list, cur, choose: (id: string) => { chosenWs = id; ws.reload(); } };
+  return { ws, list, cur, invites: all.filter(isInvite), choose: (id: string) => { chosenWs = id; ws.reload(); } };
 }
+const isInvite = (w: CareWorkspace) => (w.role ?? '').startsWith('invited:');
 const ROLE_ICON: Record<string, IconName> = { owner: 'wheel', admin: 'shield', agent: 'help', viewer: 'eye' };
-function chooser(o: ReturnType<typeof useOverlay>, list: CareWorkspace[], choose: (id: string) => void) {
+/* Someone added you to their business: you decide whether to join (until then you get nothing from it). */
+function answerInvite(o: ReturnType<typeof useOverlay>, w: CareWorkspace, choose: (id: string) => void) {
+  const role = humanize((w.role ?? '').slice(8));
+  const answer = (accept: boolean) => call((api) => api.request(`/v1/support/workspaces/${encodeURIComponent(w.id)}/invite/${accept ? 'accept' : 'decline'}`, { method: 'POST' }))
+    .then(() => { choose(accept ? w.id : ''); o.toast(accept ? `Joined ${w.name}` : 'Invitation declined'); }).catch((e: Error) => o.toast(e.message));
+  o.sheet(`Join ${w.name}?`, (close) => (
+    <View style={{ gap: 10 }}>
+      <Text style={type.body}>{`You were invited to help as ${role}. You would see this business's customer conversations and could be asked to reply. Decline if you do not know this business.`}</Text>
+      <GoButton label="Accept invitation" onPress={() => { close(); void answer(true); }} />
+      <SmallButton label="Decline" onPress={() => { close(); void answer(false); }} />
+    </View>));
+}
+function chooser(o: ReturnType<typeof useOverlay>, list: CareWorkspace[], choose: (id: string) => void, invites: CareWorkspace[] = []) {
   o.sheet('Choose a business', (close) => (
     <View>
       <Text style={[type.rowSub, { marginBottom: 6 }]}>Select the workspace for customer care.</Text>
       {list.map((w) => <RowCard key={w.id} big icon={ROLE_ICON[w.role ?? ''] ?? 'grid'} title={w.name} sub={humanize(w.role) || 'Member'} highlight={w.id === chosenWs} onPress={() => { choose(w.id); close(); }} />)}
+      {invites.map((w) => <RowCard key={w.id} big icon="user" title={w.name} sub={`Invitation to join as ${humanize((w.role ?? '').slice(8))} · Tap to answer`}
+        onPress={() => { close(); answerInvite(o, w, choose); }} />)}
       <View style={{ marginTop: 12 }}><GoButton label="Create business" onPress={() => { close(); router.push('/care/setup?new=1' as never); }} /></View>
     </View>));
 }
@@ -294,7 +311,7 @@ function WorkspaceRow({ cur, onChange }: { cur?: CareWorkspace; onChange: () => 
 /* S55 Customer care inbox (shows the bar) */
 export function CareInboxScreen() {
   const o = useOverlay();
-  const { ws, list, cur, choose } = useWorkspace();
+  const { ws, list, cur, choose, invites } = useWorkspace();
   const [tab, setTab] = useState<'queue' | 'esc'>('queue'), [st, setSt] = useState(''), [ch, setCh] = useState('');
   const tk = useEngine((api) => (cur ? careApi.tickets(api, cur.id) : Promise.resolve([] as CareTicket[])), [cur?.id]);
   const es = useEngine((api) => (cur ? careApi.escalations(api, cur.id) : Promise.resolve([])), [cur?.id]);
@@ -307,7 +324,8 @@ export function CareInboxScreen() {
       <Page>
         <Headline lines={[['Customer care', 'k'], ['inbox.', 'g']]} />
         <LoadNote loads={[ws, tk]} reload={() => { ws.reload(); tk.reload(); }} />
-        {ws.state === 'ok' && !list.length ? <RowCard icon="bag" title="Set up your business" sub="Create a support workspace, like 'My shop support', so STEER can answer your customers." right={<SmallButton label="Set up" tone="dark" onPress={go('/care/setup?new=1')} />} onPress={go('/care/setup?new=1')} /> : <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose)} />}
+        {invites.map((w) => <RowCard key={w.id} icon="user" title={`Invitation: ${w.name}`} sub={`Join as ${humanize((w.role ?? '').slice(8))}? Tap to accept or decline.`} onPress={() => answerInvite(o, w, choose)} />)}
+        {ws.state === 'ok' && !list.length ? <RowCard icon="bag" title="Set up your business" sub="Create a support workspace, like 'My shop support', so STEER can answer your customers." right={<SmallButton label="Set up" tone="dark" onPress={go('/care/setup?new=1')} />} onPress={go('/care/setup?new=1')} /> : <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose, invites)} />}
         <Segmented options={[['queue', 'Queue'], ['esc', `Escalations${esc.length ? ` (${esc.length})` : ''}`]]} value={tab} onChange={setTab} />
         <Card title="Filters"><View style={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}>
           <SmallButton label={st ? humanize(st) : 'Status'} tone={st ? 'dark' : 'outline'} onPress={() => pick('Status', ['open', 'waiting_staff', 'waiting_customer', 'resolved', 'closed'], setSt)} />
@@ -321,7 +339,7 @@ export function CareInboxScreen() {
         </Card>
         <View style={{ gap: 8, marginTop: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><SmallButton label="Knowledge" icon="book" onPress={go('/care/knowledge')} /></View><View style={{ flex: 1 }}><SmallButton label="Setup" icon="gear" onPress={go('/care/setup')} /></View></View>
-          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><SmallButton label="Insights" icon="list" onPress={go('/care/insights')} /></View><View style={{ flex: 1 }}><SmallButton label="Change workspace" icon="bag" onPress={() => chooser(o, list, choose)} /></View></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><SmallButton label="Insights" icon="list" onPress={go('/care/insights')} /></View><View style={{ flex: 1 }}><SmallButton label="Change workspace" icon="bag" onPress={() => chooser(o, list, choose, invites)} /></View></View>
         </View>
         <View style={{ height: 16 }} />
       </Page>
@@ -333,7 +351,7 @@ export function CareInboxScreen() {
 export function BusinessSetupScreen() {
   const { new: fresh } = useLocalSearchParams<{ new?: string }>();
   const o = useOverlay();
-  const { ws, list, cur, choose } = useWorkspace();
+  const { ws, list, cur, choose, invites } = useWorkspace();
   const w = fresh ? undefined : cur;
   const det = useEngine((api) => (w ? careApi.workspace(api, w.id) : Promise.resolve(undefined)), [w?.id]);
   const mem = useEngine((api) => (w ? careApi.members(api, w.id) : Promise.resolve([])), [w?.id]);
@@ -355,7 +373,7 @@ export function BusinessSetupScreen() {
   return (
     <Screen bg="care-corporate" mistTop nav={false} dock={<GoButton label={w ? 'Save workspace' : 'Create business'} onPress={save} />}>
       <BackTitle title="Business setup" sub="Configure your workspace to deliver great customer care." backTo="/care" backLabel="Customer care"
-        right={list.length ? <SmallButton label={cur?.name ?? 'Workspace'} icon="down" onPress={() => chooser(o, list, choose)} /> : undefined} />
+        right={list.length ? <SmallButton label={cur?.name ?? 'Workspace'} icon="down" onPress={() => chooser(o, list, choose, invites)} /> : undefined} />
       <Page>
         <LoadNote loads={[ws, det]} reload={() => { ws.reload(); det.reload(); }} />
         <Card style={{ paddingBottom: 10 }}>
@@ -428,7 +446,7 @@ export function KnowledgeScreen() {
 type Analytics = { tickets?: number; by_status?: Record<string, number>; csat_average?: number | null; csat_count?: number; median_first_response_s?: number | null; handoffs?: number; handoff_reasons?: Record<string, number>; ai_resolution_rate?: number | null };
 export function InsightsScreen() {
   const o = useOverlay();
-  const { list, cur, choose } = useWorkspace();
+  const { list, cur, choose, invites } = useWorkspace();
   const [days, setDays] = useState(1);
   const an = useEngine((api) => (cur ? careApi.analytics(api, cur.id, days) as Promise<Analytics> : Promise.resolve(undefined)), [cur?.id, days]);
   const a = dataOf(an);
@@ -441,14 +459,14 @@ export function InsightsScreen() {
       <Page>
         <Headline lines={[['Customer care', 'k'], ['insights.', 'g']]} />
         <LoadNote loads={[an]} reload={an.reload} />
-        <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose)} />
+        <WorkspaceRow cur={cur} onChange={() => chooser(o, list, choose, invites)} />
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>{([[1, 'Today'], [7, 'Last 7 days'], [30, 'Last 30 days']] as const).map(([d, l]) => <SmallButton key={l} label={l} tone={days === d ? 'dark' : 'outline'} onPress={() => setDays(d)} />)}</View>
         <Stats items={[['Tickets', a?.tickets ?? 0], ['Resolved', resolved], ['Rating', a?.csat_average != null ? a.csat_average.toFixed(1) : '—']]} />
         <Card title="Response and escalation">
           <Row first icon="hour" title="Response time" sub={a?.median_first_response_s != null ? `Median first reply ${Math.round(a.median_first_response_s / 60)} min` : '—'} />
           <Row icon="alert" title="Escalations" sub={`${a?.handoffs ?? 0} handed to a person · ${reasons.length ? reasons.map(humanize).join(', ') : 'No reasons recorded'}`} onPress={go('/care/whatsapp-escalation')} />
         </Card>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}><SmallButton label="Share report" icon="share" onPress={() => void Share.share({ message: report() })} disabled={!a} /><SmallButton label="Change workspace" onPress={() => chooser(o, list, choose)} /></View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}><SmallButton label="Share report" icon="share" onPress={() => void Share.share({ message: report() })} disabled={!a} /><SmallButton label="Change workspace" onPress={() => chooser(o, list, choose, invites)} /></View>
       </Page>
     </Screen>
   );

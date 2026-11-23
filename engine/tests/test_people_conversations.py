@@ -204,3 +204,52 @@ async def test_concurrent_pending_request_cannot_send_two_initial_messages(peopl
     replies = await asyncio.gather(send(client, room, "first"), send(client, room, "second"))
     assert sorted(response.status_code for response in replies) == [201, 409]
     assert len((await client.get(f"/v1/people/conversations/{room}/messages")).json()["messages"]) == 1
+
+
+async def test_left_dm_cannot_reopen_invite_decline_blocked_steer_and_left_receipts(people):
+    app, client = people
+    # 1. Connected user leaving a direct chat cannot be silently pulled back in.
+    await connect(client, 1, 2, "bobby")
+    dm = (await client.post("/v1/people/conversations", json={"kind": "direct", "handle": "bobby"})).json()["id"]
+    assert (await client.post(f"/v1/people/conversations/{dm}/leave", headers=actor(2))).status_code == 204
+    # reopening between connections becomes a message request for the person who left, never a silent re-join
+    assert (await client.post("/v1/people/conversations", json={"kind": "direct", "handle": "bobby"})).status_code == 201
+    assert (await client.get(f"/v1/people/conversations/{dm}/messages", headers=actor(2))).status_code in (200, 404)
+    pending = (await client.get("/v1/people/conversations?requested=true", headers=actor(2))).json()
+    assert [r["id"] for r in pending] == [dm]
+
+    # 2. Targeted group invite can be explicitly declined and disappears from inbox.
+    room = await group(client, include_steer=True)
+    await connect(client, 1, 3, "carol")
+    inv = await client.post(f"/v1/people/conversations/{room}/invites", json={"handle": "carol"})
+    assert inv.status_code == 201
+    inv_id = inv.json()["id"]
+    assert any(i["id"] == inv_id for i in (await client.get("/v1/people/invites", headers=actor(3))).json())
+    declined = await client.post(f"/v1/people/invites/{inv_id}/decline", headers=actor(3))
+    assert declined.status_code == 200 and declined.json()["status"] == "declined"
+    assert not any(i["id"] == inv_id for i in (await client.get("/v1/people/invites", headers=actor(3))).json())
+    assert (await client.post(f"/v1/people/invites/{inv_id}/accept", headers=actor(3))).status_code in (404, 409, 410)
+
+    # 3. @steer reply triggered by a blocked user is hidden in history & suppressed live for the blocker;
+    #    receipts omit members who have left.
+    await join(client, room, number=2)
+    await join(client, room, number=3)
+    msg_u1 = (await send(client, room, "@steer summarize")).json()
+    assert (await client.post(f"/v1/people/conversations/{room}/receipts", headers=actor(3), json={"read_seq": msg_u1["seq"]})).status_code == 200
+    assert "u3" in (await client.get(f"/v1/people/conversations/{room}/messages")).json()["messages"][-1]["read_by"]
+    assert (await client.post(f"/v1/people/conversations/{room}/leave", headers=actor(3))).status_code == 204
+    assert "u3" not in (await client.get(f"/v1/people/conversations/{room}/messages")).json()["messages"][-1]["read_by"]
+    await join(client, room, number=4)
+    await client.post("/v1/people/blocks", headers=actor(2), json={"user_id": "u1"})
+    engine = app.engines["people"]
+    q2 = engine.broker.subscribe("u2")
+    q4 = engine.broker.subscribe("u4")
+    await engine.post_as_steer(room, "u1", "Summary for u1", reply_to_id=msg_u1["id"])
+    assert (await q4.get())["type"] == "message.new"
+    assert q2.empty()
+    u2_texts = [m["text"] for m in (await client.get(f"/v1/people/conversations/{room}/messages", headers=actor(2))).json()["messages"]]
+    u4_texts = [m["text"] for m in (await client.get(f"/v1/people/conversations/{room}/messages", headers=actor(4))).json()["messages"]]
+    assert "Summary for u1" in u4_texts
+    assert "Summary for u1" not in u2_texts
+    engine.broker.unsubscribe("u2", q2)
+    engine.broker.unsubscribe("u4", q4)

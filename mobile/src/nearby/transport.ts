@@ -1,11 +1,13 @@
 export type Medium = 'wifi' | 'ble';
-export interface NearbyPeer { id: string; medium: Medium; host?: string; port?: number; name: string; device?: string }
+export interface NearbyPeer { id: string; medium: Medium; host?: string; port?: number; name: string; device?: string; beacon?: string }
 export interface NearbyLink {
   readonly id: string;
   readonly medium: Medium;
   send(data: Uint8Array): Promise<void>;
   receive(listener: (data: Uint8Array) => void): () => void;
   closed?(listener: () => void): () => void;
+  /** Called once the first authenticated encrypted frame from a paired peer is verified. */
+  markAuthenticated?(): void;
   close(): Promise<void>;
 }
 export interface NearbyTransport {

@@ -98,6 +98,32 @@ def compute_backoff_seconds(attempts: int, *, base_delay_s: float = 5.0, max_del
     return float(min(max_delay_s, base_delay_s * (2**exponent)))
 
 
+# Job kinds that sweep EVERY user unless told "user_only" (flush everyone's notifications, run everyone's night shift).
+# When a person schedules one it is always narrowed to their own account, so it can never trigger other people's
+# phones or return other people's data. Only the server itself may run the everyone-sweep.
+SYSTEM_KINDS = frozenset({"calendar.leave_now", "nightshift.tick", "notifications.flush", "shop.watchers", "watchers.check"})
+# Payload switches that widen a job beyond its owner; removed from anything a person schedules.
+_WIDENING_KEYS = ("all_users", "user_id", "user_ids")
+
+
+def _guard_user_job(kind: str, payload: dict[str, Any] | None, *, system: bool) -> dict[str, Any]:
+    clean = dict(payload or {})
+    if not system:
+        for key in _WIDENING_KEYS:
+            clean.pop(key, None)
+        if kind in SYSTEM_KINDS:
+            clean["user_only"] = True
+    return clean
+
+
+def sweeps_everyone(kind: str, payload: Any) -> bool:
+    """True when a queued job would act on every account rather than its owner's."""
+    if kind not in SYSTEM_KINDS:
+        return False
+    p = payload if isinstance(payload, dict) else {}
+    return not p.get("user_only") or bool(p.get("all_users"))
+
+
 async def create_schedule(
     session: AsyncSession,
     user_id: str,
@@ -112,10 +138,12 @@ async def create_schedule(
     max_attempts: int = 3,
     now: datetime | None = None,
     registered_kinds: set[str] | list[str] | tuple[str, ...] | None = None,
+    system: bool = False,
 ) -> ScheduledCron:
     """Create a recurring per-user cron schedule."""
     clean_name = name.strip()
     clean_kind = kind.strip()
+    payload = _guard_user_job(clean_kind, payload, system=system)
     if not clean_name or not clean_kind:
         raise ValueError("Schedule name and job kind cannot be empty.")
     if registered_kinds is not None and clean_kind not in registered_kinds:
@@ -244,9 +272,11 @@ async def enqueue_job(
     max_attempts: int = 3,
     schedule_id: str | None = None,
     idempotency_key: str | None = None,
+    system: bool = False,
 ) -> QueuedJob:
     """Enqueue a persistent DB job, honoring idempotency_key when provided."""
     clean_kind = kind.strip()
+    payload = _guard_user_job(clean_kind, payload, system=system)
     if not clean_kind:
         raise ValueError("Job kind cannot be empty.")
     clean_lane = normalize_lane(lane)
@@ -472,6 +502,11 @@ class SchedulerEngine:
             )
 
         handler = self._handlers.get(job_kind)
+        if sweeps_everyone(job_kind, getattr(job_snapshot, "payload", None)) and not getattr(self, "allow_system_jobs", False):
+            # a server-wide job sitting in the queue was put there by an account (only possible before this check):
+            # never run it, so it cannot reach other people's phones or data
+            await self._mark_failure_by_id(job_id, f"'{job_kind}' is a server job and cannot run from an account", retryable=False, now=now)
+            return True
         if handler is None:
             await self._mark_failure_by_id(
                 job_id,

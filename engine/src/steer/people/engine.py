@@ -187,15 +187,18 @@ class PeopleEngine:
     async def _message_event(self, kind, message_id):
         # Events contain references only. The socket resolves payloads with fresh ACL checks.
         from .profiles import blocked
-        from .conversations import membership
+        from .conversations import membership, steer_invoker_for
         async with self.app.db.session_factory() as session:
             message = await session.get(Message, message_id)
             if message is None:
                 return
+            invoker_id = await steer_invoker_for(session, message) if message.user_id == BOT_ID else None
             recipients = (await session.scalars(select(Member).where(Member.conversation_id == message.conversation_id,
                 Member.state.in_(("active", "requested"))))).all()
             for recipient in recipients:
                 if recipient.user_id == BOT_ID or await blocked(session, message.user_id, recipient.user_id):
+                    continue
+                if invoker_id and await blocked(session, invoker_id, recipient.user_id):
                     continue
                 try:
                     await membership(session, message.conversation_id, recipient.user_id, requested=True)
@@ -234,6 +237,8 @@ class PeopleEngine:
             if call is None:
                 return
             participants = (await session.scalars(select(CallMember).where(CallMember.call_id == call_id))).all()
+            muted_users = set((await session.scalars(select(Member.user_id).where(
+                Member.conversation_id == call.conversation_id, Member.muted.is_(True)))).all())
             for member in participants:
                 if member.user_id == BOT_ID:
                     continue
@@ -243,7 +248,7 @@ class PeopleEngine:
                     continue
                 online = self.broker.publish(member.user_id, {"type": "call." + action, "call_id": call_id,
                     "conversation_id": call.conversation_id, "actor_id": actor})
-                if action == "ringing" and member.state == "invited" and not online:
+                if action == "ringing" and member.state == "invited" and not online and member.user_id not in muted_users:
                     from steer.notifications.service import send_notification
                     await send_notification(session, member.user_id, "Incoming call", "Someone is calling you on STEER.",
                         source_engine="people", action_url="steer://calls/" + call_id)

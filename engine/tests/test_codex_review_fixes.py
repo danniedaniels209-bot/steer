@@ -17,6 +17,9 @@ async def test_left_participant_cannot_restore_own_membership(people):
     assert (await client.post("/v1/people/conversations", json=body)).status_code == 403
     reopened = await client.post("/v1/people/conversations", headers=actor(2), json={"kind": "direct", "handle": "alice"})
     assert reopened.status_code == 201, reopened.text
+    # the person who left is not pulled back in silently: it comes to them as a message request
+    assert (await send(client, room)).status_code == 404  # a pending request cannot be written to yet
+    assert (await client.post(f"/v1/people/conversations/{room}/request/accept")).status_code == 200
     assert (await send(client, room)).status_code == 201
 
 

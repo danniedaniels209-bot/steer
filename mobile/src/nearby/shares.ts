@@ -10,9 +10,9 @@ export const SHARE_KINDS = ['document', 'file', 'image', 'deck', 'quiz', 'lesson
 export interface ShareFile { id: string; name: string; mime: string; size: number; sha256: string; chunk_size: 2048 | 49152 }
 export interface ShareItem { kind: typeof SHARE_KINDS[number]; title: string; data: Record<string, unknown>; files: string[] }
 export interface ShareManifest { v: 1; title: string; items: ShareItem[]; files: ShareFile[] }
-interface Transfer { id: string; peer: string; outgoing: boolean; manifest: ShareManifest; uris: Record<string, string>; complete: boolean; synced: boolean }
-type TransferRow = { id: string; peer: string; outgoing: number; manifest: string; uris: string; complete: number; synced: number };
-const decode = (row: TransferRow): Transfer => ({ ...row, outgoing: Boolean(row.outgoing), complete: Boolean(row.complete),
+interface Transfer { id: string; peer: string; outgoing: boolean; accepted: boolean; manifest: ShareManifest; uris: Record<string, string>; complete: boolean; synced: boolean }
+type TransferRow = { id: string; peer: string; outgoing: number; accepted?: number; manifest: string; uris: string; complete: number; synced: number };
+const decode = (row: TransferRow): Transfer => ({ ...row, outgoing: Boolean(row.outgoing), accepted: row.accepted === undefined ? true : Boolean(row.accepted), complete: Boolean(row.complete),
   synced: Boolean(row.synced), manifest: JSON.parse(row.manifest) as ShareManifest, uris: JSON.parse(row.uris) as Record<string, string> });
 export interface ShareImportState { id: string; status: string; missing: Record<string, number[]>; documents: Record<string, string> }
 export interface ShareServer {
@@ -61,17 +61,18 @@ export class NearbyShares {
   async initialize(): Promise<void> {
     this.assertActive();
     await this.db.execAsync(`CREATE TABLE IF NOT EXISTS nearby_transfers(scope TEXT NOT NULL,id TEXT NOT NULL,
-      peer TEXT NOT NULL,outgoing INTEGER NOT NULL,manifest TEXT NOT NULL,uris TEXT NOT NULL,complete INTEGER NOT NULL DEFAULT 0,
+      peer TEXT NOT NULL,outgoing INTEGER NOT NULL,accepted INTEGER NOT NULL DEFAULT 1,manifest TEXT NOT NULL,uris TEXT NOT NULL,complete INTEGER NOT NULL DEFAULT 0,
       synced INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(scope,id));
       CREATE TABLE IF NOT EXISTS nearby_file_parts(scope TEXT NOT NULL,transfer_id TEXT NOT NULL,file_id TEXT NOT NULL,
       part_index INTEGER NOT NULL,PRIMARY KEY(scope,transfer_id,file_id,part_index));
       CREATE TABLE IF NOT EXISTS nearby_removed_shares(scope TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(scope,id));`);
+    try { await this.db.execAsync('ALTER TABLE nearby_transfers ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1'); } catch { /* already present */ }
     // Recover a received manifest even if the process stopped after journal commit but before the file worker ran.
     for (const row of await this.journal.pending()) if (!row.outgoing && row.kind === 'share' && !await this.get(row.id)) {
-      await this.incoming(JSON.parse(row.body) as Content).catch(() => {});
+      await this.incoming(JSON.parse(row.body) as Content, Boolean(row.receipt)).catch(() => {});
     }
-    // One damaged or unreceivable transfer must not stop Nearby from starting; it stays incomplete until removed.
-    for (const row of await this.list()) if (!row.outgoing && !row.complete) await this.request(row).catch(() => {});
+    // Only resume transfers the receiver already explicitly accepted.
+    for (const row of await this.list()) if (!row.outgoing && row.accepted && !row.complete) await this.request(row).catch(() => {});
   }
   private async get(id: string): Promise<Transfer | null> {
     const row = await this.db.getFirstAsync<TransferRow>('SELECT * FROM nearby_transfers WHERE scope=? AND id=?', this.scope, id);
@@ -82,9 +83,9 @@ export class NearbyShares {
     return (await this.db.getAllAsync<TransferRow>('SELECT * FROM nearby_transfers WHERE scope=? ORDER BY synced,complete,rowid DESC LIMIT 500', this.scope)).map(decode);
   }
   private async save(value: Transfer): Promise<void> {
-    await this.db.runAsync(`INSERT INTO nearby_transfers(scope,id,peer,outgoing,manifest,uris,complete,synced) VALUES (?,?,?,?,?,?,?,?)
-      ON CONFLICT(scope,id) DO UPDATE SET uris=excluded.uris,complete=excluded.complete,synced=excluded.synced`,
-    this.scope, value.id, value.peer, Number(value.outgoing), JSON.stringify(value.manifest), JSON.stringify(value.uris), Number(value.complete), Number(value.synced));
+    await this.db.runAsync(`INSERT INTO nearby_transfers(scope,id,peer,outgoing,accepted,manifest,uris,complete,synced) VALUES (?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(scope,id) DO UPDATE SET accepted=excluded.accepted,uris=excluded.uris,complete=excluded.complete,synced=excluded.synced`,
+    this.scope, value.id, value.peer, Number(value.outgoing), Number(value.accepted), JSON.stringify(value.manifest), JSON.stringify(value.uris), Number(value.complete), Number(value.synced));
   }
   private async capacity(extra: number): Promise<void> {
     const rows = (await this.db.getAllAsync<TransferRow>('SELECT * FROM nearby_transfers WHERE scope=? LIMIT 501', this.scope)).map(decode);
@@ -123,20 +124,49 @@ export class NearbyShares {
       throw error;
     }
     if (size <= 16 * 1024) files.forEach((file) => { file.chunk_size = 2048; });
-    await this.save({ id, peer, outgoing: true, manifest, uris, complete: false, synced: false });
+    await this.save({ id, peer, outgoing: true, accepted: true, manifest, uris, complete: false, synced: false });
     await this.service.send(peer, 'share', { manifest }, id);
     return id;
   }
-  private async incoming(content: Content): Promise<Transfer> {
+  private async incoming(content: Content, alreadyAccepted = false): Promise<Transfer> {
     if (await this.db.getFirstAsync('SELECT id FROM nearby_removed_shares WHERE scope=? AND id=?', this.scope, content.id)) throw new Error('Share was removed by this receiver');
     const prior = await this.get(content.id);
     if (prior) return prior;
     const manifest = validateManifest(content.payload.manifest);
-    await this.capacity(manifest.files.reduce((n, file) => n + file.size, 0));
     const uris: Record<string, string> = {};
-    for (const file of manifest.files) uris[file.id] = await this.files.allocate(content.id, file.id);
-    const row: Transfer = { id: content.id, peer: content.from_device, outgoing: false, manifest, uris, complete: false, synced: false };
+    if (alreadyAccepted) {
+      await this.capacity(manifest.files.reduce((n, file) => n + file.size, 0));
+      for (const file of manifest.files) uris[file.id] = await this.files.allocate(content.id, file.id);
+    }
+    const row: Transfer = { id: content.id, peer: content.from_device, outgoing: false, accepted: alreadyAccepted, manifest, uris, complete: false, synced: false };
     await this.save(row); return row;
+  }
+  /** Receiver explicitly taps Accept: signs the receipt, allocates storage, and starts downloading chunks. */
+  async accept(id: string): Promise<void> {
+    this.assertActive();
+    await this.mutex.run(async () => {
+      const row = await this.get(id);
+      if (!row || row.outgoing) throw new Error('Incoming nearby share not found');
+      if (row.accepted) {
+        if (!row.complete) await this.request(row);
+        return;
+      }
+      await this.capacity(row.manifest.files.reduce((n, file) => n + file.size, 0));
+      await this.service.acceptDelivery(id);
+      const uris: Record<string, string> = {};
+      for (const file of row.manifest.files) uris[file.id] = await this.files.allocate(row.id, file.id);
+      row.accepted = true;
+      row.uris = uris;
+      await this.save(row);
+      await this.request(row);
+    });
+  }
+  /** Receiver explicitly declines an incoming share offer without signing a receipt or downloading files. */
+  async decline(id: string): Promise<void> {
+    await this.remove(id);
+  }
+  async pendingOffers(): Promise<Transfer[]> {
+    return (await this.list()).filter((row) => !row.outgoing && !row.accepted);
   }
   private async missing(row: Transfer, file: ShareFile): Promise<number[]> {
     const parts = await this.db.getAllAsync<{ part_index: number }>('SELECT part_index FROM nearby_file_parts WHERE scope=? AND transfer_id=? AND file_id=?', this.scope, row.id, file.id);
@@ -171,7 +201,8 @@ export class NearbyShares {
     this.assertActive();
     const content = event.content, data = content.payload;
     if (content.kind === 'share') {
-      const row = await this.incoming(content);
+      const row = await this.incoming(content, false);
+      if (!row.accepted) return; // Wait for explicit user Accept before downloading or acknowledging.
       if (row.complete) { if (this.canSend(row)) await this.service.send(row.peer, 'share_done', { transfer: row.id }); }
       else await this.request(row);
       return;
@@ -180,6 +211,7 @@ export class NearbyShares {
     const row = await this.get(data.transfer);
     if (!row || row.peer !== content.from_device
       || (event.medium === 'ble' && row.manifest.files.reduce((n, file) => n + file.size, 0) > 16 * 1024)) return;
+    if (!row.outgoing && !row.accepted) return; // Ignore unsolicited chunks before the receiver taps Accept.
     if (row.complete && !row.outgoing) return;
     if (content.kind === 'share_done' && row.outgoing) {
       row.complete = true; row.synced = true; await this.save(row); await this.journal.synced(row.id, 'local:sent-share'); return;
@@ -212,8 +244,8 @@ export class NearbyShares {
       for (const row of await this.list()) {
         if (!this.canSend(row)) continue;
         try { // a failing transfer (e.g. checksum) must not stall the others or stop the 10 s retry
-          if (!row.outgoing && !row.complete) await this.request(row);
-          else if (!row.outgoing && row.complete) await this.service.send(row.peer, 'share_done', { transfer: row.id });
+          if (!row.outgoing && row.accepted && !row.complete) await this.request(row);
+          else if (!row.outgoing && row.accepted && row.complete) await this.service.send(row.peer, 'share_done', { transfer: row.id });
           else if (row.outgoing && !row.complete) {
             if (!await this.journal.get(row.id)) await this.service.send(row.peer, 'share', { manifest: row.manifest }, row.id);
             else await this.service.flush(row.peer);
@@ -227,7 +259,7 @@ export class NearbyShares {
   async synchronize(server: ShareServer): Promise<void> {
     this.assertActive();
     for (const row of await this.list()) {
-      if (row.outgoing || !row.complete || row.synced) continue;
+      if (row.outgoing || !row.accepted || !row.complete || row.synced) continue;
       if (!await this.service.isPaired(row.peer)) continue;
       const delivery = await this.journal.get(row.id);
       if (!delivery?.receipt) throw new Error('Missing share recipient proof');
@@ -241,7 +273,7 @@ export class NearbyShares {
     }
   }
   async copies() {
-    return (await this.list()).filter((row) => !row.outgoing && row.complete).map((row) => ({ id: row.id,
+    return (await this.list()).filter((row) => !row.outgoing && row.accepted && row.complete).map((row) => ({ id: row.id,
       owner_scope: this.scope, manifest: row.manifest, files: row.uris }));
   }
   async remove(id: string): Promise<void> {

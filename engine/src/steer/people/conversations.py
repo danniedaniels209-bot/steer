@@ -81,11 +81,15 @@ async def create_direct(session, actor, target_handle, connect_token=None, engin
             raise HTTPException(403, "ask the other participant to reopen this conversation")
         other = await session.scalar(select(Member).where(Member.conversation_id == room.id, Member.user_id == target.user_id))
         if other.state == "left":
+            # a stranger may not reopen a chat the other person walked away from (no re-messaging after they left)
             if not mutual:
-                raise HTTPException(403, "recipient declined or left; connect before reopening")
-            other.state = "active" if mutual else "requested"
-            room.request_accepted = False
+                raise HTTPException(403, "recipient left this conversation")
+            # between connections: never pull someone silently back in, but never lock two people out for good either.
+            # The reopened chat reaches them as a message request they can accept or decline.
+            other.state = "requested"
             room.request_start_seq = room.last_seq
+            room.request_accepted = False
+            await session.flush()
         return room
     room = Conversation(user_id=actor, kind="direct", direct_key=key, member_count=2, request_accepted=False)
     session.add(room)
@@ -278,11 +282,33 @@ async def end_member_calls(session, conversation_id, user_id):
     return [call.id for call in active]
 
 
+async def steer_invoker_for(session, message):
+    if message.user_id != BOT_ID or not message.reply_to_id:
+        return None
+    invoker = await session.scalar(select(SteerMention.user_id).where(SteerMention.message_id == message.reply_to_id))
+    if invoker:
+        return invoker
+    parent = await session.get(Message, message.reply_to_id)
+    return parent.user_id if parent and parent.user_id != BOT_ID else None
+
+
 def visible_messages(conversation_id, actor):
-    hidden = exists(select(Block.id).where(or_(
+    hidden_author = exists(select(Block.id).where(or_(
         and_(Block.user_id == actor, Block.blocked_id == Message.user_id),
         and_(Block.user_id == Message.user_id, Block.blocked_id == actor))))
-    return select(Message).where(Message.conversation_id == conversation_id, ~hidden)
+    # Also hide @steer replies triggered by a user whom actor blocked (or who blocked actor).
+    hidden_invoker = and_(
+        Message.user_id == BOT_ID,
+        Message.reply_to_id.is_not(None),
+        exists(select(SteerMention.id).where(
+            SteerMention.message_id == Message.reply_to_id,
+            exists(select(Block.id).where(or_(
+                and_(Block.user_id == actor, Block.blocked_id == SteerMention.user_id),
+                and_(Block.user_id == SteerMention.user_id, Block.blocked_id == actor),
+            ))),
+        )),
+    )
+    return select(Message).where(Message.conversation_id == conversation_id, ~hidden_author, ~hidden_invoker)
 
 
 async def get_message(session, actor, message_id):
@@ -294,6 +320,10 @@ async def get_message(session, actor, message_id):
         raise HTTPException(404, "message not found")
     if await profiles.blocked(session, actor, message.user_id):
         raise HTTPException(404, "message not found")
+    if message.user_id == BOT_ID:
+        invoker = await steer_invoker_for(session, message)
+        if invoker and await profiles.blocked(session, actor, invoker):
+            raise HTTPException(404, "message not found")
     return message
 
 
@@ -305,7 +335,9 @@ async def message_dicts(session, messages, viewer):
     if not messages:
         return []
     reactions = (await session.scalars(select(Reaction).where(Reaction.message_id.in_([m.id for m in messages])))).all()
-    receipts = (await session.scalars(select(Member).where(Member.conversation_id.in_({m.conversation_id for m in messages})))).all()
+    receipts = (await session.scalars(select(Member).where(
+        Member.conversation_id.in_({m.conversation_id for m in messages}),
+        Member.state == "active"))).all()
     blocks = (await session.scalars(select(Block).where(or_(Block.user_id == viewer, Block.blocked_id == viewer)))).all()
     hidden = {b.blocked_id if b.user_id == viewer else b.user_id for b in blocks}
     by_message = {}

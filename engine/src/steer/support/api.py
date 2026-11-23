@@ -132,7 +132,7 @@ async def get_workspace(ws_id: str, db: AsyncSession = Depends(get_session), use
 async def update_workspace(ws_id: str, data: dict[str, Any], db: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
     try:
         ws = await s.require_role(db, ws_id, user, s.CAN_MANAGE)
-        await s.apply_settings(ws, data)
+        await s.apply_settings(ws, data, db, user)
     except s.SupportError as exc:
         raise _err(exc) from exc
     await db.commit()
@@ -158,6 +158,18 @@ async def set_member(ws_id: str, member_id: str, body: MemberIn, db: AsyncSessio
         raise _err(exc) from exc
     await db.commit()
     return {"user_id": m.user_id, "role": m.role}
+
+
+@router.post("/v1/support/workspaces/{ws_id}/invite/{answer}")
+async def answer_invite(ws_id: str, answer: str, db: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
+    if answer not in ("accept", "decline"):
+        raise HTTPException(404, "Not Found")
+    try:
+        m = await s.answer_invite(db, ws_id, user, answer == "accept")
+    except s.SupportError as exc:
+        raise _err(exc) from exc
+    await db.commit()
+    return {"workspace_id": ws_id, "role": m.role if m else None, "status": "joined" if m else "declined"}
 
 
 @router.delete("/v1/support/workspaces/{ws_id}/members/{member_id}", status_code=204)

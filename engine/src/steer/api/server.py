@@ -25,7 +25,14 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         yield
         await ctx.stop()
 
-    app = FastAPI(title="STEER engine", version="0.1.0", lifespan=lifespan)
+    from steer.auth.config import AuthSettings
+    from steer.auth.engine import hosted_environment
+
+    # the full route map is a gift to attackers: only publish it on a developer's own machine
+    public_docs = AuthSettings().auth_mode == "dev" and not hosted_environment()
+    app = FastAPI(title="STEER engine", version="0.1.0", lifespan=lifespan,
+                  docs_url="/docs" if public_docs else None, redoc_url="/redoc" if public_docs else None,
+                  openapi_url="/openapi.json" if public_docs else None)
     app.state.ctx = ctx
     app.include_router(core.router)
     app.include_router(direct_tools.router)
@@ -36,8 +43,24 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     app.add_middleware(BodySizeLimit)  # refuse oversized uploads before they fill memory
 
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")          # never guess a file's type
+        h.setdefault("X-Frame-Options", "DENY")                    # no hidden framing of STEER pages
+        h.setdefault("Referrer-Policy", "no-referrer")             # addresses never leak to other sites
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")  # HTTPS only
+        h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if "server" in h:
+            del h["server"]
+        return response
+
     from steer.admin.feature_gate import gate_request
     app.middleware("http")(gate_request)
+    from steer.admin.version_gate import version_gate
+    app.middleware("http")(version_gate)  # outdated apps get no data even if the phone hides the update screen
     # Browser access only for the listed web addresses (added last = outermost, so preflights are answered first).
     origins = [o.strip().rstrip("/") for o in (getattr(ctx.settings, "cors_origins", "") or "").split(",") if o.strip()]
     if origins:

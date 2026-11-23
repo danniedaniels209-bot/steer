@@ -16,10 +16,16 @@ class NewCall(BaseModel):
 
 
 @router.get("/calls/ice")
-async def ice(response: Response, app=Depends(get_app), user=Depends(current_user)):
-    app.engines["people"].limiter.check(user, "ice", 20)
+async def ice(response: Response, call_id: str | None = Query(default=None, max_length=32),
+              relay_only: bool | None = Query(default=None),
+              app=Depends(get_app), user=Depends(current_user), session=Depends(get_session)):
+    engine = app.engines["people"]
+    engine.limiter.check(user, "ice", 20)
+    await engine.expire_calls()
+    _, has_non_connection = await calls.active_call_for_ice(session, user, call_id=call_id)
+    effective_relay = relay_only if relay_only is not None else has_non_connection
     response.headers["Cache-Control"] = "no-store"
-    return calls.ice_config()
+    return calls.ice_config(user_id=user, relay_only=effective_relay)
 
 
 @router.post("/conversations/{conversation_id}/calls", status_code=201)
@@ -28,6 +34,10 @@ async def create(conversation_id: str, body: NewCall, app=Depends(get_app),
     engine = app.engines["people"]
     engine.limiter.check(user, "call-create", 5)
     await engine.expire_calls()
+    _, ids = await calls.prepare(session, user, conversation_id, **body.model_dump())
+    for target_id in ids:
+        if target_id != user and target_id != calls.BOT_ID:
+            engine.limiter.check(f"{user}:target:{target_id}", "call-target", 3, 60)
     call = await calls.create(session, user, conversation_id, **body.model_dump())
     await session.commit()
     await engine.call_event(call.id, "ringing", user)

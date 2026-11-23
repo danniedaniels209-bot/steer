@@ -96,3 +96,43 @@ async def test_every_shareable_kind_is_a_snapshot_without_triggering_actions(peo
         body = await bundle(client, kind=kind, message_id=f'{index + 1:032x}', enrolled=(left, registered, right))
         response = await client.post('/v1/share/import', headers=actor(2), json=body)
         assert response.status_code == 200, (kind, response.text)
+
+
+async def test_share_import_blocks_active_files_malformed_classroom_and_sanitizes_download_mime(people, tmp_path):
+    app, client = people
+    left, registered = await enroll(client, 1)
+    right, _ = await enroll(client, 2)
+    data = b"<script>alert(1)</script>"
+    base = descriptor(data)
+    for idx, bad_file in enumerate([
+        {**base, "name": "evil.html", "mime": "text/html"},
+        {**base, "name": "icon.svg", "mime": "image/svg+xml"},
+        {**base, "name": "app.apk", "mime": "application/vnd.android.package-archive"},
+        {**base, "name": "dropper.exe", "mime": "application/octet-stream"},
+    ]):
+        body = await bundle(client, [bad_file], message_id=f'e{idx:031x}', enrolled=(left, registered, right))
+        resp = await client.post('/v1/share/import', headers=actor(2), json=body)
+        assert resp.status_code == 422, (bad_file, resp.status_code, resp.text)
+
+    # Whitespace-only classroom title that passes Manifest min_length=1 but fails import_transport_bundle returns 422, never 500.
+    manifest = {"v": 1, "title": "Bad quiz", "items": [{"kind": "quiz", "title": "   ", "data": {}, "files": []}], "files": []}
+    raw = json.dumps({"v": 1, "realm": registered["authority"]["realm"], "id": "b" * 32, "from_user": "u1", "to_user": "u2",
+        "from_device": "1" * 32, "to_device": "2" * 32, "created_at": utcnow().isoformat(), "kind": "share",
+        "payload": {"manifest": manifest}}, separators=(",", ":"))
+    bad_edu = {"body": raw, "signature": encoded(left.sign(raw.encode())),
+        "receipt": encoded(right.sign(b"steer-nearby-receipt-v1\n" + raw.encode()))}
+    assert (await client.post('/v1/share/import', headers=actor(2), json=bad_edu)).status_code == 422
+
+    # Direct document content download downgrades active MIME types to application/octet-stream + nosniff.
+    html_path = tmp_path / "page.html"
+    html_path.write_bytes(data)
+    async with app.db.session_factory() as s:
+        doc = DocumentRecord(user_id="u1", filename="page.html", mime_type="text/html", extension=".html",
+            storage_path=str(html_path), size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), status="ready")
+        s.add(doc)
+        await s.commit()
+        doc_id = doc.id
+    dl = await client.get(f"/v1/documents/{doc_id}/content", headers=actor(1))
+    assert dl.status_code == 200
+    assert dl.headers["content-type"].startswith("application/octet-stream")
+    assert dl.headers["x-content-type-options"] == "nosniff"

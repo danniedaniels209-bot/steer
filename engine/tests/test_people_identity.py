@@ -38,7 +38,8 @@ async def test_handle_normalization_unique_reserved_and_minimal_public_data(peop
         assert response.status_code == 422
     public = await client.get("/p/alice", headers={"Authorization": ""})
     assert public.status_code == 200 and public.headers["cache-control"] == "no-store"
-    assert set(public.json()) == {"handle", "display_name", "bio", "avatar", "connect_token", "profile_url", "qr_payload"}
+    assert set(public.json()) == {"handle", "display_name", "bio", "avatar", "profile_url"}
+    assert "connect_token" not in public.json() and "qr_payload" not in public.json()
     assert "example.com" not in public.text  # No private auth email in the public page data.
     bot = await client.get("/p/steer", headers={"Authorization": ""})
     assert bot.status_code == 200 and bot.json()["display_name"] == "STEER"
@@ -46,12 +47,18 @@ async def test_handle_normalization_unique_reserved_and_minimal_public_data(peop
 
 async def test_private_profile_requires_connection_or_explicit_link_and_link_can_rotate(people):
     _, client = people
+    before = (await client.get("/v1/people/me", headers=actor(2))).json()
+    old_token = before["connect_token"]
+    search_hits = (await client.get("/v1/people/search?q=bobby")).json()
+    assert search_hits and "connect_token" not in search_hits[0] and "qr_payload" not in search_hits[0]
     own = await client.put("/v1/people/me", headers=actor(2), json={"discoverability": "nobody", "bio": "Private profile"})
     token = own.json()["connect_token"]
+    assert token != old_token  # Changing discoverability rotates the connect nonce.
+    assert (await client.get("/p/bobby", params={"connect": old_token}, headers={"Authorization": ""})).status_code == 404
     assert (await client.get("/p/bobby", headers={"Authorization": ""})).status_code == 404
     assert (await client.get("/v1/people/search?q=bobby")).json() == []
     linked = await client.get("/p/bobby", params={"connect": token}, headers={"Authorization": ""})
-    assert linked.status_code == 200
+    assert linked.status_code == 200 and "connect_token" not in linked.json()
     await client.post("/v1/people/me/rotate-connect-token", headers=actor(2))
     assert (await client.get("/p/bobby", params={"connect": token}, headers={"Authorization": ""})).status_code == 404
 
@@ -87,7 +94,23 @@ async def test_connection_actions_are_directional_and_account_scoped(people):
     second = await client.post("/v1/people/connections", json={"handle": "bobby"})
     assert second.status_code == 201
     assert (await client.post(f"/v1/people/connections/{key}/decline", headers=actor(2))).json()["status"] == "declined"
-    await client.post("/v1/people/connections", json={"handle": "bobby"})
+    # Re-requesting immediately after a decline is blocked by the 7-day decline cooldown.
+    assert (await client.post("/v1/people/connections", json={"handle": "bobby"})).status_code == 429
+    # Cancelling a pending request to another user works cleanly.
+    carol_req = await client.post("/v1/people/connections", json={"handle": "carol"})
+    assert carol_req.status_code == 201
+    carol_key = carol_req.json()["id"]
+    assert (await client.post(f"/v1/people/connections/{carol_key}/cancel")).json()["status"] == "cancelled"
+    # After the 7-day cooldown elapses, re-requesting bobby is allowed again.
+    from datetime import timedelta
+    from steer.db import utcnow
+    app, _ = people
+    async with app.db.session_factory() as session:
+        row = await session.get(Connection, key)
+        row.updated_at = utcnow() - timedelta(days=8)
+        await session.commit()
+    third = await client.post("/v1/people/connections", json={"handle": "bobby"})
+    assert third.status_code == 201
     assert (await client.post(f"/v1/people/connections/{key}/cancel")).json()["status"] == "cancelled"
 
 
@@ -126,3 +149,30 @@ async def test_connection_request_rate_limit(people):
         response = await client.post("/v1/people/connections", json={"handle": "missing-person"})
         assert response.status_code in (404, 422)
     assert (await client.post("/v1/people/connections", json={"handle": "bobby"})).status_code == 429
+
+
+async def test_can_block_and_report_nobody_sender_of_request_or_invite(people):
+    _, client = people
+    await client.put("/v1/people/me", headers=actor(2), json={"allow_message_requests": True})
+    await client.put("/v1/people/me", headers=actor(1), json={"discoverability": "nobody"})
+    dm = await client.post("/v1/people/conversations", headers=actor(1), json={"kind": "direct", "handle": "bobby"})
+    assert dm.status_code == 201
+    # Victim (u2) can report and block u1 even though u1 has discoverability="nobody" and DM is still requested.
+    assert (await client.post("/v1/people/reports", headers=actor(2), json={"user_id": "u1", "category": "spam", "reason": "Unsolicited"})).status_code == 201
+    assert (await client.post("/v1/people/blocks", headers=actor(2), json={"user_id": "u1"})).status_code == 204
+    # Targeted group invite from a nobody user (u3 -> u4) also authorizes blocking/reporting before accepting.
+    await client.put("/v1/people/me", headers=actor(4), json={"allow_message_requests": True})
+    await client.put("/v1/people/me", headers=actor(3), json={"discoverability": "nobody"})
+    grp = (await client.post("/v1/people/conversations", headers=actor(3), json={"kind": "group", "title": "Spam"})).json()["id"]
+    inv = await client.post(f"/v1/people/conversations/{grp}/invites", headers=actor(3), json={"handle": "danny"})
+    assert inv.status_code == 201
+    assert (await client.post("/v1/people/blocks", headers=actor(4), json={"user_id": "u3"})).status_code == 204
+
+
+async def test_handle_change_is_rate_limited_to_prevent_enumeration(people):
+    _, client = people
+    await client.put("/v1/people/me", headers=actor(2), json={"discoverability": "nobody"})
+    for idx in range(5):
+        r = await client.put("/v1/people/me", headers=actor(1), json={"handle": "bobby"})
+        assert r.status_code == 409, f"attempt {idx} expected 409 got {r.status_code}"
+    assert (await client.put("/v1/people/me", headers=actor(1), json={"handle": "bobby"})).status_code == 429

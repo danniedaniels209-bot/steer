@@ -81,16 +81,19 @@ async def visible(session, profile, viewer=None, token=None, engine=None):
 
 def public_profile(profile, engine):
     root = engine.app.settings.public_base_url.rstrip("/")
-    token = engine.connect_token(profile)
-    suffix = "" if profile.discoverability == "everyone" else "?connect=" + token
     return {"handle": profile.handle, "display_name": profile.display_name, "bio": profile.bio,
-            "avatar": f"{root}/p/{quote(profile.handle)}/avatar{suffix}" if profile.avatar_document_id else None,
-            "connect_token": token, "profile_url": f"{root}/p/{quote(profile.handle)}{suffix}",
-            "qr_payload": f"{root}/p/{quote(profile.handle)}?connect={token}"}
+            "avatar": f"{root}/p/{quote(profile.handle)}/avatar" if profile.avatar_document_id else None,
+            "profile_url": f"{root}/p/{quote(profile.handle)}"}
 
 
 def own_profile(profile, engine):
+    root = engine.app.settings.public_base_url.rstrip("/")
+    token = engine.connect_token(profile)
+    suffix = "" if profile.discoverability == "everyone" else "?connect=" + token
     return {**public_profile(profile, engine), "user_id": profile.user_id,
+            "avatar": f"{root}/p/{quote(profile.handle)}/avatar{suffix}" if profile.avatar_document_id else None,
+            "connect_token": token, "profile_url": f"{root}/p/{quote(profile.handle)}{suffix}",
+            "qr_payload": f"{root}/p/{quote(profile.handle)}?connect={token}",
             "discoverability": profile.discoverability, "allow_message_requests": profile.allow_message_requests,
             "share_presence": profile.share_presence, "avatar_document_id": profile.avatar_document_id}
 
@@ -123,16 +126,19 @@ async def update_profile(session, user_id, changes):
             raise HTTPException(422, "avatar must be your own uploaded PNG, JPEG, WebP or GIF image")
         if doc.size_bytes > 2_000_000:
             raise HTTPException(422, "avatar exceeds 2 MB")
+    prev_discoverability = profile.discoverability
     for field in ("display_name", "bio", "avatar_document_id", "discoverability", "allow_message_requests", "share_presence"):
         if field in changes:
             setattr(profile, field, changes[field])
+    if "discoverability" in changes and changes["discoverability"] != prev_discoverability:
+        profile.connect_nonce = new_id()
     if "display_name" in changes:
         account.display_name = changes["display_name"]
     try:
         await session.flush()
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(409, "handle is already taken") from None
+        raise HTTPException(409, "handle is unavailable") from None
     return profile
 
 

@@ -3,6 +3,7 @@
    the Wi-Fi/Bluetooth radios (simulated air) and the STEER API (a fake server that checks signatures). */
 import nacl from 'tweetnacl';
 import type { ApiClient } from '../src/api/client';
+import { discoveryBeacon } from '../src/nearby/crypto';
 import { prepareNearby } from '../src/nearby/native';
 import { NearbyStore } from '../src/nearby/store';
 import { NodeSqlite } from './helpers';
@@ -44,6 +45,7 @@ async function boot(user: string, db = new NodeSqlite(), offline = false) {
   const app = await prepareNearby(api as unknown as ApiClient, store, offline);
   const device = app.service.crypto.identity.device_id;
   ether.labels.set(device, user);
+  ether.labels.set(discoveryBeacon(app.service.crypto.identity), user);
   const phone = { user, db, store, app, device, async close() { await app.dispose(); }, async shutdown() { await app.dispose(); await db.closeAsync(); } };
   booted.push({ close: phone.shutdown }); return phone;
 }
@@ -65,6 +67,9 @@ appTest('enroll, pair by QR, discover and auto-connect, message, share a file an
 
   expect(await amara.app.start({ wifi: true, bluetooth: true })).toEqual({ enabled: ['wifi', 'ble'], errors: [] });
   expect(await bayo.app.start({ wifi: true, bluetooth: true })).toEqual({ enabled: ['wifi', 'ble'], errors: [] });
+  const amaraBeacon = discoveryBeacon(amara.app.service.crypto.identity);
+  expect(amaraBeacon).not.toBe(amara.device);
+  expect(amaraBeacon.slice(0, 12)).not.toBe(amara.device.slice(0, 12));
   await until(() => linked(amara, bayo), 'auto-connected over Wi-Fi');
 
   const hello = await amara.app.service.send(bayo.device, 'text', { text: 'Found you nearby!' });
@@ -77,6 +82,8 @@ appTest('enroll, pair by QR, discover and auto-connect, message, share a file an
   disk.set('file:///storage/emulated/0/Download/plan.pdf', Buffer.from(pdf));
   const shareId = await amara.app.shares.send(bayo.device, 'Plan', [{ kind: 'document', title: 'Plan', data: {}, fileIndexes: [0] }],
     [{ uri: 'file:///storage/emulated/0/Download/plan.pdf', name: 'plan.pdf', mime: 'application/pdf' }]);
+  await until(async () => (await bayo.app.shares.pendingOffers()).some((t) => t.id === shareId), 'offer received');
+  await bayo.app.shares.accept(shareId);
   await until(async () => (await bayo.app.shares.copies()).some((copy) => copy.id === shareId), 'file received');
   const copy = (await bayo.app.shares.copies()).find((c) => c.id === shareId)!;
   const savedAt = Object.values(copy.files)[0]!;

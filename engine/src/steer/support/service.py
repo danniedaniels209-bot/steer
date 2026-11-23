@@ -71,12 +71,12 @@ async def create_workspace(s: AsyncSession, owner_id: str, data: dict[str, Any])
     s.add(ws)
     await s.flush()
     s.add(SupportMember(workspace_id=ws.id, user_id=owner_id, role="owner"))
-    await apply_settings(ws, {k: v for k, v in data.items() if k != "name"})
+    await apply_settings(ws, {k: v for k, v in data.items() if k != "name"}, s, owner_id)
     await s.flush()
     return ws
 
 
-async def apply_settings(ws: SupportWorkspace, data: dict[str, Any]) -> None:
+async def apply_settings(ws: SupportWorkspace, data: dict[str, Any], s: AsyncSession | None = None, actor: str | None = None) -> None:
     if "name" in data:
         name = str(data["name"]).strip()
         if not 2 <= len(name) <= 120:
@@ -100,7 +100,14 @@ async def apply_settings(ws: SupportWorkspace, data: dict[str, Any]) -> None:
     if "escalation" in data:
         from .escalation import validate_settings
 
-        ws.escalation = validate_settings(data["escalation"] or {})
+        cfg = validate_settings(data["escalation"] or {})
+        if cfg["channel"] == "telegram":
+            from .escalation import verify_target
+
+            if s is None or actor is None:
+                raise SupportError("escalation to Telegram must be set by its owner", 422)
+            await verify_target(s, actor, cfg)
+        ws.escalation = cfg
     if "allowed_origins" in data:
         origins = []
         for o in data["allowed_origins"] or []:
@@ -143,6 +150,9 @@ async def get_workspace(s: AsyncSession, workspace_id: str) -> SupportWorkspace:
     return ws
 
 
+INVITED = "invited:"  # role prefix for someone asked to join a business who has not accepted yet
+
+
 async def role_of(s: AsyncSession, workspace_id: str, user_id: str) -> str | None:
     m = await s.scalar(select(SupportMember).where(SupportMember.workspace_id == workspace_id, SupportMember.user_id == user_id))
     return m.role if m else None
@@ -170,12 +180,28 @@ async def set_member(s: AsyncSession, ws: SupportWorkspace, user_id: str, role: 
         raise SupportError("the owner's role cannot be changed", 422)
     m = await s.scalar(select(SupportMember).where(SupportMember.workspace_id == ws.id, SupportMember.user_id == user_id))
     if m is None:
-        m = SupportMember(workspace_id=ws.id, user_id=user_id, role=role)
+        # nobody joins a business without saying yes: until they accept they get no access, tickets or alerts
+        m = SupportMember(workspace_id=ws.id, user_id=user_id, role=INVITED + role)
         s.add(m)
+    elif m.role.startswith(INVITED):
+        m.role = INVITED + role
     else:
         m.role = role
     await s.flush()
     return m
+
+
+async def answer_invite(s: AsyncSession, ws_id: str, user_id: str, accept: bool) -> SupportMember | None:
+    m = await s.scalar(select(SupportMember).where(SupportMember.workspace_id == ws_id, SupportMember.user_id == user_id))
+    if m is None or not m.role.startswith(INVITED):
+        raise SupportError("no invitation to answer", 404)
+    if accept:
+        m.role = m.role[len(INVITED):]
+        await s.flush()
+        return m
+    await s.delete(m)
+    await s.flush()
+    return None
 
 
 async def remove_member(s: AsyncSession, ws: SupportWorkspace, user_id: str) -> None:

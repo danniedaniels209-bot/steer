@@ -31,7 +31,7 @@ export type PeopleConnection = {
   direction?: 'incoming' | 'outgoing';
 };
 
-export type PublicPerson = { handle: string; display_name: string; bio: string; connect_token: string; profile_url: string };
+export type PublicPerson = { handle: string; display_name: string; bio: string; connect_token?: string; profile_url: string };
 
 export type PeopleMessage = {
   id: string;

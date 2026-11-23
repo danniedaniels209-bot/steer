@@ -46,6 +46,12 @@ async def telegram_status_route(
     }
 
 
+from steer.people.engine import RateLimiter
+
+# the Telegram bot is shared by everyone on this server: one account must not be able to use up its sending limit
+_LIMITS = RateLimiter()
+
+
 @router.post("/link")
 async def link_telegram_chat_route(
     body: TelegramLinkIn | None = None,
@@ -60,6 +66,7 @@ async def link_telegram_chat_route(
                 "and redeem it via /link <code> in private Telegram chat."
             ),
         )
+    _LIMITS.check(user, "telegram.link", limit=5, window=600)
     challenge = await service.issue_link_challenge(s, user)
     await s.commit()
     return challenge
@@ -85,6 +92,7 @@ async def send_telegram_test_route(
     s: AsyncSession = Depends(get_session),
     app: AppContext = Depends(get_app),
 ) -> dict[str, Any]:
+    _LIMITS.check(user, "telegram.send", limit=10, window=60)
     tg_engine = app.engines.get("telegram")
     client = tg_engine.ensure_client() if tg_engine is not None else None
     if client is None:

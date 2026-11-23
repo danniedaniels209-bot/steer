@@ -70,7 +70,7 @@ async def enroll(s, app, user, device_id, sign_key, box_key, proof, install_id=N
     now = utcnow()
     payload = {"v": 1, "realm": issuer["realm"], "user_id": user, "handle": profile.handle,
         "device_id": device_id, "sign_key": sign_key, "box_key": box_key,
-        "issued_at": int(now.timestamp()), "expires_at": int((now + timedelta(days=90)).timestamp())}
+        "issued_at": int(now.timestamp()), "expires_at": int((now + timedelta(days=14)).timestamp())}
     body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
     await s.commit()
     return {"authority": issuer, "certificate": {"body": body, "signature": base64.b64encode(key.sign(body.encode())).decode()}}
@@ -99,7 +99,10 @@ async def validate_delivery(s, app, actor, body, signature, receipt):
         raise HTTPException(422, "invalid nearby content") from None
     if actor not in (content.from_user, content.to_user) or content.from_user == content.to_user:
         raise HTTPException(403, "nearby delivery belongs to other accounts")
-    if content.realm != authority(app)[1]["realm"] or content.created_at.tzinfo is None or content.created_at > utcnow() + timedelta(minutes=5):
+    now = utcnow()
+    if (content.realm != authority(app)[1]["realm"] or content.created_at.tzinfo is None
+            or content.created_at > now + timedelta(minutes=5)
+            or content.created_at < now - timedelta(days=90)):
         raise HTTPException(422, "invalid nearby realm or timestamp")
     for user in (content.from_user, content.to_user):
         await ensure_not_suspended(s, user)
@@ -133,15 +136,21 @@ async def reconcile(s, app, actor, body, signature, receipt):
         direct_key = hashlib.sha256(json.dumps(sorted((data.from_user, data.to_user))).encode()).hexdigest()
         room = await s.scalar(select(Conversation).where(Conversation.direct_key == direct_key).with_for_update())
         if room is None:
-            # Sender signature plus recipient receipt proves both devices opted in.
-            room = Conversation(user_id=data.from_user, kind="direct", direct_key=direct_key, member_count=2, request_accepted=True)
+            receiver = await profiles.require_profile(s, data.to_user)
+            mutual = await profiles.connected(s, data.from_user, data.to_user)
+            if not mutual and not receiver.allow_message_requests:
+                raise HTTPException(403, "receiver does not accept message requests; connect before reconciling")
+            room = Conversation(user_id=data.from_user, kind="direct", direct_key=direct_key, member_count=2, request_accepted=False)
             s.add(room)
             await s.flush()
-            s.add_all([Member(conversation_id=room.id, user_id=owner, role="member") for owner in (data.from_user, data.to_user)])
+            s.add_all([
+                Member(conversation_id=room.id, user_id=data.from_user, role="member", state="active"),
+                Member(conversation_id=room.id, user_id=data.to_user, role="member", state="active" if mutual else "requested"),
+            ])
             await s.flush()
         else:
             await conversations.membership(s, room.id, data.from_user, write=True)
-            await conversations.membership(s, room.id, data.to_user, write=True)
+            await conversations.membership(s, room.id, data.to_user, requested=True)
             if not room.request_accepted and not await profiles.connected(s, data.from_user, data.to_user):
                 raise HTTPException(409, "accept the existing conversation before importing nearby history")
         if await s.get(Message, data.id):

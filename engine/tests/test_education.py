@@ -795,3 +795,34 @@ async def test_education_loophole_fixes_sealed_exam_payload_rejected_rejoin_view
         )
         assert reapproved.status == "joined"
         await s.commit()
+
+
+@pytest.mark.asyncio
+async def test_education_share_rate_limits_and_payload_caps(app, client) -> None:
+    await app.engines["scheduler"].stop()
+    created = await client.post("/v1/shares", json={"kind": "notes", "title": "Rate Limit Notes", "payload": {"body": "ok"}})
+    assert created.status_code == 200, created.text
+    code = created.json()["code"]
+
+    # Oversized title rejected by schema max_length=200.
+    too_long = await client.post("/v1/shares", json={"kind": "notes", "title": "A" * 201, "payload": {}})
+    assert too_long.status_code == 422
+
+    # Oversized submission_payload (> 32 KiB) rejected.
+    await client.post(f"/v1/shares/{code}/join", json={"display_name": "Student"})
+    big_sub = await client.post(
+        f"/v1/shares/{code}/submit",
+        json={"participant_name": "Student", "submission_payload": {"essay": "x" * 35_000}},
+    )
+    assert big_sub.status_code == 400
+
+    # Public /s/{code} rate limit allows 30 requests/min per IP and returns 429 on 31st.
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=client._transport.app),
+        base_url="http://test",
+    ) as anon:
+        for _ in range(30):
+            r = await anon.get(f"/s/{code}")
+            assert r.status_code == 200
+        blocked = await anon.get(f"/s/{code}")
+        assert blocked.status_code == 429

@@ -1,3 +1,4 @@
+import json
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
@@ -5,7 +6,7 @@ from sqlalchemy import select
 
 from steer.api.deps import current_user, get_app, get_session
 from steer.db import utcnow
-from . import nearby
+from . import nearby, profiles
 from .models import NearbyDevice
 
 router = APIRouter(prefix="/v1/people/nearby", tags=["nearby"])
@@ -29,8 +30,14 @@ class Import(Input):
     receipt: str = Field(min_length=88, max_length=88)
 
 
+class PeerCertificate(Input):
+    body: str = Field(max_length=2000)
+    signature: str = Field(min_length=88, max_length=88)
+
+
 class DeviceCheck(Input):
     devices: list[str] = Field(max_length=513)
+    certificates: list[PeerCertificate] = Field(default_factory=list, max_length=512)
 
 
 @router.get("/authority")
@@ -63,7 +70,28 @@ async def check_devices(body: DeviceCheck, app=Depends(get_app), s=Depends(get_s
     app.engines["people"].limiter.check(user, "nearby-check", 30)
     if any(len(value) != 32 or any(c not in "0123456789abcdef" for c in value) for value in body.devices):
         raise HTTPException(422, "invalid nearby device ID")
-    active = set((await s.scalars(select(NearbyDevice.id).where(NearbyDevice.id.in_(body.devices), NearbyDevice.revoked_at.is_(None)))).all())
+    # Only allow checking the caller's own devices, mutual connections' devices, or devices whose
+    # server-signed QR pairing certificate the caller holds (prevents probing overheard Wi-Fi IDs).
+    _, issuer = nearby.authority(app)
+    certified_devices: set[str] = set()
+    for cert in body.certificates:
+        try:
+            nearby.verify(issuer["public_key"], cert.signature, cert.body.encode())
+            parsed = json.loads(cert.body)
+        except (HTTPException, ValueError, TypeError):
+            continue
+        if isinstance(parsed, dict) and parsed.get("realm") == issuer["realm"]:
+            dev_id = parsed.get("device_id")
+            if isinstance(dev_id, str) and len(dev_id) == 32:
+                certified_devices.add(dev_id)
+    rows = (await s.scalars(select(NearbyDevice).where(
+        NearbyDevice.id.in_(body.devices), NearbyDevice.revoked_at.is_(None)))).all()
+    active: set[str] = set()
+    for row in rows:
+        if row.user_id == user or row.id in certified_devices:
+            active.add(row.id)
+        elif not await profiles.blocked(s, user, row.user_id) and await profiles.connected(s, user, row.user_id):
+            active.add(row.id)
     # Public device pseudonyms only; never expose another account's IDs, handle or public keys here.
     return {device: device in active for device in body.devices}
 

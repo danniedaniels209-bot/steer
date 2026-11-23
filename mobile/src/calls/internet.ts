@@ -16,7 +16,8 @@ export interface MediaPeer {
   close(): void;
 }
 export interface PeerEvents { ice(candidate: Candidate): void; remote(stream: unknown): void; state(state: string): void }
-export interface PeerFactory { create(video: boolean, iceServers: IceServer[], events: PeerEvents): Promise<MediaPeer> }
+export interface PeerOptions { iceTransportPolicy?: 'all' | 'relay' }
+export interface PeerFactory { create(video: boolean, iceServers: IceServer[], events: PeerEvents, options?: PeerOptions): Promise<MediaPeer> }
 export interface SocketLike {
   send(data: string): void;
   close(code?: number): void;
@@ -36,6 +37,7 @@ export interface InternetCallDeps {
   request<T>(path: string, method?: 'GET' | 'POST'): Promise<T>;
   socket(url: string): SocketLike;
   rtc: PeerFactory;
+  relayOnly?: boolean;
   connectTimeoutMs?: number;
   offerRetryMs?: number;
 }
@@ -95,6 +97,7 @@ export class InternetCall {
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
   private iceServers: IceServer[] | null = null;
+  private iceTransportPolicy: 'all' | 'relay' | undefined = undefined;
 
   constructor(private deps: InternetCallDeps, private call: CallInfo, private self: string) {
     this.role = call.user_id === self ? 'caller' : 'callee';
@@ -168,16 +171,23 @@ export class InternetCall {
     return call.participants.filter((p) => p.user_id !== this.self);
   }
 
-  private async ice(): Promise<IceServer[]> {
+  private async ice(): Promise<{ iceServers: IceServer[]; iceTransportPolicy?: 'all' | 'relay' }> {
     if (!this.iceServers) {
-      const config = await this.deps.request<{ iceServers?: IceServer[] }>('/v1/people/calls/ice');
-      this.iceServers = Array.isArray(config.iceServers) ? config.iceServers : [];
+      const qs = new URLSearchParams({ call_id: this.call.id });
+      if (this.deps.relayOnly !== undefined) qs.set('relay_only', String(this.deps.relayOnly));
+      const config = await this.deps.request<{ iceServers?: IceServer[]; iceTransportPolicy?: 'all' | 'relay'; relay_only?: boolean }>(`/v1/people/calls/ice?${qs.toString()}`);
+      const servers = Array.isArray(config.iceServers) ? config.iceServers : [];
+      const hasTurn = servers.some((s) => (Array.isArray(s.urls) ? s.urls : [s.urls]).some((u) => typeof u === 'string' && /^turns?:/i.test(u)));
+      const wantsRelay = config.iceTransportPolicy === 'relay' || config.relay_only === true || this.deps.relayOnly === true;
+      this.iceServers = servers;
+      // Never force 'relay' when no TURN server is configured, or calls cannot connect.
+      this.iceTransportPolicy = hasTurn && wantsRelay ? 'relay' : 'all';
     }
-    return this.iceServers;
+    return { iceServers: this.iceServers, iceTransportPolicy: this.iceTransportPolicy };
   }
 
   private async createPeer(): Promise<MediaPeer> {
-    const servers = await this.ice();
+    const { iceServers: servers, iceTransportPolicy } = await this.ice();
     if (this.closed) throw new Error('The call has ended');
     const peer = await this.deps.rtc.create(this.current.video, servers, {
       ice: (c) => { if (this.peer === peer) void this.signal('ice', c).catch(() => {}); },
@@ -190,7 +200,7 @@ export class InternetCall {
           this.publish({ status: 'connected', error: undefined });
         } else if (state === 'failed') this.fail('Call audio connection failed');
       },
-    });
+    }, iceTransportPolicy ? { iceTransportPolicy } : undefined);
     if (this.closed) { peer.close(); throw new Error('The call has ended'); }
     this.peer = peer;
     peer.setMuted(this.current.muted);

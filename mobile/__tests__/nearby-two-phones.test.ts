@@ -223,6 +223,10 @@ describe('file sharing', () => {
     return { id, files };
   }
   const row = async (p: Phone, id: string) => (await p.shares.list()).find((transfer) => transfer.id === id);
+  const acceptOnBayo = async (id: string) => {
+    await until(async () => (await bayo.shares.pendingOffers()).some((t) => t.id === id), `Bayo sees offer ${id}`, 20_000);
+    await bayo.shares.accept(id);
+  };
   const received = async (id: string) => (await bayo.shares.copies()).find((copy) => copy.id === id);
   const chunkOf = (packet: Packet) => { const c = peek(packet, bayo, amara); return c?.kind === 'share_chunk' ? c.payload as { file: string; index: number } : null; };
   const shareServer = (user: string): ShareServer => ({
@@ -236,6 +240,7 @@ describe('file sharing', () => {
     const { id, files } = await sendPack(); // written while apart: queued
     expect(await row(amara, id)).toMatchObject({ outgoing: true, complete: false, synced: false });
     await connect(amara, bayo);
+    await acceptOnBayo(id);
     await until(async () => Boolean(await received(id)), 'Bayo has the whole pack', 60_000);
     const copy = (await received(id))!;
     const originals = [files.notes, files.photo, files.lecture];
@@ -267,6 +272,7 @@ describe('file sharing', () => {
   test('a disconnect mid-transfer resumes from the missing chunks only', async () => {
     await pairPhones(amara, bayo); await connect(amara, bayo);
     const { id, files } = await sendPack();
+    await acceptOnBayo(id);
     await until(() => bayo.files.writes.length >= 6, 'some chunks received', 60_000);
     await air.cut();
     const before = new Set(bayo.files.writes.map((w) => `${w.uri.split('/').pop()}@${w.offset}`));
@@ -295,6 +301,7 @@ describe('file sharing', () => {
     air.drop = (packet) => { if (!dropped && chunkOf(packet)?.index === 3) { dropped += 1; return true; } return false; };
     const id = await amara.shares.send(bayo.device, 'Lecture', [{ kind: 'file', title: 'Lecture', data: {}, fileIndexes: [0] }],
       [{ uri, name: 'lecture.mp4', mime: 'video/mp4' }]);
+    await acceptOnBayo(id);
     await until(() => bayo.files.writes.length === 15, 'first batch minus the lost chunk', 60_000);
     await settle(60);
     expect(bayo.files.writes).toHaveLength(15); // stalled: waiting for chunk 3
@@ -316,6 +323,7 @@ describe('file sharing', () => {
     air.tamper = (packet) => { if (!altered && chunkOf(packet)?.index === 1) { altered += 1; return flipByte(packet.data); } return null; };
     const id = await amara.shares.send(bayo.device, 'Photo', [{ kind: 'image', title: 'Photo', data: {}, fileIndexes: [0] }],
       [{ uri: amara.files.pick('p.jpg', photo), name: 'p.jpg', mime: 'image/jpeg' }]);
+    await acceptOnBayo(id);
     await until(() => bayo.service.medium(amara.device) === null, 'Bayo drops the link carrying the altered chunk');
     expect(bayo.files.writes.map((w) => w.offset)).not.toContain(49152);
     await connect(amara, bayo); await bayo.shares.resume();
@@ -331,6 +339,7 @@ describe('file sharing', () => {
     amara.files.disk.get(staged)![500]! ^= 0xff;
     const writes = bayo.files.writes.length;
     await connect(amara, bayo);
+    await acceptOnBayo(bad);
     await until(() => bayo.files.writes.length === writes + 3, 'all 3 chunks of the damaged file written');
     await settle(60);
     expect(await received(bad)).toBeUndefined();
@@ -345,12 +354,14 @@ describe('file sharing', () => {
     air.drop = (packet) => { if (!dropped && chunkOf(packet)?.index === 2) { dropped += 1; return true; } return false; };
     const goodId = await amara.shares.send(bayo.device, 'Good', [{ kind: 'file', title: 'Good', data: {}, fileIndexes: [0] }],
       [{ uri: amara.files.pick('good.bin', good), name: 'good.bin', mime: 'application/octet-stream' }]);
+    await acceptOnBayo(goodId);
     await until(() => bayo.files.writes.length === 4, 'good transfer stalls on its lost chunk');
     await air.cut();
     const badId = await amara.shares.send(bayo.device, 'Bad', [{ kind: 'file', title: 'Bad', data: {}, fileIndexes: [0] }],
       [{ uri: amara.files.pick('bad.bin', random(100_000)), name: 'bad.bin', mime: 'application/octet-stream' }]);
     amara.files.disk.get(Object.values((await row(amara, badId))!.uris)[0]!)![9]! ^= 0xff; // sent bytes != signed SHA-256
     await connect(amara, bayo);
+    await acceptOnBayo(badId);
     await until(() => bayo.files.writes.length === 7, 'bad transfer fully written');
     await settle(40);
 
@@ -369,6 +380,7 @@ describe('file sharing', () => {
     const memo = random(3_000), video = random(200_000);
     const small = await amara.shares.send(bayo.device, 'Memo', [{ kind: 'voice_note', title: 'Memo', data: {}, fileIndexes: [0] }],
       [{ uri: amara.files.pick('memo.m4a', memo), name: 'memo.m4a', mime: 'audio/mp4' }]);
+    await acceptOnBayo(small);
     await until(async () => Boolean(await received(small)), 'voice note over Bluetooth');
     const large = await amara.shares.send(bayo.device, 'Video', [{ kind: 'file', title: 'Video', data: {}, fileIndexes: [0] }],
       [{ uri: amara.files.pick('v.mp4', video), name: 'v.mp4', mime: 'video/mp4' }]);
@@ -377,6 +389,7 @@ describe('file sharing', () => {
     expect(air.sniffed.every((packet) => packet.medium === 'ble')).toBe(true);
 
     await connect(amara, bayo, 'wifi');
+    await acceptOnBayo(large);
     await until(async () => Boolean(await received(large)), 'video over Wi-Fi', 60_000);
     expect(sha256(bayo.files.disk.get(Object.values((await received(large))!.files)[0]!)!)).toBe(sha256(video));
     expect(sha256(bayo.files.disk.get(Object.values((await received(small))!.files)[0]!)!)).toBe(sha256(memo));
