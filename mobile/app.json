@@ -3,8 +3,8 @@
     "name": "STEER",
     "slug": "steer-mobile",
     "scheme": "steer",
-    "version": "1.0.0",
-    "runtimeVersion": "1.0.0",
+    "version": "1.1.0",
+    "runtimeVersion": "1.1.0",
     "updates": {
       "enabled": false,
       "checkAutomatically": "NEVER",
@@ -26,6 +26,7 @@
     },
     "android": {
       "allowBackup": false,
+      "versionCode": 2,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
@@ -85,6 +86,7 @@
           "microphonePermission": "Allow STEER to use the microphone during a call you accept."
         }
       ],
+      "./plugins/with-webrtc-keep-rules",
       [
         "expo-notifications",
         {

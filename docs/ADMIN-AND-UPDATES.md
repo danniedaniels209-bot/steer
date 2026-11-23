@@ -90,6 +90,8 @@ Only phones whose native runtime matches the release `runtimeVersion` can receiv
 3. Set the platform/channel, latest version, minimum supported version, download link and a short message, then confirm the exact values. The engine saves them with `PUT /v1/admin/app-versions` and audits the change. Uploading an APK alone does not change any phone's policy.
 4. Phones below **minimum supported** get a full-screen **Update required** page with a download button and cannot continue until the native app is updated. Phones below **latest** get a dismissible **Update available** notice. The app checks `/v1/app/version-check` at startup and when it returns to the foreground. `GET /v1/admin/devices?outdated=true` lists phones behind the policy.
 
+The server enforces the same minimum: requests from an app below **minimum supported** get HTTP 426 `update_required` (`engine/src/steer/admin/version_gate.py`), so a tampered app that hides the update page still gets no data. With `STEER_REQUIRE_APP_VERSION=true` an app that does not say its version counts as too old. See the top-level `README.md` (*The version lock*) for when to turn that on and the record of its current state.
+
 The app reads the installed binary's native version for this policy, even after a JavaScript update. Its version number and runtime version must match the binary actually shipped. An APK download still requires the user to approve installation in Android; iOS installation uses the distribution method behind its link.
 
 ## 5. What was changed in sign-in

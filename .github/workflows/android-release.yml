@@ -1,0 +1,93 @@
+# Builds the STEER Android release APK on GitHub's servers (the owner's PC can be off).
+# Start it: GitHub -> Actions -> "Android release APK" -> Run workflow   (or: gh workflow run android-release.yml)
+# Result: the run page -> Artifacts -> steer-<version>.apk  (kept 30 days)
+# Only runs when started by hand, so it never spends build minutes on ordinary pushes.
+name: Android release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Server the app talks to
+        default: https://steer-engine.onrender.com
+        required: true
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Free disk space (the Android build needs ~15 GB)
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/2* /opt/ghc /usr/local/.ghcup /usr/share/swift || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK parts this app needs
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.0" \
+            "build-tools;36.0.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+
+      - name: Install app packages
+        run: npm ci --no-audit --no-fund --loglevel=error
+
+      - name: Generate the Android project (points the app at the live server)
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+          STEER_RELEASE_BUILD: '1'
+          NODE_ENV: production
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          grep -o 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'steer: react-native-webrtc' android/app/proguard-rules.pro
+
+      - name: Build the release APK (arm64)
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+          STEER_RELEASE_BUILD: '1'
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=3072
+        working-directory: mobile/android
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" -Dorg.gradle.workers.max=4 \
+            -Pkotlin.compiler.execution.strategy=in-process
+
+      - name: Name the APK after the app version
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          cp android/app/build/outputs/apk/release/app-release.apk "steer-$VERSION.apk"
+          sha256sum "steer-$VERSION.apk"
+          echo "name=steer-$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: mobile/${{ steps.apk.outputs.name }}.apk
+          retention-days: 30
+          if-no-files-found: error
