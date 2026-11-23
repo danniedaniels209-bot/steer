@@ -46,6 +46,19 @@ def private_literal_or_name(host: str) -> bool:
                 or all(ch in "0123456789." for ch in host))
 
 
+def resolves_publicly(host: str) -> bool:
+    """True when the name resolves, and only to public addresses (checked when a custom key is saved)."""
+    import socket
+
+    from steer.search.safe_net import is_private_ip
+
+    try:
+        ips = {str(i[4][0]) for i in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    except OSError:
+        return False
+    return bool(ips) and not any(is_private_ip(ip) for ip in ips)
+
+
 def validate_endpoint(provider: str, base_url: str | None, settings) -> str | None:
     known = KNOWN_PROVIDERS.get(provider, {}).get("base_url")
     value = base_url or known
@@ -60,6 +73,10 @@ def validate_endpoint(provider: str, base_url: str | None, settings) -> str | No
     if known and normalized == normalize_url(known)[0]:
         return normalized if base_url is not None else None
     allowed = set()
+    if resolves_publicly(parsed.hostname or ""):
+        # Any public HTTPS provider is fine. On a hosted server every AI request also goes through the
+        # private-address guard at connect time (llm/gateway.py), so a name that later points inside is refused too.
+        return normalized
     for entry in settings.provider_base_url_allowlist.split(","):
         if entry.strip():
             try:
@@ -70,7 +87,7 @@ def validate_endpoint(provider: str, base_url: str | None, settings) -> str | No
                 raise HTTPException(503, "provider endpoint allowlist must contain origins only")
             allowed.add(entry_origin)
     if origin not in allowed:
-        raise HTTPException(422, "custom provider origin must be approved in STEER_PROVIDER_BASE_URL_ALLOWLIST")
+        raise HTTPException(422, "that address is not a reachable public HTTPS server; check the base URL")
     return normalized
 
 

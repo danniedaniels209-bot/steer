@@ -1225,15 +1225,15 @@ export function AIKeysScreen() {
     }} />
   ));
   const toggleKey = (k: PKey) => o.confirm({
-    title: `${k.enabled ? 'Pause' : 'Enable'} ${k.label || humanize(k.provider)}?`,
+    title: `${k.enabled ? 'Pause' : 'Enable'} ${k.label || providerName(k.provider)}?`,
     lines: [['Key', `•••• ${k.last4}`], ['Enabled', k.enabled ? 'Off' : 'On']],
     confirm: k.enabled ? 'Pause' : 'Enable',
     onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'PATCH', body: { enabled: !k.enabled } })); keys.reload(); return 'Updated'; },
   });
   const revokeKey = (k: PKey) => o.confirm({
-    title: `Remove ${k.label || humanize(k.provider)}?`,
+    title: `Remove ${k.label || providerName(k.provider)}?`,
     note: 'STEER will stop using this key immediately.',
-    lines: [['Provider', humanize(k.provider)], ['Last 4', k.last4]],
+    lines: [['Provider', providerName(k.provider)], ['Last 4', k.last4]],
     confirm: 'Remove key',
     onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'DELETE' })); keys.reload(); return 'Key removed'; },
   });
@@ -1242,11 +1242,11 @@ export function AIKeysScreen() {
       <BackTitle title="AI keys" sub="Connect and manage your own provider keys." backTo="/me/ai" />
       <Page>
         <LoadNote loads={[keys]} reload={keys.reload} />
-        {keys.state === 'ok' && list.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add a provider key such as Groq, OpenAI, Gemini, or OpenRouter." onPress={openAdd} /> : null}
+        {keys.state === 'ok' && list.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add a key from NVIDIA, Groq, OpenRouter, OpenAI, Gemini or another provider." onPress={openAdd} /> : null}
         {list.map((k) => (
           <Glass key={k.id} strong radius={22} style={{ padding: 16, marginTop: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 18, color: C.ink }}>{k.label || humanize(k.provider)}</Text><Text style={type.rowSub}>{humanize(k.provider)} · •••• {k.last4} · Priority {k.priority}</Text></View>
+              <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 18, color: C.ink }}>{k.label || providerName(k.provider)}</Text><Text style={type.rowSub}>{providerName(k.provider)} · •••• {k.last4} · Priority {k.priority}</Text></View>
               <Switch value={k.enabled} onValueChange={() => toggleKey(k)} trackColor={{ false: 'rgba(0,0,0,0.18)', true: C.orange }} thumbColor="#fff" accessibilityLabel={`${k.label || k.provider} enabled`} />
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -1267,25 +1267,62 @@ export function AIKeysScreen() {
   );
 }
 
-function AddAIKeyBody({ onSubmit }: { onSubmit: (body: { provider: string; secret: string; label: string }) => Promise<void> }) {
+/* Providers the engine supports (engine/src/steer/llm/userkeys.py KNOWN_PROVIDERS). 'nim' is NVIDIA. */
+const AI_PROVIDERS: [id: string, name: string, hint: string][] = [
+  ['nim', 'NVIDIA', 'From build.nvidia.com. Also lets STEER make images with FLUX.'],
+  ['groq', 'Groq', 'From console.groq.com. Very fast answers.'],
+  ['openrouter', 'OpenRouter', 'From openrouter.ai. Many models, including Claude, through one key.'],
+  ['openai', 'OpenAI', 'From platform.openai.com.'],
+  ['gemini', 'Gemini', 'From aistudio.google.com.'],
+  ['xai', 'xAI (Grok)', 'From console.x.ai.'],
+  ['mistral', 'Mistral', 'From console.mistral.ai.'],
+  ['deepseek', 'DeepSeek', 'From platform.deepseek.com.'],
+  ['custom', 'Custom', 'Any OpenAI-compatible service: you give its address and model names.'],
+];
+export const providerName = (id: string) => AI_PROVIDERS.find(([p]) => p === id)?.[1] ?? humanize(id);
+
+type NewKey = { provider: string; secret: string; label: string; base_url?: string; models?: Record<string, string> };
+
+function AddAIKeyBody({ onSubmit }: { onSubmit: (body: NewKey) => Promise<void> }) {
   const o = useOverlay();
-  const [provider, setProvider] = useState('groq');
+  const [provider, setProvider] = useState('nim');
   const [secret, setSecret] = useState('');
   const [label, setLabel] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [smart, setSmart] = useState('');
+  const [fast, setFast] = useState('');
   const [busy, setBusy] = useState(false);
+  const custom = provider === 'custom';
+  const hint = AI_PROVIDERS.find(([p]) => p === provider)?.[2];
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {(['groq', 'openai', 'gemini', 'openrouter', 'anthropic', 'custom'] as const).map((p) => (
-          <SmallButton key={p} label={humanize(p)} tone={provider === p ? 'dark' : 'outline'} onPress={() => setProvider(p)} />
+        {AI_PROVIDERS.map(([p, name]) => (
+          <SmallButton key={p} label={name} tone={provider === p ? 'dark' : 'outline'} onPress={() => setProvider(p)} />
         ))}
       </View>
-      <Field label="Label" maxLength={120} value={label} onChange={setLabel} placeholder="e.g. Work Groq key" />
-      <Field label="Secret API key" maxLength={4096} value={secret} onChange={setSecret} placeholder="Paste provider API key" secure />
+      {hint ? <Text style={type.rowSub}>{hint}</Text> : null}
+      <Field label="Label" maxLength={120} value={label} onChange={setLabel} placeholder={`e.g. ${providerName(provider)} key 1`} />
+      <Field label="Secret API key" maxLength={4096} value={secret} onChange={setSecret} placeholder="Paste the API key" secure />
+      {custom ? (
+        <>
+          <Field label="Base URL" maxLength={500} value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" keyboard="url" auto="none" />
+          <Field label="Main model" maxLength={200} value={smart} onChange={setSmart} placeholder="Model name used for most answers" auto="none" />
+          <Field label="Fast model (optional)" maxLength={200} value={fast} onChange={setFast} placeholder="A quicker, cheaper model" auto="none" />
+        </>
+      ) : null}
       <GoButton label={busy ? 'Saving…' : 'Save AI key'} disabled={busy} onPress={async () => {
         if (!secret.trim() || secret.trim().length < 8) { o.toast('Enter a valid provider API key'); return; }
+        const body: NewKey = { provider, secret: secret.trim(), label: label.trim() };
+        if (custom) {
+          const url = baseUrl.trim().replace(/\/+$/, '');
+          if (!/^https:\/\/[^\s/?#]+\.[^\s/?#]+(\/[^\s?#]*)?$/.test(url)) { o.toast('Enter the full https:// address, for example https://api.example.com/v1'); return; }
+          if (!smart.trim()) { o.toast('Enter the main model name'); return; }
+          body.base_url = url;
+          body.models = { smart: smart.trim(), fast: fast.trim() || smart.trim() };
+        }
         setBusy(true);
-        try { await onSubmit({ provider, secret: secret.trim(), label: label.trim() }); }
+        try { await onSubmit(body); }
         catch (e) { o.toast((e as Error).message); }
         finally { setBusy(false); }
       }} />

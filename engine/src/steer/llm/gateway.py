@@ -71,8 +71,17 @@ def parse_tool_calls(message: dict[str, Any]) -> list[ToolCall]:
 class LLMGateway:
     def __init__(self, config: GatewayConfig, client: httpx.AsyncClient | None = None) -> None:
         self.config = config
+        if client is None:
+            from steer.auth.engine import hosted_environment
+
+            # On a real server, AI requests may only reach public addresses (users can add custom base URLs).
+            if hosted_environment():
+                from steer.search.safe_net import safe_transport
+
+                client = httpx.AsyncClient(transport=safe_transport())
+                self._owns_client = True
+        self._owns_client = getattr(self, "_owns_client", False) or client is None
         self._client = client or httpx.AsyncClient()
-        self._owns_client = client is None
         self.pools: dict[str, KeyPool] = {
             name: KeyPool(
                 name,

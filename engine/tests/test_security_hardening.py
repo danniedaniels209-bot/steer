@@ -156,3 +156,30 @@ def test_ai_in_a_group_chat_only_gets_public_tools(app):
     for private in ("email_search", "calendar_list", "memory_search", "finance_report", "documents_search", "contacts_list", "message_send"):
         assert private not in safe
     assert all(app.registry.get(n).engine in ("search", "tools", "decide", "timeutil") for n in safe)
+
+
+def test_custom_ai_address_public_ok_private_refused(monkeypatch):
+    import socket
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from steer.auth.provider_keys import validate_endpoint
+
+    table = {"api.example.com": "203.0.113.10", "sneaky.example.com": "10.0.0.5"}  # 203.0.113.x stands in for public
+    monkeypatch.setattr("steer.search.safe_net.is_private_ip", lambda ip: ip.startswith("10."))
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: [(0, 0, 0, "", (table[host], 443))] if host in table else (_ for _ in ()).throw(OSError("no such host")))
+    prod = SimpleNamespace(auth_mode="prod", provider_base_url_allowlist="")
+    assert validate_endpoint("custom", "https://api.example.com/v1", prod) == "https://api.example.com/v1"
+    for bad in ("https://sneaky.example.com/v1", "https://does-not-exist.example.com/v1", "http://api.example.com/v1"):
+        with pytest.raises(HTTPException):
+            validate_endpoint("custom", bad, prod)
+
+
+def test_hosted_server_ai_requests_use_the_private_address_guard(monkeypatch):
+    from steer.llm.gateway import GatewayConfig, LLMGateway
+    from steer.search.safe_net import SafeBackend
+
+    monkeypatch.setenv("RENDER", "true")
+    gw = LLMGateway(GatewayConfig(providers={}, routes={}))
+    assert isinstance(gw._client._transport._pool._network_backend, SafeBackend)
