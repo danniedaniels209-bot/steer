@@ -29,6 +29,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# the PUBLIC instant-update certificate must ship with the app (the private key never goes in the repo)
+!certs/certificate.pem
 
 # local env files
 .env*.local
