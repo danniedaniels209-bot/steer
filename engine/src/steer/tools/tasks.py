@@ -87,6 +87,14 @@ async def update_task(s: AsyncSession, user_id: str, task_id: str, *, title: str
     return t
 
 
+async def cancel_task(s: AsyncSession, user_id: str, task_id: str) -> Task | None:
+    t = await s.get(Task, task_id)
+    if t is None or t.user_id != user_id:
+        return None
+    t.status = "cancelled"
+    return t
+
+
 async def complete_task(s: AsyncSession, user_id: str, task_id: str) -> Task | None:
     t = await s.get(Task, task_id)
     if t is None or t.user_id != user_id:

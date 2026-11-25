@@ -118,7 +118,6 @@ export default function LogExpenseScreen() {
             label: 'Split with others',
             onPress: () => router.navigate('/calculators/split' as never),
           },
-          { label: 'Delete transaction', disabled: true, onPress: () => {} },
         ]}
       />
     </AgScreen>

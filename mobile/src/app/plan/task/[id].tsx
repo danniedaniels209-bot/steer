@@ -167,7 +167,14 @@ export default function TaskDetailScreen() {
       <PillTray
         items={[
           { label: 'Set reminder alarm', onPress: () => router.navigate('/plan/reminders' as never) },
-          { label: 'Delete task', disabled: true, onPress: () => {} },
+          ...(existing && id ? [{ label: 'Delete task', onPress: () => o.confirm({
+            title: 'Delete this task?', lines: [['Task', title || 'Task']], confirm: 'Delete task',
+            onConfirm: async () => {
+              await call((api) => api.request(`/v1/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+              router.navigate('/tasks' as never);
+              return 'Task deleted';
+            },
+          }) }] : []),
         ]}
       />
     </AgScreen>

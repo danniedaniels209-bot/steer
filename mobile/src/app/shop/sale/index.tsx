@@ -460,7 +460,6 @@ export default function SalePosScreen() {
           { label: 'Card', selected: payMethod === 'card', onPress: () => setPayMethod('card') },
           { label: 'Debtor credit', selected: payMethod === 'credit', onPress: () => setPayMethod('credit') },
           { label: 'Transfer', selected: payMethod === 'transfer', onPress: () => setPayMethod('transfer') },
-          { label: 'Split', disabled: true, onPress: () => {} },
         ]}
       />
       </View>}

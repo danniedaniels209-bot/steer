@@ -104,7 +104,6 @@ export default function ShopReportsScreen() {
           { label: 'Last 7 days', selected: period === 'week', onPress: () => setPeriod('week') },
           { label: 'Month', selected: period === 'month', onPress: () => setPeriod('month') },
           { label: 'Year', selected: period === 'year', onPress: () => setPeriod('year') },
-          { label: 'Custom', disabled: true, onPress: () => {} },
         ]}
       />
 

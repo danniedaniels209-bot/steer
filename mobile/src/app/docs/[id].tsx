@@ -179,7 +179,6 @@ export default function DocumentDetailScreen() {
 
       <PillTray
         items={[
-          { label: 'Open in external app', disabled: true, onPress: () => {} },
           { label: 'Delete file', onPress: deleteFile },
         ]}
       />

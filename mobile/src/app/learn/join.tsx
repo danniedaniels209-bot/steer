@@ -6,7 +6,6 @@ import {
   AgRow,
   AgScreen,
   FieldsCard,
-  PillTray,
   describeDataError,
   useOverlay,
   useSteerApis,
@@ -85,10 +84,6 @@ export default function JoinClassroomScreen() {
           />
         ))}
       </View>
-
-      <PillTray
-        items={[{ label: "Scan teacher's QR code", disabled: true, onPress: () => {} }]}
-      />
 
       <FieldsCard
         title="Student"

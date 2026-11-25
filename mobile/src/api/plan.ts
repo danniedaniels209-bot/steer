@@ -49,6 +49,8 @@ export interface CalendarEventInput {
   all_day?: boolean;
   location?: string;
   notes?: string;
+  /** minutes before the start to send a 'Leave now' reminder (0 = off) */
+  leave_now_minutes?: number;
 }
 
 export interface Habit {

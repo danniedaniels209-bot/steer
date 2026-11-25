@@ -313,6 +313,16 @@ async def tasks_update(task_id: str, body: TaskPatch, s: AsyncSession = Depends(
     return t.to_dict()
 
 
+@router.delete("/tasks/{task_id}")
+async def tasks_delete(task_id: str, s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
+    """Remove a task from the user's lists (kept as cancelled, so the AI's history still makes sense)."""
+    t = await tasks.cancel_task(s, user, task_id)
+    if t is None:
+        raise HTTPException(404, "task not found")
+    await s.commit()
+    return t.to_dict()
+
+
 @router.post("/tasks/{task_id}/complete")
 async def tasks_complete(task_id: str, s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
     t = await tasks.complete_task(s, user, task_id)

@@ -156,7 +156,6 @@ export default function StockScreen() {
         <PillTray
           items={[
             { label: 'Stock in', onPress: openStockIn },
-            { label: 'Scan barcode', disabled: true, onPress: () => {} },
           ]}
         />
       </TipTarget>

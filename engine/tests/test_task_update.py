@@ -28,3 +28,16 @@ async def test_cannot_change_someone_elses_task(client):
     finally:
         client.headers["X-User-Id"] = owner
     assert (await client.patch(f"/v1/tasks/{t['id']}", json={"title": "  "})).status_code in (400, 422)
+
+
+@pytest.mark.asyncio
+async def test_delete_hides_a_task_and_only_for_its_owner(client):
+    t = (await client.post("/v1/tasks", json={"title": "Old idea"})).json()
+    owner = client.headers["X-User-Id"]
+    client.headers["X-User-Id"] = "someone-else"
+    try:
+        assert (await client.delete(f"/v1/tasks/{t['id']}")).status_code == 404
+    finally:
+        client.headers["X-User-Id"] = owner
+    assert (await client.delete(f"/v1/tasks/{t['id']}")).json()["status"] == "cancelled"
+    assert t["id"] not in [x["id"] for x in (await client.get("/v1/tasks")).json()]

@@ -93,7 +93,6 @@ export default function ShopToolsScreen() {
         items={[
           { label: 'Open shift', onPress: openShift },
           { label: 'Close shift', onPress: closeShift },
-          { label: 'Count cash', disabled: true, onPress: () => {} },
           { label: 'End-of-day report', onPress: () => router.navigate('/shop/reports' as never) },
         ]}
       />

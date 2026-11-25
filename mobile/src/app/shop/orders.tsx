@@ -1,4 +1,5 @@
 // matches screens-final/S89-Catalogue-orders.jpg
+import { Linking } from 'react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CatalogOrder } from '@/api/shop';
 import {
@@ -175,7 +176,10 @@ export default function CatalogueOrdersScreen() {
         title="Customer contact"
         items={[
           { label: 'Reply in chat', onPress: handleReply },
-          { label: 'Send SMS', disabled: true, onPress: () => {} },
+          ...(selected?.customer_phone ? [{ label: 'Send SMS', onPress: () => {
+            const text = `Hello ${selected.customer_name || ''}, about your order ${selected.order_number || ''}: `.replace(/\s+/g, ' ');
+            void Linking.openURL(`sms:${selected.customer_phone}?body=${encodeURIComponent(text)}`).catch(() => o.toast('No SMS app found on this phone'));
+          } }] : []),
           { label: 'Cancel order', onPress: handleCancel },
         ]}
       />

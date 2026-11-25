@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Linking, Share, Text, View } from 'react-native';
 import type { ShopSale } from '@/api/shop';
 import {
   AgCard,
@@ -179,7 +179,12 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
         title="Receipt actions"
         items={[
           { label: 'Share receipt', onPress: handleShare },
-          { label: 'Send by SMS', disabled: true, onPress: () => {} },
+          { label: 'Send by SMS', onPress: () => {
+            if (!sale) { o.toast('No receipt to send'); return; }
+            const text = `Receipt ${sale.sale_number || sale.id}
+Total: ${formatNairaCents(sale.total_cents ?? 0)}`;
+            void Linking.openURL(`sms:?body=${encodeURIComponent(text)}`).catch(() => o.toast('No SMS app found on this phone'));
+          } },
           { label: 'Return items', onPress: () => router.navigate('/shop/returns' as never) },
           { label: 'Refund', onPress: handleRefund },
         ]}

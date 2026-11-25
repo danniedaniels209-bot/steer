@@ -235,7 +235,6 @@ export default function ProductDetailScreen() {
         title="More"
         items={[
           { label: 'Draft promo card', onPress: () => void handlePromo() },
-          { label: 'Print price and barcode label', disabled: true, onPress: () => {} },
         ]}
       />
     </AgScreen>

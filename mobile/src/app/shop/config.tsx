@@ -171,7 +171,6 @@ export default function ShopConfigScreen() {
 
       <PillTray
         items={[
-          { label: 'Import products CSV', disabled: true, onPress: () => {} },
           {
             label: 'Export catalog CSV',
             onPress: async () => {

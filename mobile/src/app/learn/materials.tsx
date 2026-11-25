@@ -104,7 +104,6 @@ export default function LearningMaterialsScreen() {
             items={[
               { label: 'Practice', onPress: () => router.navigate('/learn/review' as never) },
               { label: 'Share', onPress: () => router.navigate('/learn/share' as never) },
-              { label: 'Export PDF', disabled: true, onPress: () => {} },
               { label: 'Make quiz', onPress: () => router.navigate('/learn/material/new' as never) },
             ]}
           />

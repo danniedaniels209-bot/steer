@@ -1,6 +1,7 @@
 // matches screens-final/S15-Event-detail.jpg
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import {
   AgCard,
   AgRow,
@@ -13,6 +14,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { DatePick, toLocalIso } from '@/ui/DatePick';
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -25,7 +27,7 @@ export default function EventDetailScreen() {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [location, setLocation] = useState('');
-  const [remindBefore, setRemindBefore] = useState(false);
+  const [remind, setRemind] = useState(15);  // minutes before; 0 = no reminder (server default is 15)
 
   useEffect(() => {
     if (!existing || !id) return;
@@ -35,8 +37,10 @@ export default function EventDetailScreen() {
       .then((ev) => {
         if (cancelled) return;
         setTitle(ev.title || '');
-        setStartsAt(ev.starts_at || '');
-        setEndsAt(ev.ends_at || '');
+        setStartsAt(ev.starts_at ? toLocalIso(new Date(ev.starts_at)) : '');  // the user's own time, not UTC
+        setEndsAt(ev.ends_at ? toLocalIso(new Date(ev.ends_at)) : '');
+        const lead = (ev as { leave_now_minutes?: number }).leave_now_minutes;
+        if (typeof lead === 'number') setRemind(lead);
         setAllDay(Boolean(ev.all_day));
         if (ev.location) setLocation(ev.location);
       })
@@ -89,10 +93,14 @@ export default function EventDetailScreen() {
     const s = startsAt.trim();
     const e = endsAt.trim();
     if (!t || !s || !e) {
-      o.toast('Enter title, start and end time');
+      o.toast(!t ? 'Enter a title' : 'Choose when it starts and ends');
       return;
     }
-    const body = { title: t, starts_at: s, ends_at: e, all_day: allDay, location: location || undefined };
+    if (new Date(e).getTime() <= new Date(s).getTime()) {
+      o.toast('The end must be after the start');
+      return;
+    }
+    const body = { title: t, starts_at: s, ends_at: e, all_day: allDay, location: location || undefined, leave_now_minutes: remind };
     try {
       if (existing && id) await plan.updateEvent(id, body);
       else await plan.createEvent(body);
@@ -124,10 +132,20 @@ export default function EventDetailScreen() {
             rightIcon: 'target',
             onPress: () => setAllDay((v) => !v),
           },
-          { name: 'starts_at', label: 'Starts', placeholder: 'Choose date and time', value: startsAt, onChangeText: setStartsAt },
-          { name: 'ends_at', label: 'Ends', placeholder: 'Choose date and time', value: endsAt, onChangeText: setEndsAt },
         ]}
       />
+
+      <AgCard title="When">
+        <View style={{ gap: 10 }}>
+          <DatePick label="Starts" value={startsAt} withTime={!allDay} placeholder="Starts: choose a day and time" onChange={(v) => {
+            setStartsAt(v);
+            // keep the end after the start: an hour later by default
+            const st = new Date(v).getTime();
+            if (v && (!endsAt || new Date(endsAt).getTime() <= st)) setEndsAt(toLocalIso(new Date(st + 3600_000)));
+          }} />
+          <DatePick label="Ends" value={endsAt} withTime={!allDay} placeholder="Ends: choose a day and time" onChange={setEndsAt} />
+        </View>
+      </AgCard>
 
       <AgCard title="Location">
         <AgRow first icon="pin" title="Place" sub={location || 'Enter address'} chev onPress={setPlace} />
@@ -136,11 +154,10 @@ export default function EventDetailScreen() {
 
 
       <PillTray
-        title="Reminders"
-        items={[
-          { label: 'Before event', selected: remindBefore, onPress: () => setRemindBefore((v) => !v) },
-          { label: 'Custom alarm', disabled: true, onPress: () => {} },
-        ]}
+        title="Remind me"
+        items={[[0, 'Off'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before']].map(([m, l]) => ({
+          label: String(l), selected: remind === m, onPress: () => setRemind(Number(m)),
+        }))}
       />
 
       <PillTray items={[{ label: 'Delete event', onPress: handleDelete }]} />
