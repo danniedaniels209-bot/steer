@@ -14,13 +14,14 @@ import {
 } from '@/lib/ag-ui';
 import { SmallButton, ago } from '@/ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { pickAndUploadFiles, uploadSummary } from '@/features/files/upload';
 
-const FILTERS = ['All', 'Decks', 'Quizzes', 'Worksheets', 'Lesson plans'] as const;
 
 export default function LearningMaterialsScreen() {
   const { make, learn } = useSteerApis();
   const o = useOverlay();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const [reload, setReload] = useState(0);
+  const [uploading, setUploading] = useState(false);
   const [docs, setDocs] = useState<LibraryDocument[]>([]);
 
   useEffect(() => {
@@ -34,7 +35,28 @@ export default function LearningMaterialsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [make]);
+  }, [make, reload]);
+
+  const upload = async () => {
+    if (uploading) return;
+    setUploading(true);
+    try {
+      const r = await pickAndUploadFiles();
+      if (r) { o.toast(uploadSummary(r)); setReload((n) => n + 1); }
+    } catch (e) {
+      o.toast(describeDataError(e).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const addMaterial = () => o.sheet('Add material', (close) => (
+    <AgCard>
+      <AgRow first icon="upload" title="Upload files" sub="PDF, Word, PowerPoint, text or photos. You can pick several." chev
+        onPress={() => { close(); void upload(); }} />
+      <AgRow icon="pen" title="Write notes" sub="Type or paste your own notes" chev
+        onPress={() => { close(); router.navigate('/learn/material/new' as never); }} />
+    </AgCard>
+  ));
 
   const makeQuizFromDoc = async (docId: string, title?: string) => {
     try {
@@ -55,16 +77,14 @@ export default function LearningMaterialsScreen() {
       bg="learn-auditorium-mist"
       backTo="/learn"
       headline={['Learning', 'materials.']}
-      ctaLabel="Create new material"
-      onCtaPress={() => router.navigate('/learn/material/new' as never)}
+      ctaLabel={uploading ? 'Uploading…' : 'Add material'}
+      onCtaPress={addMaterial}
     >
-      <PillTray
-        items={FILTERS.map((f) => ({
-          label: f,
-          selected: filter === f,
-          onPress: () => setFilter(f),
-        }))}
-      />
+      <AgCard>
+        <AgRow first icon="upload" title={uploading ? 'Uploading your files…' : 'Upload files'}
+          sub="PDF, Word, PowerPoint, text or photos. STEER reads them so you can make quizzes and flashcards."
+          chev onPress={() => void upload()} />
+      </AgCard>
 
       {docs.length > 0 ? (
         docs.map((d) => (
@@ -95,16 +115,16 @@ export default function LearningMaterialsScreen() {
               first
               icon="layers"
               title="No learning materials yet"
-              sub="Add your first study notes, like 'WAEC Biology Chapter 3 - Cell Division'."
-              right={<SmallButton label="Add material" tone="dark" onPress={() => router.navigate('/learn/material/new' as never)} />}
-              onPress={() => router.navigate('/learn/material/new' as never)}
+              sub="Upload a PDF or Word file, or write notes, like 'WAEC Biology Chapter 3 - Cell Division'."
+              right={<SmallButton label="Add material" tone="dark" onPress={addMaterial} />}
+              onPress={addMaterial}
             />
           </AgCard>
           <PillTray
             items={[
               { label: 'Practice', onPress: () => router.navigate('/learn/review' as never) },
               { label: 'Share', onPress: () => router.navigate('/learn/share' as never) },
-              { label: 'Make quiz', onPress: () => router.navigate('/learn/material/new' as never) },
+              { label: 'Make quiz', onPress: addMaterial },
             ]}
           />
         </View>

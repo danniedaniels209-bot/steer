@@ -8,10 +8,12 @@ import {
   FormSheetBody,
   PillTray,
   SearchPill,
+  describeDataError,
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
 import { SmallButton, TipTarget, ago } from '@/ui';
+import { pickAndUploadFiles, uploadSummary } from '@/features/files/upload';
 
 const TYPES = ['PDF', 'Notes', 'Invoices', 'Worksheets', 'Web'] as const;
 
@@ -42,8 +44,23 @@ export function DocsLibraryView() {
 
   const selected = docs[0] ?? null;
 
-  const openUpload = () => {
-    o.sheet('Add document', (close) => (
+  const uploadFiles = async () => {
+    try {
+      const r = await pickAndUploadFiles();
+      if (r) { o.toast(uploadSummary(r)); await load(query); }
+    } catch (e) {
+      o.toast(describeDataError(e).message);
+    }
+  };
+  const openUpload = () => o.sheet('Add document', (close) => (
+    <AgCard>
+      <AgRow first icon="upload" title="Upload files" sub="PDF, Word, PowerPoint, spreadsheets, text or photos" chev
+        onPress={() => { close(); void uploadFiles(); }} />
+      <AgRow icon="pen" title="Write a note" sub="Type or paste text" chev onPress={() => { close(); openWrite(); }} />
+    </AgCard>
+  ));
+  const openWrite = () => {
+    o.sheet('Write a note', (close) => (
       <FormSheetBody
         close={close}
         submitLabel="Save document"

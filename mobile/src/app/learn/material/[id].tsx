@@ -75,9 +75,12 @@ export default function LearningMaterialEditorScreen() {
       return;
     }
     try {
+      // the server builds questions from subject + notes (it has no "topic" field, so that was dropped and the
+      // material's own text was never sent: quizzes came out generic)
       const q = await learn.createQuiz({
         title: t,
-        topic: subject.trim() || t,
+        subject: subject.trim() || undefined,
+        notes: items.join('\n\n').trim() || undefined,
         num_questions: 5,
       });
       if (q.id) router.navigate(`/learn/quiz/${encodeURIComponent(q.id)}` as never);
