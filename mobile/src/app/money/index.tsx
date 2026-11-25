@@ -13,6 +13,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { friendlyValue } from '@/ui/DatePick';
 
 export default function MoneyRootScreen() {
   const { money } = useSteerApis();
@@ -138,7 +139,7 @@ export default function MoneyRootScreen() {
           onPress={() => o.sheet('Recent transactions', () => <AgCard>
             {expenses.length ? expenses.slice(0, 8).map((tx, index) => <AgRow key={tx.id}
               first={index === 0} icon="receipt" title={tx.merchant || tx.category || 'Transaction'}
-              sub={`${tx.category || 'General'} · ${tx.spent_at || tx.created_at || 'No date'}`}
+              sub={`${tx.category || 'General'} · ${friendlyValue(tx.spent_at || tx.created_at, false) || 'No date'}`}
               value={formatNairaCents(tx.amount_cents ?? Math.round((tx.amount ?? 0) * 100))} />)
               : <AgRow first icon="receipt" title={available.expenses ? 'No transactions yet' : 'Transactions unavailable right now'}
                 sub={available.expenses ? 'Add an expense or income to begin.' : 'Try again when STEER is connected.'} />}

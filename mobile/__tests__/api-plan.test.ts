@@ -77,7 +77,7 @@ test('manages trips, schedules, opportunities and re-exports pure dayplan model 
 });
 
 test('task priority words become the 1-3 the engine accepts (a word was refused)', () => {
-  expect([taskPriority('low'), taskPriority('medium'), taskPriority('high'), taskPriority('urgent'), taskPriority(7), taskPriority(undefined)]).toEqual([1, 2, 3, 3, 3, undefined]);
+  expect([taskPriority('low'), taskPriority('medium'), taskPriority('high'), taskPriority('urgent'), taskPriority(7), taskPriority(undefined)]).toEqual([3, 2, 1, 1, 3, undefined]);  // 1 is high on the server
 });
 
 test('free time asks for a real window (the engine requires start and end)', async () => {

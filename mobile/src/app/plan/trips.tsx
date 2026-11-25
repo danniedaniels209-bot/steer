@@ -14,6 +14,7 @@ import {
 import { SmallButton, call, dataOf, useEngine } from '@/ui';
 import { useReloadKey } from '@/ui/dataSignal';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { friendlyValue } from '@/ui/DatePick';
 
 type Stop = { id: string; title: string; category?: string; location?: string | null; starts_at?: string | null };
 type Pack = { id: string; name: string; category?: string; quantity?: number; packed?: boolean; reason?: string | null };
@@ -152,7 +153,7 @@ export default function TripsScreen() {
           title={trip?.title || trip?.destination || 'No trips planned yet'}
           sub={
             trip
-              ? `${trip.destination || 'Place'} · Departure ${trip.start_date || '—'} · Days left ${daysLeft}`
+              ? `${trip.destination || 'Place'} · Departure ${friendlyValue(trip.start_date, false) || 'not set'} · Days left ${daysLeft}`
               : "Plan a trip, like 'Abuja wholesale visit - 14 Dec'."
           }
           right={trip ? undefined : <SmallButton label="Plan a trip" tone="dark" onPress={openCreateTrip} />}

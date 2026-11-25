@@ -108,11 +108,17 @@ export interface OpportunityWatch {
 }
 
 /** Data layer for Area 4: Plan & Tasks (10 screens: N39, O-PLAN, S42, S15, S44, S45, N04, N05, N06, S47) with OfflineStore integration for tasks, calendar, habits, habit_logs, briefings. */
-/** The engine stores task priority as 1 (low) to 3 (high/urgent); words used by screens are mapped here. */
+/** The engine stores task priority as 1 (high/urgent), 2 (normal), 3 (low), the same as the AI's tasks_add tool;
+    words used by screens are mapped here. */
 export function taskPriority(p: CreateTaskInput['priority']): number | undefined {
   if (p == null) return undefined;
   if (typeof p === 'number') return Math.min(3, Math.max(1, Math.round(p)));
-  return p === 'low' ? 1 : p === 'medium' ? 2 : 3;
+  return p === 'low' ? 3 : p === 'medium' ? 2 : 1;
+}
+
+/** 1 -> 'high', 2 -> 'medium', 3 -> 'low' (for showing a saved task's priority). */
+export function priorityWord(n?: number | null): 'high' | 'medium' | 'low' | '' {
+  return n === 1 ? 'high' : n === 2 ? 'medium' : n === 3 ? 'low' : '';
 }
 
 export class PlanApi {

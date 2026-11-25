@@ -15,6 +15,7 @@ import {
 } from '@/lib/ag-ui';
 import { useReloadKey } from '@/ui/dataSignal';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { friendlyValue } from '@/ui/DatePick';
 
 const FILTERS = ['New', 'Saved', 'Applied', 'Dismissed', 'All'] as const;
 
@@ -139,7 +140,7 @@ export default function OpportunitiesScreen() {
               first={idx === 0}
               icon="briefcase"
               title={item.title}
-              sub={[item.source ?? item.organization, item.deadline, matchPct(item) != null ? `Match ${matchPct(item)}%` : null]
+              sub={[item.source ?? item.organization, item.deadline ? `Deadline ${friendlyValue(item.deadline, false)}` : null, matchPct(item) != null ? `Match ${matchPct(item)}%` : null]
                 .filter(Boolean)
                 .join(' · ') || 'Match'}
               chev

@@ -16,6 +16,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { GoButton, SmallButton, TipTarget, color as C, font } from '@/ui';
+import { friendlyValue } from '@/ui/DatePick';
 
 export default function StockScreen() {
   const { shop } = useSteerApis();
@@ -209,7 +210,7 @@ export default function StockScreen() {
               first={idx === 0}
               icon="history"
               title={m.product_name || m.notes || m.movement_type || m.reason || m.kind || 'Movement'}
-              sub={[m.movement_type, m.notes, m.created_at || 'Recorded'].filter(Boolean).join(' · ')}
+              sub={[m.movement_type, m.notes, friendlyValue(m.created_at, true) || 'Recorded'].filter(Boolean).join(' · ')}
               value={String(m.qty_delta ?? m.delta ?? m.qty ?? 0)}
             />
           )}

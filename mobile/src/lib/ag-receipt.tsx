@@ -15,6 +15,7 @@ import {
 } from '@/lib/ag-ui';
 import { color as C, font } from '@/ui';
 import { CountText, PrintIn, haptic } from '@/ui/Animations';
+import { friendlyValue } from '@/ui/DatePick';
 
 export function ReceiptView({ saleId }: { saleId?: string }) {
   const { shop } = useSteerApis();
@@ -128,7 +129,7 @@ export function ReceiptView({ saleId }: { saleId?: string }) {
           title="Receipt"
           sub={
             sale
-              ? `Sale reference ${sale.sale_number || sale.id} · Date ${sale.created_at || '—'} · Cashier ${sale.cashier_name || '—'} · Status ${sale.status || 'Completed'}`
+              ? `Sale reference ${sale.sale_number || sale.id} · Date ${friendlyValue(sale.created_at, true) || '—'} · Cashier ${sale.cashier_name || '—'} · Status ${sale.status || 'Completed'}`
               : 'Sale reference — · Date — · Cashier — · Status —'
           }
         />

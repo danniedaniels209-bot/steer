@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { SmallButton, color as C, font } from '@/ui';
+import { friendlyValue } from '@/ui/DatePick';
 
 const VIEWS = ['Day', 'Week', 'Month'] as const;
 
@@ -106,7 +107,7 @@ export default function CalendarScreen() {
               first={idx === 0}
               icon="cal"
               title={ev.title}
-              sub={[ev.starts_at, ev.location].filter(Boolean).join(' · ')}
+              sub={[friendlyValue(ev.starts_at, true), ev.location].filter(Boolean).join(' · ')}
               chev
               onPress={() => router.navigate(`/plan/event/${encodeURIComponent(ev.id)}` as never)}
             />

@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { friendlyValue } from '@/ui/DatePick';
 
 export default function ExamPlanScreen() {
   const { learn } = useSteerApis();
@@ -86,7 +87,7 @@ export default function ExamPlanScreen() {
               first={idx === 0}
               icon="cal"
               title={p.exam_name || 'Revision plan'}
-              sub={`${p.exam_date || '—'} · ${p.daily_minutes ? `${p.daily_minutes} min/day` : 'Active'}`}
+              sub={`${friendlyValue(p.exam_date, false) || 'No date'} · ${p.daily_minutes ? `${p.daily_minutes} min/day` : 'Active'}`}
             />
           ))
         ) : (

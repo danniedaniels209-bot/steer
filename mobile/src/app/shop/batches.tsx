@@ -11,6 +11,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { friendlyValue } from '@/ui/DatePick';
 
 export default function BatchesScreen() {
   const { shop } = useSteerApis();
@@ -109,7 +110,7 @@ export default function BatchesScreen() {
               first={idx === 0}
               icon="box"
               title={b.product_name || b.product_id}
-              sub={`Lot ${b.batch_code || '—'} · Expiry ${b.expires_at || '—'}`}
+              sub={`Lot ${b.batch_code || '—'} · Expiry ${friendlyValue(b.expires_at, false) || 'not set'}`}
               value={`${b.qty_remaining ?? b.qty ?? 0} remaining`}
             />
           ))

@@ -14,6 +14,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { friendlyValue } from '@/ui/DatePick';
 
 export default function LearningGoalScreen() {
   const { learn } = useSteerApis();
@@ -130,7 +131,7 @@ export default function LearningGoalScreen() {
           first
           icon="target"
           title={goal?.goal || goal?.title || 'Study goal'}
-          sub={`Deadline ${goal?.deadline ? String(goal.deadline).slice(0, 10) : '—'} · Pace ${goal?.target_daily_minutes ? `${goal.target_daily_minutes} min/day` : (prog?.pace || '—')} · Days left ${daysLeft}`}
+          sub={`Deadline ${goal?.deadline ? friendlyValue(String(goal.deadline), false) : 'not set'} · Pace ${goal?.target_daily_minutes ? `${goal.target_daily_minutes} min/day` : (prog?.pace || '—')} · Days left ${daysLeft}`}
           onPress={openCreateGoal}
         />
       </AgCard>

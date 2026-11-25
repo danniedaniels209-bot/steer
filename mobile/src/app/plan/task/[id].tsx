@@ -13,6 +13,9 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { reportLoadError } from '@/features/loadproblem/LoadProblem';
+import { priorityWord } from '@/api/plan';
+import { call } from '@/ui';
+import { DatePick, toLocalIso } from '@/ui/DatePick';
 
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;
 
@@ -24,8 +27,8 @@ export default function TaskDetailScreen() {
 
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [dueTime, setDueTime] = useState('');
+  const [due, setDue] = useState('');  // local time with zone, from the picker
+  const [saved, setSaved] = useState<{ title: string; notes: string; due: string; priority: string } | null>(null);
   const [priority, setPriority] = useState<'' | 'low' | 'medium' | 'high' | 'urgent'>('');
 
   useEffect(() => {
@@ -35,13 +38,13 @@ export default function TaskDetailScreen() {
       .getTask(id)
       .then((t) => {
         if (cancelled || !t) return;
+        const d = t.due_at ? toLocalIso(new Date(t.due_at)) : '';  // shown in the user's own time, not UTC
+        const pr = priorityWord(t.priority);
         setTitle(t.title || '');
         setNotes(t.notes || '');
-        if (t.due_at) {
-          const [d, tm] = t.due_at.split('T');
-          if (d) setDueDate(d);
-          if (tm) setDueTime(tm.slice(0, 5));
-        }
+        setDue(d);
+        setPriority(pr);
+        setSaved({ title: t.title || '', notes: t.notes || '', due: d, priority: pr });
       })
       .catch(reportLoadError);
     return () => {
@@ -50,20 +53,49 @@ export default function TaskDetailScreen() {
   }, [existing, id, plan]);
 
   const addSubtask = () => {
-    o.sheet('Add subtask', (close) => (
+    o.sheet('Add another task', (close) => (
       <FormSheetBody
         close={close}
-        submitLabel="Add subtask"
-        fields={[{ name: 'title', label: 'Subtask', required: true, placeholder: 'Enter subtask title' }]}
+        submitLabel="Add task"
+        fields={[{ name: 'title', label: 'Task', required: true, placeholder: 'What else needs doing?' }]}
         onSubmit={async (vals) => {
           await plan.createTask({ title: (vals.title ?? '').trim() });
-          o.toast('Subtask added');
+          o.toast('Task added');
         }}
       />
     ));
   };
 
+  const changed = !!saved && (saved.title !== title || saved.notes !== notes || saved.due !== due || saved.priority !== priority);
+  const markDone = async () => {
+    if (!id) return;
+    try {
+      await plan.completeTask(id);
+      o.toast('Task completed');
+      router.navigate('/tasks' as never);
+    } catch (e) {
+      o.toast(describeDataError(e).message);
+    }
+  };
+  const saveChanges = async () => {
+    if (!id || !title.trim()) { o.toast('Enter a task title'); return; }
+    try {
+      await call((api) => api.request(`/v1/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: {
+        title: title.trim(), notes: notes.trim() || null, due_at: due || null,
+        ...(priority ? { priority: priority === 'low' ? 3 : priority === 'medium' ? 2 : 1 } : {}),
+      } }));
+      setSaved({ title: title.trim(), notes: notes.trim(), due, priority });
+      o.toast('Changes saved');
+    } catch (e) {
+      o.toast((e as Error).message);
+    }
+  };
+
   const handlePrimary = async () => {
+    if (existing && id && changed) {
+      await saveChanges();
+      return;
+    }
     if (existing && id) {
       try {
         await plan.completeTask(id);
@@ -79,7 +111,7 @@ export default function TaskDetailScreen() {
       o.toast('Enter a task title');
       return;
     }
-    const due_at = dueDate.trim() ? `${dueDate.trim()}T${dueTime.trim() || '09:00'}` : undefined;
+    const due_at = due || undefined;
     try {
       await plan.createTask({
         title: t,
@@ -99,7 +131,7 @@ export default function TaskDetailScreen() {
       bg="learn-pages-wave"
       backTo="/tasks"
       headline={['Task', 'details.']}
-      ctaLabel={existing ? 'Mark task as done' : 'Save task'}
+      ctaLabel={existing ? (changed ? 'Save changes' : 'Mark task as done') : 'Save task'}
       onCtaPress={() => void handlePrimary()}
     >
       <FieldsCard
@@ -108,10 +140,12 @@ export default function TaskDetailScreen() {
         fields={[
           { name: 'title', label: 'Title', placeholder: 'Task', value: title, onChangeText: setTitle },
           { name: 'notes', label: 'Notes', placeholder: 'Write notes or add a link', value: notes, onChangeText: setNotes },
-          { name: 'due_date', label: 'Due date', placeholder: 'Choose date', value: dueDate, onChangeText: setDueDate, rightIcon: 'cal' },
-          { name: 'due_time', label: 'Due time', placeholder: 'Choose time', value: dueTime, onChangeText: setDueTime, rightIcon: 'clock' },
         ]}
       />
+
+      <AgCard title="When">
+        <DatePick value={due} onChange={setDue} withTime label="Due" placeholder="No due time (tap to choose)" />
+      </AgCard>
 
       <PillTray
         title="Priority"
@@ -125,8 +159,9 @@ export default function TaskDetailScreen() {
         })}
       />
 
-      <AgCard title="Subtasks">
-        <AgRow first icon="plus" title="Add subtask" chev onPress={addSubtask} />
+      <AgCard title="More">
+        {existing && changed ? <AgRow first icon="check" title="Mark as done" sub="Your unsaved changes are dropped" onPress={() => void markDone()} /> : null}
+        <AgRow first={!(existing && changed)} icon="plus" title="Add another task" chev onPress={addSubtask} />
       </AgCard>
 
       <PillTray
