@@ -1246,6 +1246,9 @@ export function AIKeysScreen() {
       <BackTitle title="AI keys" sub="Connect and manage your own provider keys." backTo="/me/ai" />
       <Page>
         <LoadNote loads={[keys]} reload={keys.reload} />
+        <RowCard icon="clip" title="Paste your .env" sub="Add every AI and web search key at once. Each goes to the right place." onPress={() => o.sheet('Paste your .env', (close) => (
+          <ImportKeysBody existing={list} onDone={(msg) => { close(); keys.reload(); o.toast(msg); }} />
+        ))} />
         {keys.state === 'ok' && list.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add a key from NVIDIA, Groq, OpenRouter, OpenAI, Gemini or another provider." onPress={openAdd} /> : null}
         {list.map((k) => (
           <Glass key={k.id} strong radius={22} style={{ padding: 16, marginTop: 10 }}>
@@ -1290,6 +1293,96 @@ type NewKey = { provider: string; secret: string; label: string; base_url?: stri
 /** Every key in a pasted block: commas, spaces or new lines separate them (the .env style "key1,key2,key3"). */
 export function splitKeys(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((k) => k.trim().replace(/^["']|["']$/g, '')).filter((k) => k.length >= 8))];
+}
+
+/** Sorts a pasted .env (or any mix of keys) into providers. Only recognised AI / search keys are kept;
+    every other line (server passwords, tokens, database settings) is ignored and never sent anywhere. */
+export type SortedKeys = { ai: Record<string, string[]>; tavily: string[]; ignored: number };
+const NAME_TO_PROVIDER: [RegExp, string][] = [
+  [/(^|_)(NIM|NVIDIA)(_API)?_KEYS?$/, 'nim'], [/(^|_)OPENROUTER(_API)?_KEYS?$/, 'openrouter'], [/(^|_)GROQ(_API)?_KEYS?$/, 'groq'],
+  [/(^|_)OPENAI(_API)?_KEYS?$/, 'openai'], [/(^|_)(GEMINI|GOOGLE_AI|GOOGLE_GENAI)(_API)?_KEYS?$/, 'gemini'], [/(^|_)(XAI|GROK)(_API)?_KEYS?$/, 'xai'],
+  [/(^|_)MISTRAL(_API)?_KEYS?$/, 'mistral'], [/(^|_)DEEPSEEK(_API)?_KEYS?$/, 'deepseek'], [/(^|_)TAVILY(_API)?_KEYS?$/, 'tavily'],
+];
+const PREFIX_TO_PROVIDER: [RegExp, string][] = [
+  [/^nvapi-/, 'nim'], [/^sk-or-/, 'openrouter'], [/^gsk_/, 'groq'], [/^tvly-/, 'tavily'], [/^xai-/, 'xai'], [/^AIza/, 'gemini'], [/^sk-(proj-)?[A-Za-z0-9_-]{20,}$/, 'openai'],
+];
+export function sortPastedKeys(text: string): SortedKeys {
+  const out: SortedKeys = { ai: {}, tavily: [], ignored: 0 };
+  const add = (provider: string, key: string) => {
+    if (provider === 'tavily') { if (!out.tavily.includes(key)) out.tavily.push(key); return; }
+    const list = (out.ai[provider] ??= []);
+    if (!list.includes(key)) list.push(key);
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const named = line.match(/^(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*(.*)$/);
+    if (named) {
+      const provider = NAME_TO_PROVIDER.find(([re]) => re.test(named[1]!.toUpperCase()))?.[1];
+      if (!provider) { out.ignored++; continue; }
+      splitKeys(named[2]!).forEach((k) => add(provider, k));
+      continue;
+    }
+    for (const k of splitKeys(line)) {
+      const provider = PREFIX_TO_PROVIDER.find(([re]) => re.test(k))?.[1];
+      if (provider) add(provider, k); else out.ignored++;
+    }
+  }
+  return out;
+}
+
+/** Paste a whole .env: every recognised key goes to the right provider in one go. Raw text is never shown. */
+function ImportKeysBody({ existing, onDone }: { existing: PKey[]; onDone: (msg: string) => void }) {
+  const o = useOverlay();
+  const [found, setFound] = useState<SortedKeys | null>(null);
+  const [busy, setBusy] = useState(false);
+  const have = new Set(existing.map((k) => `${k.provider}:${k.last4}`));
+  const fresh = (provider: string, keys: string[]) => keys.filter((k) => !have.has(`${provider}:${k.slice(-4)}`));
+  const providers = found ? Object.keys(found.ai).filter((p) => found.ai[p]!.length) : [];
+  const total = found ? providers.reduce((n, p) => n + fresh(p, found.ai[p]!).length, 0) + (found.tavily.length ? 1 : 0) : 0;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={type.body}>Copy your whole .env file (or just the key lines) and tap Paste. STEER keeps only AI and web search keys and puts each one in the right place. Everything else is ignored and never sent.</Text>
+      <GoButton label={found ? 'Paste again' : 'Paste from clipboard'} onPress={async () => {
+        try {
+          const { getStringAsync } = await import('expo-clipboard');
+          const text = await getStringAsync();
+          if (!text.trim()) { o.toast('Nothing copied yet. Copy your .env text first.'); return; }
+          setFound(sortPastedKeys(text));
+        } catch { o.toast('Could not read what you copied.'); }
+      }} />
+      {found ? (
+        <View style={{ gap: 6 }}>
+          {providers.map((p) => {
+            const all = found.ai[p]!; const add = fresh(p, all);
+            return <Text key={p} style={type.rowTitle}>{`${providerName(p)}: ${all.length} key${all.length === 1 ? '' : 's'} (${all.map((k) => '•••• ' + k.slice(-4)).join(', ')})${add.length < all.length ? ` · ${all.length - add.length} already added` : ''}`}</Text>;
+          })}
+          {found.tavily.length ? <Text style={type.rowTitle}>{`Web search (Tavily): •••• ${found.tavily[0]!.slice(-4)}${found.tavily.length > 1 ? ` (first of ${found.tavily.length})` : ''}`}</Text> : null}
+          {!providers.length && !found.tavily.length ? <Text style={type.rowTitle}>No AI or web search keys found in what you copied.</Text> : null}
+          {found.ignored ? <Text style={type.rowSub}>{`${found.ignored} other line${found.ignored === 1 ? '' : 's'} ignored (not sent anywhere).`}</Text> : null}
+          <GoButton label={busy ? 'Adding…' : `Add all (${total})`} disabled={busy || !total} onPress={async () => {
+            setBusy(true);
+            let added = 0; const failed: string[] = [];
+            for (const p of providers) {
+              const keys = fresh(p, found.ai[p]!);
+              const start = existing.filter((k) => k.provider === p).length;
+              for (const [i, k] of keys.entries()) {
+                try { await call((api) => api.request('/v1/providers/keys', { method: 'POST', body: { provider: p, secret: k, label: `${providerName(p)} ${start + i + 1}` } })); added++; }
+                catch { failed.push(`${providerName(p)} •••• ${k.slice(-4)}`); }
+              }
+            }
+            if (found.tavily.length) {
+              try { await call((api) => api.request('/v1/search/keys/tavily', { method: 'PUT', body: { api_key: found.tavily[0], label: 'Tavily search', test: true } })); added++; }
+              catch { failed.push('Web search (Tavily)'); }
+            }
+            try { const { setStringAsync } = await import('expo-clipboard'); await setStringAsync(''); } catch { /* clearing is best effort */ }
+            setBusy(false);
+            onDone(failed.length ? `${added} added. Not added: ${failed.join(', ')}` : `${added} key${added === 1 ? '' : 's'} added. Copied text cleared.`);
+          }} />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** A "Paste" button that fills a field from the clipboard: no long-press, no typing. */
