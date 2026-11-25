@@ -113,10 +113,7 @@ export default function BatchesScreen() {
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="box" title="Product" sub="Lot — · Expiry —" value="0 remaining" />
-            <AgRow icon="clock" title="Expiry horizon" sub="Days left — · Thresholds" chev />
-          </>
+          <AgRow first icon="box" title="No batches yet" sub="Add batches with expiry dates to get a warning before stock expires." />
         )}
       </AgCard>
 

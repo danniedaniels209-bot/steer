@@ -133,9 +133,6 @@ export default function EventDetailScreen() {
         <AgRow icon="route" title="Check route and traffic" chev onPress={() => void checkRoute()} />
       </AgCard>
 
-      <AgCard title="Attendees">
-        <AgRow first icon="userc" title="Contact" sub="Invitation status —" chev />
-      </AgCard>
 
       <PillTray
         title="Reminders"

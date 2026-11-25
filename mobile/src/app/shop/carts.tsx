@@ -149,9 +149,8 @@ export default function HeldCartsScreen() {
           <AgRow
             first
             icon="cart"
-            title="Walk-in customer"
-            sub="0 items · Held —"
-            value={`${NAIRA}0`}
+            title="No held carts"
+            sub="Carts you put on hold at the till show here"
           />
         )}
       </AgCard>

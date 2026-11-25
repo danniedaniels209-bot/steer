@@ -160,8 +160,8 @@ export default function LearningGoalScreen() {
           <AgRow
             first
             icon="checkbox"
-            title="Task"
-            sub="Milestone —"
+            title="No tasks yet"
+            sub="Tasks from your goal plan show here"
             chev
             onPress={() => router.navigate('/tasks' as never)}
           />
@@ -185,8 +185,8 @@ export default function LearningGoalScreen() {
           <AgRow
             first
             icon="book"
-            title="Resource"
-            sub="Book, document, website or video · Captions —"
+            title="No resources yet"
+            sub="Add a book, document, website or video"
             chev
             onPress={() => router.navigate('/learn/materials' as never)}
           />
@@ -194,7 +194,7 @@ export default function LearningGoalScreen() {
         <AgRow
           icon="caption"
           title="Transcript"
-          sub="Timestamp — · Duration —"
+          sub="Turn a lecture or video into notes"
           chev
           onPress={() => router.navigate('/learn/student-helpers' as never)}
         />

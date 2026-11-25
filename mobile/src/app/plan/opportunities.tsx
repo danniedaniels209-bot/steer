@@ -146,10 +146,7 @@ export default function OpportunitiesScreen() {
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="briefcase" title="Opportunity" sub="Organization — · Source —" chev />
-            <AgRow icon="target" title="Status" sub="Deadline — · Match —" chev />
-          </>
+          <AgRow first icon="briefcase" title="No opportunities yet" sub="Ask STEER to watch for jobs, grants or scholarships that fit you." />
         )}
       </AgCard>
 

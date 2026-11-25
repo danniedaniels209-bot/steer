@@ -5,7 +5,6 @@ import {
   AgCard,
   AgRow,
   AgScreen,
-  NAIRA,
   PillTray,
   formatNairaCents,
   useOverlay,
@@ -148,9 +147,8 @@ export default function CatalogueOrdersScreen() {
           <AgRow
             first
             icon="bag"
-            title="Order"
-            sub="Reference — · Customer · 0 items · Pending"
-            value={`${NAIRA}0`}
+            title="No orders yet"
+            sub="Orders from your catalogue and customers show here"
           />
         )}
       </AgCard>
@@ -168,10 +166,7 @@ export default function CatalogueOrdersScreen() {
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="box" title="Line items" sub="Select an order to inspect items" chev />
-            <AgRow icon="pin" title="Delivery notes" sub="Address and contact details" chev />
-          </>
+          <AgRow first icon="box" title="Tap an order above" sub="Its items and delivery details show here." />
         )}
       </AgCard>
 

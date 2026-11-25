@@ -184,10 +184,7 @@ export default function GradebookScreen() {
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="userc" title="Student" sub="Attendance — · Average grade —" chev onPress={openLogEntry} />
-            <AgRow icon="tasks" title="Assignment scores" sub="No grades yet" chev onPress={openLogEntry} />
-          </>
+          <AgRow first icon="userc" title="No grades yet" sub="Tap to record a student's score." chev onPress={openLogEntry} />
         )}
       </AgCard>
 

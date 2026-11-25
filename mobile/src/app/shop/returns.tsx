@@ -5,7 +5,6 @@ import {
   AgCard,
   AgRow,
   AgScreen,
-  NAIRA,
   PillTray,
   SearchPill,
   formatNairaCents,
@@ -137,9 +136,8 @@ export default function ReturnsScreen() {
           <AgRow
             first
             icon="checkbox"
-            title="Item"
-            sub="Return quantity —"
-            value={`${NAIRA}0`}
+            title="Pick a sale first"
+            sub="Find the sale above, then choose what is coming back"
           />
         )}
       </AgCard>

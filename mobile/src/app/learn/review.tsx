@@ -125,7 +125,7 @@ export default function FlashcardReviewScreen() {
       />
 
       <AgCard title="Session summary">
-        <AgRow first icon="clock" title="Next interval" sub={nextInterval} chev />
+        <AgRow first icon="clock" title="Next interval" sub={nextInterval} />
         <AgRow
           icon="checkc"
           title="Cards mastered"

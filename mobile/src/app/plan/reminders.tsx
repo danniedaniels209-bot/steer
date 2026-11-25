@@ -70,7 +70,6 @@ export default function RemindersScreen() {
               icon="bell"
               title={s.title || s.name || s.id}
               sub={s.cron || s.next_run_at || 'Scheduled'}
-              chev
             />
           ))
         ) : (

@@ -100,8 +100,8 @@ export default function StocktakeScreen() {
         <AgRow
           first
           icon="tasks"
-          title="Active count"
-          sub="Reference — · Date — · 0 products counted"
+          title="Stock count"
+          sub={`${products.length} product${products.length === 1 ? '' : 's'} to count`}
         />
       </AgCard>
 

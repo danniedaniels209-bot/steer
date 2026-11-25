@@ -7,7 +7,6 @@ import {
   AgRow,
   AgScreen,
   FormSheetBody,
-  NAIRA,
   PillTray,
   describeDataError,
   formatNairaCents,
@@ -173,17 +172,7 @@ export default function SuppliersScreen() {
               />
             ))
           ) : (
-            <>
-              <AgRow
-                first
-                icon="tasks"
-                title="Purchase order"
-                sub="Reference — · Supplier · 0 items"
-                value={`${NAIRA}0`}
-              />
-              <AgRow icon="target" title="Status" sub="Draft / Submitted / Received" chev />
-              <AgRow icon="box" title="Receive stock" sub="Available on submitted orders" chev />
-            </>
+            <AgRow first icon="tasks" title="No purchase orders yet" sub="Draft one for a supplier when stock runs low." />
           )}
         </AgCard>
       ) : null}

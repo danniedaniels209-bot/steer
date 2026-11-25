@@ -219,7 +219,6 @@ export default function StockScreen() {
             icon="history"
             title="No movements"
             sub="Stock in, sales, adjustments and waste."
-            chev
           />}
         />
       </AgCard> : null}

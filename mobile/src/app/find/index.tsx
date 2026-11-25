@@ -180,7 +180,7 @@ export default function FindWebSearchScreen() {
         ) : searchError ? (
           <AgRow first icon="clip" title="No results" sub={searchError} />
         ) : (
-          <AgRow first icon="clip" title="Article" sub="Source — · Snippet —" value="Read article" />
+          <AgRow first icon="search" title="Search for articles" sub="Type a topic above to find articles and sources." />
         )}
       </AgCard>
 

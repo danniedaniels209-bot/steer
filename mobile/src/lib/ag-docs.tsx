@@ -148,7 +148,6 @@ export function DocsLibraryView() {
               right={<SmallButton label="Add document" tone="dark" onPress={openUpload} />}
               onPress={openUpload}
             />
-            <AgRow icon="percent" title="Licence and source" sub="Attribution —" chev />
           </>
         )}
       </AgCard>

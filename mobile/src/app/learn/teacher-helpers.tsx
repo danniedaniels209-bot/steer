@@ -97,8 +97,8 @@ export default function TeacherHelpersScreen() {
         <AgRow
           first
           icon="listcheck"
-          title="Criterion"
-          sub="Scoring level —"
+          title="Build a rubric"
+          sub="Criteria and scoring levels for marking"
           chev
           onPress={() => router.navigate('/tools/edu_marking_draft' as never)}
         />

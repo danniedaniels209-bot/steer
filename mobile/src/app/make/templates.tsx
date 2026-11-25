@@ -145,14 +145,10 @@ export default function TemplatesInvoicesScreen() {
               icon="doc"
               title={d.title || d.template_name || 'Document'}
               sub={d.created_at ? ago(d.created_at) : 'Saved'}
-              chev
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="doc" title="Invoice" sub="Client — · Issued — · Due —" value={`${NAIRA}0`} />
-            <AgRow icon="target" title="Status" sub="No invoices yet" chev />
-          </>
+          <AgRow first icon="doc" title="No invoices yet" sub="Make your first one with the button below." />
         )}
       </AgCard>
 

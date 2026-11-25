@@ -96,7 +96,6 @@ export default function TakeQuizScreen() {
           icon="help"
           title={current?.prompt || current?.question || 'Question prompt'}
           sub={current ? (opts ? 'Choose the best answer' : 'Type your answer below') : 'Passage or diagram'}
-          chev
         />
       </AgCard>
 

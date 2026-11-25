@@ -205,9 +205,6 @@ export default function SalePosScreen() {
         removeClippedSubviews={Platform.OS === 'android'} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshProducts} colors={[C.orange]} tintColor={C.orange} />}
         ListHeaderComponent={<View style={{ gap: 6 }}>
-      <AgCard>
-        <AgRow first icon="store" title="Register" sub="Shift —" />
-      </AgCard>
 
       <TipTarget
         tip={{

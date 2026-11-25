@@ -86,14 +86,10 @@ export default function ExamPlanScreen() {
               icon="cal"
               title={p.exam_name || 'Revision plan'}
               sub={`${p.exam_date || '—'} · ${p.daily_minutes ? `${p.daily_minutes} min/day` : 'Active'}`}
-              chev
             />
           ))
         ) : (
-          <>
-            <AgRow first icon="cal" title="Today" sub="Nothing scheduled" chev />
-            <AgRow icon="clock" title="Review slots" sub="Add from your plan" chev />
-          </>
+          <AgRow first icon="cal" title="No revision plan yet" sub="Tap the button below and STEER plans your revision up to the exam." />
         )}
       </AgCard>
 

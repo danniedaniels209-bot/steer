@@ -1,4 +1,5 @@
 // matches screens-final/S39-Share-QR.jpg
+import QRCode from 'react-native-qrcode-svg';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
@@ -68,8 +69,8 @@ export default function ShareQrScreen() {
         <AgRow
           first
           icon="key"
-          title={`Code ${codeVal || '—'}`}
-          sub="Generate a code to enable sharing."
+          title={codeVal ? `Code ${codeVal}` : 'No code yet'}
+          sub={codeVal ? 'Students type this in Learn → Join with a code' : 'Tap "Share link" below to make one'}
           right={
             <Pressable
               onPress={() => void copyCode()}
@@ -96,9 +97,9 @@ export default function ShareQrScreen() {
 
       <View style={{ alignItems: 'center' }}>
         <AgCard style={{ width: 136, alignItems: 'center', paddingVertical: 14 }}>
-          <AgIcon name="qr" size={44} />
+          {codeVal ? <QRCode value={shareUrl || codeVal} size={104} backgroundColor="transparent" /> : <AgIcon name="qr" size={44} />}
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 11.5, color: C.ink3, marginTop: 8 }}>
-            {codeVal || 'QR placeholder'}
+            {codeVal ? 'Scan to join' : 'QR code appears here'}
           </Text>
         </AgCard>
       </View>
@@ -108,8 +109,8 @@ export default function ShareQrScreen() {
           first
           icon="clip"
           title="Share link"
-          sub={shareUrl || (codeVal ? `/s/${codeVal}` : 'Link —')}
-          chev
+          sub={shareUrl || (codeVal ? `/s/${codeVal}` : 'No link yet')}
+          onPress={() => (codeVal ? void Share.share({ message: shareUrl || codeVal }) : o.toast('Make a share link first'))}
         />
       </AgCard>
 
