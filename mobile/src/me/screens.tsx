@@ -466,7 +466,8 @@ export function WebSearchScreen() {
         <SectionLabel>Key</SectionLabel>
         <Card style={{ paddingBottom: 14 }}>
           <Field label="Label" maxLength={80} value={label} onChange={setLabel} placeholder={cur?.label || 'Tavily search'} />
-          <Field label="Secret key" maxLength={200} value={secret} onChange={setSecret} placeholder={cur ? `${keyHint} (saved)` : 'Paste your key'} secure />
+          <Field label="Secret key" maxLength={200} value={secret} onChange={setSecret} placeholder={cur ? `${keyHint} (saved)` : 'Copy your key, then tap Paste'} secure
+            right={<PasteButton onPaste={(t) => setSecret(splitKeys(t)[0] ?? t)} />} />
           {cur ? <ToggleRow icon="search" title="Key active" sub="Turn off to fall back to STEER's shared free search." value={cur.enabled !== false} onChange={toggleEnabled} />
             : <Text style={[type.rowSub, { marginTop: 10 }]}>No key saved yet</Text>}
         </Card>
@@ -1217,11 +1218,14 @@ export function AIKeysScreen() {
   const list = dataOf(keys) ?? [];
   const [testingId, setTestingId] = useState<string | null>(null);
   const openAdd = () => o.sheet('Add AI provider key', (close) => (
-    <AddAIKeyBody onSubmit={async (body) => {
-      await call((api) => api.request('/v1/providers/keys', { method: 'POST', body }));
-      close();
-      keys.reload();
-      o.toast('AI key added');
+    <AddAIKeyBody onSubmit={async (bodies) => {
+      let added = 0;
+      try {
+        for (const body of bodies) { await call((api) => api.request('/v1/providers/keys', { method: 'POST', body })); added++; }
+      } finally {
+        keys.reload();
+        if (added) { close(); o.toast(added === 1 ? 'AI key added' : `${added} AI keys added`); }
+      }
     }} />
   ));
   const toggleKey = (k: PKey) => o.confirm({
@@ -1283,7 +1287,25 @@ export const providerName = (id: string) => AI_PROVIDERS.find(([p]) => p === id)
 
 type NewKey = { provider: string; secret: string; label: string; base_url?: string; models?: Record<string, string> };
 
-function AddAIKeyBody({ onSubmit }: { onSubmit: (body: NewKey) => Promise<void> }) {
+/** Every key in a pasted block: commas, spaces or new lines separate them (the .env style "key1,key2,key3"). */
+export function splitKeys(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((k) => k.trim().replace(/^["']|["']$/g, '')).filter((k) => k.length >= 8))];
+}
+
+/** A "Paste" button that fills a field from the clipboard: no long-press, no typing. */
+export function PasteButton({ onPaste }: { onPaste: (text: string) => void }) {
+  const o = useOverlay();
+  return <SmallButton label="Paste" icon="clip" onPress={async () => {
+    try {
+      const { getStringAsync } = await import('expo-clipboard');
+      const text = (await getStringAsync()).trim();
+      if (!text) { o.toast('Nothing copied yet. Copy the key first, then tap Paste.'); return; }
+      onPaste(text);
+    } catch { o.toast('Could not read what you copied. Long-press the box and choose Paste instead.'); }
+  }} />;
+}
+
+function AddAIKeyBody({ onSubmit }: { onSubmit: (bodies: NewKey[]) => Promise<void> }) {
   const o = useOverlay();
   const [provider, setProvider] = useState('nim');
   const [secret, setSecret] = useState('');
@@ -1294,6 +1316,7 @@ function AddAIKeyBody({ onSubmit }: { onSubmit: (body: NewKey) => Promise<void> 
   const [busy, setBusy] = useState(false);
   const custom = provider === 'custom';
   const hint = AI_PROVIDERS.find(([p]) => p === provider)?.[2];
+  const keys = splitKeys(secret);
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -1302,8 +1325,10 @@ function AddAIKeyBody({ onSubmit }: { onSubmit: (body: NewKey) => Promise<void> 
         ))}
       </View>
       {hint ? <Text style={type.rowSub}>{hint}</Text> : null}
-      <Field label="Label" maxLength={120} value={label} onChange={setLabel} placeholder={`e.g. ${providerName(provider)} key 1`} />
-      <Field label="Secret API key" maxLength={4096} value={secret} onChange={setSecret} placeholder="Paste the API key" secure />
+      <Field label="API key (one, or several separated by commas)" maxLength={20000} value={secret} onChange={setSecret} placeholder="Copy the key, then tap Paste" secure
+        right={<PasteButton onPaste={setSecret} />} />
+      {keys.length > 1 ? <Text style={type.rowSub}>{`${keys.length} keys found: ${keys.map((k) => '•••• ' + k.slice(-4)).join(', ')}. Each one is saved separately and STEER shares the work between them.`}</Text> : null}
+      <Field label="Label (optional)" maxLength={120} value={label} onChange={setLabel} placeholder={`${providerName(provider)}${keys.length > 1 ? ' 1, 2, 3…' : ' key'}`} />
       {custom ? (
         <>
           <Field label="Base URL" maxLength={500} value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" keyboard="url" auto="none" />
@@ -1311,18 +1336,20 @@ function AddAIKeyBody({ onSubmit }: { onSubmit: (body: NewKey) => Promise<void> 
           <Field label="Fast model (optional)" maxLength={200} value={fast} onChange={setFast} placeholder="A quicker, cheaper model" auto="none" />
         </>
       ) : null}
-      <GoButton label={busy ? 'Saving…' : 'Save AI key'} disabled={busy} onPress={async () => {
-        if (!secret.trim() || secret.trim().length < 8) { o.toast('Enter a valid provider API key'); return; }
-        const body: NewKey = { provider, secret: secret.trim(), label: label.trim() };
+      <GoButton label={busy ? 'Saving…' : keys.length > 1 ? `Save ${keys.length} AI keys` : 'Save AI key'} disabled={busy} onPress={async () => {
+        if (!keys.length) { o.toast('Paste a valid API key first'); return; }
+        const base = label.trim() || providerName(provider);
+        const extra: Partial<NewKey> = {};
         if (custom) {
           const url = baseUrl.trim().replace(/\/+$/, '');
           if (!/^https:\/\/[^\s/?#]+\.[^\s/?#]+(\/[^\s?#]*)?$/.test(url)) { o.toast('Enter the full https:// address, for example https://api.example.com/v1'); return; }
           if (!smart.trim()) { o.toast('Enter the main model name'); return; }
-          body.base_url = url;
-          body.models = { smart: smart.trim(), fast: fast.trim() || smart.trim() };
+          extra.base_url = url;
+          extra.models = { smart: smart.trim(), fast: fast.trim() || smart.trim() };
         }
+        const bodies = keys.map((k, i) => ({ provider, secret: k, label: keys.length > 1 ? `${base} ${i + 1}` : base, ...extra }));
         setBusy(true);
-        try { await onSubmit(body); }
+        try { await onSubmit(bodies); }
         catch (e) { o.toast((e as Error).message); }
         finally { setBusy(false); }
       }} />

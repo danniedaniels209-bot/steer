@@ -1,7 +1,7 @@
 /* Sheets that slide up, the exact-content confirm (nothing leaves STEER without it), and short toasts.
    Wrap the app in <OverlayProvider>; screens call useOverlay(). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './Glass';
 import { GoButton } from './GoButton';
@@ -59,23 +59,39 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Height of the on-screen keyboard (0 when hidden). Measured directly: KeyboardAvoidingView is unreliable inside
+    Android modals, especially on edge-to-edge phones, where it let the keyboard cover forms. */
+function useKeyboardHeight(): number {
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, (e) => setKb(e.endCoordinates?.height ?? 0));
+    const hide = Keyboard.addListener(hideEvt, () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return kb;
+}
+
 function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const ins = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const kb = useKeyboardHeight();
+  // with the keyboard up, the sheet sits on top of it and shrinks to the space left, so the field and Save stay visible
+  const room = kb ? Math.max(180, height - kb - ins.top - 120) : Math.round(height * 0.72);
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      {/* the sheet rises above the keyboard, so the field being typed in and the Save button stay visible */}
-      <KeyboardAvoidingView behavior="padding" style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-      <View style={[s.sheet, { paddingBottom: ins.bottom + 22 }]} accessibilityViewIsModal>
+      <View style={[s.sheet, { bottom: kb, paddingBottom: kb ? 12 : ins.bottom + 22 }]} accessibilityViewIsModal>
         <View style={s.grab} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text accessibilityRole="header" style={{ flex: 1, fontFamily: font.head, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: C.ink }}>{title}</Text>
           <IconButton icon="close" label="Close" onPress={onClose} />
         </View>
-        <ScrollView style={{ maxHeight: Math.round(height * 0.72) }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
+        <ScrollView style={{ maxHeight: room }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
