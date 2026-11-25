@@ -39,6 +39,7 @@ Last updated: 2026-11-25 by Claude (Claude Code session on the owner's PC). Late
 | `c201239` | Event page: picker, end after start, "Remind me" saves `leave_now_minutes`. **Server** `DELETE /v1/tasks/{id}` (soft: cancelled). SMS buttons open the phone's SMS app. Removed 10 always-disabled buttons. |
 | `8ce5317` | **Time zones**: the AI system prompt now includes the person's local time and offset (`agent/runtime.py` `_local_time_line`); the phone saves its zone to the account at start-up (`features/timezone.ts`). Shop order reply draft fixed (fields go inside `arguments`). |
 | `bc149e5` | Search entry for Learn updated. |
+| (next) | **Upload real files** to Materials and the Library (`features/files/upload.ts` → `POST /v1/documents/upload`, PDF/Word/slides/text/photos, several at once, 25 MB each); removed Materials filter pills that filtered nothing; quiz from written notes now sends the notes. |
 
 Checks done and clean: every in-app link goes to a real page; every `/v1/...` call the app makes exists on the
 server; no required body field is missing; user-reachable `session.get(Model, id)` calls check the owner;
@@ -54,7 +55,7 @@ security tests) was still running when this was written; re-run it if unsure.
    Deploy latest commit. Until then the phone's Snooze, task edit, task delete and the AI's local-time fix do not
    work (the phone calls `PATCH/DELETE /v1/tasks/{id}`, which the live server does not have yet). After deploy,
    check `https://steer-engine.onrender.com/v1/health`.
-2. **APK**: a build was started for commit `bc149e5` (Actions run 45699383472). When it is green, download the
+2. **APK**: a build was started after the file-upload commit (Actions run 45702592756). When it is green, download the
    artifact and install it on the owner's phone (owner plugs the phone in; `adb install -r <apk>`).
 3. **Waiting for the owner's decision**:
    - Live quiz, student side: students can join a live class but cannot answer from their phones yet
