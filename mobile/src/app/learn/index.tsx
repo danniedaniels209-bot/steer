@@ -52,7 +52,7 @@ export default function LearnScreen() {
     <FormSheetBody close={close} submitLabel="Create deck" fields={[
       { name: 'title', label: 'Deck name', required: true, placeholder: 'Biology: cells' },
       { name: 'subject', label: 'Subject', placeholder: 'Course or subject' },
-      { name: 'exam_date', label: 'Exam date', placeholder: 'YYYY-MM-DD (optional)' },
+      { name: 'exam_date', label: 'Exam date', placeholder: 'Choose a date (optional)', kind: 'date' },
     ]} onSubmit={async (v) => {
       await learn.createDeck({ title: v.title ?? '', subject: v.subject || undefined, exam_date: v.exam_date || undefined });
       o.toast('Deck created');

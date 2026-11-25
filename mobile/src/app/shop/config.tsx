@@ -15,6 +15,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { EmptyState, color as C, font } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function ShopConfigScreen() {
   const { shop } = useSteerApis();
@@ -32,7 +33,7 @@ export default function ShopConfigScreen() {
         if (p.currency) setCurrency(p.currency);
         if (p.tax_rate_bps != null) setTaxRate(String(p.tax_rate_bps / 100));
       })
-      .catch(() => {});
+      .catch(reportLoadError);
   }, [shop]);
 
   const openShift = () =>

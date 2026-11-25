@@ -15,6 +15,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { TipTarget, color as C, font } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const TILES = [
   ['/shop', 'store', 'Sell'], ['/calculators', 'calc', 'Calculate'],
@@ -38,7 +39,7 @@ export default function AllToolsHubScreen() {
       .then((list) => {
         if (!cancelled) setTools(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { StudyDeck } from '@/api/learn';
 import { AgCard, AgIcon, AgRow, AgScreen, type AgIconName, useSteerApis } from '@/lib/ag-ui';
 import { Glass, Icon, color as C, font } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const STUDENT_TILES: { icon: AgIconName; title: string; sub: string; href: string }[] = [
   { icon: 'book', title: 'Explain a topic', sub: 'Get clear, simple explanations.', href: '/tools/edu_textbook_tutor' },
@@ -26,7 +27,7 @@ export default function StudentHelpersScreen() {
       .then((list) => {
         if (!cancelled) setDecks(list.slice(0, 3));
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

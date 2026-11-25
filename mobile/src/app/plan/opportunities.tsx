@@ -14,6 +14,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { useReloadKey } from '@/ui/dataSignal';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const FILTERS = ['New', 'Saved', 'Applied', 'Dismissed', 'All'] as const;
 
@@ -32,7 +33,7 @@ export default function OpportunitiesScreen() {
       .then((list) => {
         if (!cancelled) setOpps(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

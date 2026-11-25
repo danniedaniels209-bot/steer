@@ -16,6 +16,7 @@ import {
 } from '@/lib/ag-ui';
 import { StrikeText, TaskCheck, color as C, font } from '@/ui';
 import { useReloadKey } from '@/ui/dataSignal';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const TABS = ['All', "STEER's", 'Mine'] as const;
 
@@ -39,7 +40,7 @@ export default function PlanTodoSheetScreen() {
       .then((list) => {
         if (!cancelled) setTasks(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

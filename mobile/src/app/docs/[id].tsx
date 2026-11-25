@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { ago, color as C, font } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function DocumentDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -29,7 +30,7 @@ export default function DocumentDetailScreen() {
       .then((d) => {
         if (!cancelled) setDoc(d);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

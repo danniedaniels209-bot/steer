@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;
 
@@ -42,7 +43,7 @@ export default function TaskDetailScreen() {
           if (tm) setDueTime(tm.slice(0, 5));
         }
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

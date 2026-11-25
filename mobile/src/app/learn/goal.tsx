@@ -13,6 +13,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function LearningGoalScreen() {
   const { learn } = useSteerApis();
@@ -25,7 +26,7 @@ export default function LearningGoalScreen() {
     void learn
       .listGoals()
       .then((gs) => setGoal(gs[0] ?? null))
-      .catch(() => {});
+      .catch(reportLoadError);
   }, [learn]);
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function LearningGoalScreen() {
       <FormSheetBody
         fields={[
           { name: 'goal', label: 'Goal', required: true, placeholder: 'What you want to learn' },
-          { name: 'deadline', label: 'Deadline (YYYY-MM-DD)', required: true, placeholder: 'Choose date' },
+          { name: 'deadline', label: 'Deadline', required: true, kind: 'date' },
           { name: 'course', label: 'Course', placeholder: 'Optional subject or course' },
           { name: 'target_daily_minutes', label: 'Daily minutes', keyboardType: 'numeric', placeholder: 'Minutes per day' },
         ]}

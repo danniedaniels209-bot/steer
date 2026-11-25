@@ -10,6 +10,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function BatchesScreen() {
   const { shop } = useSteerApis();
@@ -19,7 +20,7 @@ export default function BatchesScreen() {
   const [nowMs] = useState(() => Date.now());
 
   const load = useCallback(() => {
-    void shop.listBatches().then(setBatches).catch(() => {});
+    void shop.listBatches().then(setBatches).catch(reportLoadError);
   }, [shop]);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function BatchesScreen() {
           { name: 'product_id', label: 'Product ID', required: true, placeholder: 'Enter product identifier' },
           { name: 'qty', label: 'Quantity', required: true, keyboardType: 'numeric', placeholder: 'Units received' },
           { name: 'batch_code', label: 'Lot number', placeholder: 'Optional lot code' },
-          { name: 'expires_at', label: 'Expiry date (YYYY-MM-DD)', placeholder: 'Choose date' },
+          { name: 'expires_at', label: 'Expiry date', kind: 'date' },
         ]}
         submitLabel="Save batch"
         close={close}

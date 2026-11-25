@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -39,7 +40,7 @@ export default function EventDetailScreen() {
         setAllDay(Boolean(ev.all_day));
         if (ev.location) setLocation(ev.location);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

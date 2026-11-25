@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const RATINGS = [
   [0, 'Blackout'],
@@ -34,7 +35,7 @@ export default function FlashcardReviewScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    void learn.listCards().then(setCards).catch(() => {});
+    void learn.listCards().then(setCards).catch(reportLoadError);
   }, [learn]);
 
   const active = cards[idx] ?? null;

@@ -85,7 +85,7 @@ export default function MoneyRootScreen() {
         fields={[
           { name: 'name', label: 'Bill name', required: true, placeholder: 'Utility, rent or subscription' },
           { name: 'amount', label: 'Amount (₦)', required: true, keyboardType: 'numeric', placeholder: 'Enter amount in Naira' },
-          { name: 'next_due_at', label: 'Due date (YYYY-MM-DD)', required: true, placeholder: 'Choose date' },
+          { name: 'next_due_at', label: 'Due date', required: true, kind: 'date' },
         ]}
         submitLabel="Save bill"
         close={close}

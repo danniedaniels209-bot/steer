@@ -10,6 +10,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function CatalogueOrdersScreen() {
   const { api, shop } = useSteerApis();
@@ -19,7 +20,7 @@ export default function CatalogueOrdersScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    void shop.listCatalogOrders().then(setOrders).catch(() => {});
+    void shop.listCatalogOrders().then(setOrders).catch(reportLoadError);
   }, [shop]);
 
   useEffect(() => {

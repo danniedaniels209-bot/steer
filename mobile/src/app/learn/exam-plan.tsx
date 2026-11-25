@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function ExamPlanScreen() {
   const { learn } = useSteerApis();
@@ -23,7 +24,7 @@ export default function ExamPlanScreen() {
   const [nowMs] = useState(() => Date.now());
 
   const loadPlans = useCallback(() => {
-    void learn.listStudyPlans().then(setPlans).catch(() => {});
+    void learn.listStudyPlans().then(setPlans).catch(reportLoadError);
   }, [learn]);
 
   useEffect(() => {

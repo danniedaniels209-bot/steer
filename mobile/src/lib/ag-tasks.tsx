@@ -16,7 +16,9 @@ import {
 } from '@/lib/ag-ui';
 import { RowIn, SmallButton, StrikeText, SwipeRow, TaskCheck, TipTarget, ago, haptic } from '@/ui';
 import { color as C, font } from '@/ui/tokens';
+import { friendlyValue } from '@/ui/DatePick';
 import { useReloadKey } from '@/ui/dataSignal';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const FILTERS = ['Today', 'Upcoming', 'No date', 'Completed'] as const;
 
@@ -37,7 +39,7 @@ export function TasksView() {
       .then((list) => {
         if (!cancelled) setTasks(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };
@@ -71,7 +73,7 @@ export function TasksView() {
       <FormSheetBody
         close={close}
         submitLabel="Set due time"
-        fields={[{ name: 'due_at', label: 'Due date and time', required: true, placeholder: 'YYYY-MM-DD HH:MM', defaultValue: dueAt }]}
+        fields={[{ name: 'due_at', label: 'Due date and time', required: true, kind: 'datetime', defaultValue: dueAt }]}
         onSubmit={(vals) => {
           setDueAt((vals.due_at ?? '').trim());
           o.toast('Due time set for next task');
@@ -140,7 +142,7 @@ export function TasksView() {
       >
         <PillTray
           items={[
-            { label: dueAt ? `Due: ${dueAt}` : 'Set due time', onPress: openDueSheet },
+            { label: dueAt ? `Due: ${friendlyValue(dueAt, true)}` : 'Set due time', onPress: openDueSheet },
             { label: "STEER's to-do list", onPress: () => router.navigate('/plan/todo' as never) },
           ]}
         />

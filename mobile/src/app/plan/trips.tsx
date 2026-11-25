@@ -13,6 +13,7 @@ import {
 } from '@/lib/ag-ui';
 import { SmallButton, call, dataOf, useEngine } from '@/ui';
 import { useReloadKey } from '@/ui/dataSignal';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 type Stop = { id: string; title: string; category?: string; location?: string | null; starts_at?: string | null };
 type Pack = { id: string; name: string; category?: string; quantity?: number; packed?: boolean; reason?: string | null };
@@ -41,7 +42,7 @@ export default function TripsScreen() {
       .then((list) => {
         if (!cancelled) setTrip(list[0] ?? null);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };
@@ -66,10 +67,10 @@ export default function TripsScreen() {
     o.sheet('Add to itinerary', (close) => (
       <FormSheetBody close={close} submitLabel="Add" fields={[
         { name: 'title', label: 'What', required: true, placeholder: 'Flight to Abuja' },
-        { name: 'starts_at', label: 'When', required: true, placeholder: 'YYYY-MM-DD or YYYY-MM-DD 14:30' },
+        { name: 'starts_at', label: 'When', required: true, kind: 'datetime' },
         { name: 'location', label: 'Where', placeholder: 'Airport, hotel or address' },
       ]} onSubmit={async (v) => {
-        const when = (v.starts_at ?? '').trim().replace(' ', 'T');
+        const when = (v.starts_at ?? '').trim();
         await call((api) => api.request(`/v1/travel/trips/${encodeURIComponent(trip.id)}/itinerary`, { method: 'POST',
           body: { title: (v.title ?? '').trim(), starts_at: when, location: v.location?.trim() || undefined } }));
         o.toast('Added to your itinerary');
@@ -100,8 +101,8 @@ export default function TripsScreen() {
         fields={[
           { name: 'title', label: 'Trip name', required: true, placeholder: 'Trip title' },
           { name: 'destination', label: 'Destination', required: true, placeholder: 'City or country' },
-          { name: 'start_date', label: 'Departure date', required: true, placeholder: 'YYYY-MM-DD' },
-          { name: 'end_date', label: 'Return date', placeholder: 'YYYY-MM-DD' },
+          { name: 'start_date', label: 'Departure date', required: true, kind: 'date' },
+          { name: 'end_date', label: 'Return date', placeholder: 'Choose a date (optional)', kind: 'date' },
         ]}
         onSubmit={async (vals) => {
           await plan.createTrip({

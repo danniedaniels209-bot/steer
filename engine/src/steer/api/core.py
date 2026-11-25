@@ -290,6 +290,29 @@ async def tasks_create(body: TaskIn, s: AsyncSession = Depends(get_session), use
     return t.to_dict()
 
 
+class TaskPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    notes: str | None = Field(default=None, max_length=5000)
+    priority: int | None = Field(default=None, ge=1, le=3)
+    due_at: str | None = None
+
+
+@router.patch("/tasks/{task_id}")
+async def tasks_update(task_id: str, body: TaskPatch, s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
+    """Rename, reschedule (snooze) or re-prioritise a task. Only fields sent are changed; "due_at": null clears it."""
+    sent = body.model_fields_set
+    try:
+        t = await tasks.update_task(s, user, task_id, title=body.title, priority=body.priority,
+                                    **({"notes": body.notes} if "notes" in sent else {}),
+                                    **({"due_at": body.due_at} if "due_at" in sent else {}))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if t is None:
+        raise HTTPException(404, "task not found")
+    await s.commit()
+    return t.to_dict()
+
+
 @router.post("/tasks/{task_id}/complete")
 async def tasks_complete(task_id: str, s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
     t = await tasks.complete_task(s, user, task_id)

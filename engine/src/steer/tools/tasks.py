@@ -65,6 +65,28 @@ async def list_tasks(s: AsyncSession, user_id: str, status: str | None = "open",
     return list((await s.scalars(qy)).all())
 
 
+_UNSET = object()
+
+
+async def update_task(s: AsyncSession, user_id: str, task_id: str, *, title: str | None = None, notes: object = _UNSET,
+                      priority: int | None = None, due_at: object = _UNSET) -> Task | None:
+    """Change a task the user owns: rename, reschedule (snooze) or re-prioritise. due_at/notes None clears them."""
+    t = await s.get(Task, task_id)
+    if t is None or t.user_id != user_id:
+        return None
+    if title is not None:
+        if not title.strip():
+            raise ValueError("title cannot be empty")
+        t.title = title.strip()
+    if notes is not _UNSET:
+        t.notes = notes  # type: ignore[assignment]
+    if priority is not None:
+        t.priority = int(priority)
+    if due_at is not _UNSET:
+        t.due_at = parse_dt(due_at)  # type: ignore[arg-type]
+    return t
+
+
 async def complete_task(s: AsyncSession, user_id: str, task_id: str) -> Task | None:
     t = await s.get(Task, task_id)
     if t is None or t.user_id != user_id:

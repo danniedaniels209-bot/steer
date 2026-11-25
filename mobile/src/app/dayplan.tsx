@@ -94,7 +94,7 @@ export default function DayPlanScreen() {
         submitLabel="Add block"
         fields={[
           { name: 'title', label: 'Block title', required: true, placeholder: 'Focus session or break' },
-          { name: 'due_at', label: 'Time', placeholder: 'YYYY-MM-DD HH:MM' },
+          { name: 'due_at', label: 'When', kind: 'datetime' },
         ]}
         onSubmit={async (vals) => {
           await plan.createTask({

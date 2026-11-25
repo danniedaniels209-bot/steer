@@ -16,6 +16,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { GoButton, OverdueChip, SmallButton, color as C, font } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function DebtorsScreen() {
   const { shop } = useSteerApis();
@@ -24,7 +25,7 @@ export default function DebtorsScreen() {
   const [filter, setFilter] = useState<'all' | 'overdue' | 'limit'>('all');
 
   const load = useCallback(() => {
-    void shop.listDebtors().then(setDebtors).catch(() => {});
+    void shop.listDebtors().then(setDebtors).catch(reportLoadError);
   }, [shop]);
 
   useEffect(() => {

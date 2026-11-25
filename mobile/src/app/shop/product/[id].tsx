@@ -16,6 +16,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function ProductDetailScreen() {
   const { id, barcode: initialBarcode } = useLocalSearchParams<{ id: string; barcode?: string }>();
@@ -66,7 +67,7 @@ export default function ProductDetailScreen() {
           Number(p.stock_qty ?? 0) <= Number(p.reorder_level ?? 0) ? 'Low stock' : 'Active',
         );
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

@@ -26,6 +26,7 @@ export default function TakeQuizScreen() {
   const [questions, setQuestions] = useState<EducationQuizQuestion[]>([]);
   const [idx, setIdx] = useState(0);
   const [picks, setPicks] = useState<Record<number, string>>({});
+  const [flagged, setFlagged] = useState<number[]>([]);  // questions to come back to before handing in
   const [loadErr, setLoadErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,8 +85,8 @@ export default function TakeQuizScreen() {
           title={title}
           sub={
             questions.length > 0
-              ? `Question ${idx + 1} of ${questions.length}`
-              : 'Question — of — · Time remaining —'
+              ? `Question ${idx + 1} of ${questions.length} · ${Object.values(picks).filter((v) => v.trim()).length} answered${flagged.length ? ` · ${flagged.length} flagged` : ''}`
+              : loadErr ? loadErr : 'Loading questions…'
           }
         />
       </AgCard>
@@ -94,8 +95,8 @@ export default function TakeQuizScreen() {
         <AgRow
           first
           icon="help"
-          title={current?.prompt || current?.question || 'Question prompt'}
-          sub={current ? (opts ? 'Choose the best answer' : 'Type your answer below') : 'Passage or diagram'}
+          title={current?.prompt || current?.question || (loadErr ? 'Could not load this quiz' : 'Loading…')}
+          sub={current ? `${flagged.includes(idx) ? 'Flagged · ' : ''}${opts ? 'Choose the best answer' : 'Type your answer below'}` : undefined}
         />
       </AgCard>
 
@@ -150,7 +151,9 @@ export default function TakeQuizScreen() {
       <PillTray
         items={[
           { label: 'Previous', onPress: () => setIdx((i) => Math.max(0, i - 1)) },
-          { label: 'Flag for review', onPress: () => o.toast('Flagged for review') },
+          { label: flagged.includes(idx) ? 'Unflag' : 'Flag for review', selected: flagged.includes(idx),
+            onPress: () => setFlagged((f) => (f.includes(idx) ? f.filter((x) => x !== idx) : [...f, idx])) },
+          ...(flagged.some((x) => x !== idx) ? [{ label: 'Next flagged', onPress: () => setIdx(flagged.find((x) => x > idx) ?? flagged.find((x) => x !== idx) ?? idx) }] : []),
           {
             label: 'Next question',
             onPress: () => setIdx((i) => (questions.length > 0 ? Math.min(questions.length - 1, i + 1) : i)),

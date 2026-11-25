@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { CountText, haptic } from '@/ui/Animations';
 import { useHideGlobalBar } from '@/ui/navState';
+import { DatePick } from '@/ui/DatePick';
 import { ApiClient } from '@/api/client';
 import { FindApi } from '@/api/find';
 import { LearnApi } from '@/api/learn';
@@ -591,6 +592,8 @@ export interface SheetFieldSpec {
   required?: boolean;
   keyboardType?: KeyboardTypeOptions;
   defaultValue?: string;
+  /** 'date' or 'datetime' shows a picker instead of a text box (no typing dates) */
+  kind?: 'date' | 'datetime';
 }
 
 /** Opens an interactive form sheet inside OverlayProvider; zero pre-filled sample data. */
@@ -614,7 +617,7 @@ export function FormSheetBody({
   const submit = useCallback(async () => {
     for (const f of fields) {
       if (f.required && !(vals[f.name] ?? '').trim()) {
-        o.toast(`Enter ${f.label.toLowerCase()}`);
+        o.toast(f.kind ? `Choose ${f.label.toLowerCase().replace(/ \(.*\)/, '')}` : `Enter ${f.label.toLowerCase()}`);
         return;
       }
     }
@@ -637,6 +640,11 @@ export function FormSheetBody({
             {f.label}
             {f.required ? ' *' : ''}
           </Text>
+          {f.kind ? (
+            <DatePick value={vals[f.name] ?? ''} withTime={f.kind === 'datetime'} label={f.label}
+              placeholder={f.placeholder && !/YYYY/.test(f.placeholder) ? f.placeholder : undefined}
+              onChange={(t) => setVals((prev) => ({ ...prev, [f.name]: t }))} />
+          ) : (
           <TypingInput
             value={vals[f.name] ?? ''}
             onChangeText={(t) => setVals((prev) => ({ ...prev, [f.name]: t }))}
@@ -656,6 +664,7 @@ export function FormSheetBody({
               color: C.ink,
             }}
           />
+          )}
         </View>
       ))}
       <View style={{ marginTop: 6 }}>

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { getRuntimeUpdateInfo, useAppUpdates, type RuntimeUpdateInfo } from '@/device/updates';
 import { AgCard, AgRow, AgScreen, MetricsCard } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const PHASE_LABELS: Record<string, string> = {
   idle: 'Not checked yet',
@@ -24,7 +25,7 @@ export default function AdminAppUpdatesScreen() {
       .then((res) => {
         if (!cancelled) setInfo(res);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

@@ -12,6 +12,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function LearningMaterialEditorScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -33,7 +34,7 @@ export default function LearningMaterialEditorScreen() {
         if (cancelled) return;
         setTitle(doc.filename || doc.title || '');
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

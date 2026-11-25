@@ -20,6 +20,7 @@ import { GuideTourProvider } from '@/features/guide/GuideTour';
 import { AdminModeFrame } from '@/me/AdminModeFrame';
 import { GlobalBottomBar } from '@/ui/AppNav';
 import { FloatingSteer } from '@/steer/FloatingSteer';
+import { LoadProblemBanner } from '@/features/loadproblem/LoadProblem';
 import { WakingNotice } from '@/features/waking/WakingNotice';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
@@ -73,6 +74,7 @@ export default function RootLayout() {
             <FloatingSteer />
             <GuideOffer />
             <WakingNotice />
+            <LoadProblemBanner />
             <FeatureRouteNotice />
             <UpdateNotice />
           </GuideTourProvider>

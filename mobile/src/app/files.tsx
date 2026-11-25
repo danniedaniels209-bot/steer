@@ -11,6 +11,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function FilesSpreadsheetsScreen() {
   const { make } = useSteerApis();
@@ -24,7 +25,7 @@ export default function FilesSpreadsheetsScreen() {
       .then((list) => {
         if (!cancelled) setUsedCount(list.length);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

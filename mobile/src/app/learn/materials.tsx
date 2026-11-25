@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { SmallButton, ago } from '@/ui';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 const FILTERS = ['All', 'Decks', 'Quizzes', 'Worksheets', 'Lesson plans'] as const;
 
@@ -29,7 +30,7 @@ export default function LearningMaterialsScreen() {
       .then((list) => {
         if (!cancelled) setDocs(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };

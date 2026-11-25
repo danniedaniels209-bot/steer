@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { useReloadKey } from '@/ui/dataSignal';
+import { reportLoadError } from '@/features/loadproblem/LoadProblem';
 
 export default function GradebookScreen() {
   const { learn, make } = useSteerApis();
@@ -28,7 +29,7 @@ export default function GradebookScreen() {
       .then((list) => {
         if (!cancelled) setEntries(list);
       })
-      .catch(() => {});
+      .catch(reportLoadError);
     return () => {
       cancelled = true;
     };
