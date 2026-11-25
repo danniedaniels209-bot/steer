@@ -64,7 +64,7 @@ export const PLACES: Place[] = [
   { path: '/shop/orders', title: 'Orders', sub: 'Customer and supplier orders', icon: 'doc', section: 'Shop', words: ['order', 'delivery'] },
   { path: '/shop/tools', title: 'Shop tools', sub: 'Everything else for the shop', icon: 'grid', section: 'Shop', words: ['more shop'] },
   // Learn
-  { path: '/learn', title: 'Learn', sub: 'Study decks and plans', icon: 'book', section: 'Learn', words: ['study', 'school', 'exam', 'class', 'lesson'] },
+  { path: '/learn', title: 'Learn', sub: 'Study, quizzes, teaching and sharing in one place', icon: 'book', section: 'Learn', words: ['study', 'school', 'exam', 'class', 'lesson', 'quiz', 'flashcards', 'homework', 'teacher', 'gradebook', 'revision'] },
   { path: '/learn/review', title: 'Review cards', sub: "Today's flashcards", icon: 'book', section: 'Learn', words: ['flashcards', 'revise', 'revision', 'memorise'] },
   { path: '/learn/exam-plan', title: 'Exam plan', sub: 'Plan your revision', icon: 'cal', section: 'Learn', words: ['exam', 'test', 'waec', 'jamb', 'study plan'] },
   // Make
