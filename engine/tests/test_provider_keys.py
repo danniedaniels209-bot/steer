@@ -172,7 +172,10 @@ async def test_key_test_uses_only_selected_key_and_hides_upstream_failure(app, c
         assert SECRET not in success.text
         fail[0] = True
         failure = await client.post(f"/v1/providers/keys/{key_id}/test", headers=headers)
-        assert failure.status_code == 502 and SECRET not in failure.text + caplog.text
+        # a failed test is a plain answer with a reason (the app shows it), never the key or raw provider text
+        assert failure.status_code == 200 and failure.json()["ok"] is False
+        assert "not valid" in failure.json()["reason"]
+        assert SECRET not in failure.text + caplog.text
     assert len(calls) == 2
     assert all(request.url.host == "api.openai.com" for request in calls)
 

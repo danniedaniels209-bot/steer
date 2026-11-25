@@ -183,3 +183,53 @@ def test_hosted_server_ai_requests_use_the_private_address_guard(monkeypatch):
     monkeypatch.setenv("RENDER", "true")
     gw = LLMGateway(GatewayConfig(providers={}, routes={}))
     assert isinstance(gw._client._transport._pool._network_backend, SafeBackend)
+
+
+@pytest.mark.asyncio
+async def test_guarded_connections_fall_back_from_ipv6_to_ipv4(monkeypatch):
+    import httpcore
+
+    import steer.search.safe_net as sn
+
+    async def fake_getaddrinfo(host, port, **kw):
+        return [(0, 0, 0, "", ("2001:db8::1", port)), (0, 0, 0, "", ("203.0.113.7", port))]
+
+    tried = []
+
+    class Inner:
+        async def connect_tcp(self, ip, port, **kw):
+            tried.append(ip)
+            if ":" in ip:
+                raise httpcore.ConnectError("network unreachable")
+            return "stream"
+
+    monkeypatch.setattr(sn.anyio, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(sn, "is_private_ip", lambda ip: False)
+    assert await sn.SafeBackend(Inner()).connect_tcp("integrate.api.nvidia.com", 443) == "stream"
+    assert tried[0] == "203.0.113.7"  # IPv4 first, so an IPv6-less host never stalls
+
+
+@pytest.mark.asyncio
+async def test_guard_still_refuses_internal_addresses(monkeypatch):
+    import httpcore
+
+    import steer.search.safe_net as sn
+
+    async def fake_getaddrinfo(host, port, **kw):
+        return [(0, 0, 0, "", ("203.0.113.7", port)), (0, 0, 0, "", ("10.0.0.5", port))]
+
+    monkeypatch.setattr(sn.anyio, "getaddrinfo", fake_getaddrinfo)
+    with pytest.raises(httpcore.ConnectError, match="private or local"):
+        await sn.SafeBackend().connect_tcp("sneaky.example.com", 443)
+
+
+def test_key_test_failures_are_explained_without_secrets():
+    from steer.auth.provider_api import explain_test_failure
+    from steer.llm.types import AllProvidersFailed, Attempt
+
+    def fail(code, detail=""):
+        return AllProvidersFailed([Attempt("nim", "meta/x", "k1", "http_error", code, detail)])
+    assert "not valid" in explain_test_failure(fail(401))
+    assert "not available" in explain_test_failure(fail(404, "model not found"))
+    assert "limit" in explain_test_failure(fail(429))
+    assert "nvapi" not in explain_test_failure(fail(400, "bad key nvapi-SECRET123"))

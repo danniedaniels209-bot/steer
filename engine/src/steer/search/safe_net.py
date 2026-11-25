@@ -38,10 +38,19 @@ class SafeBackend(httpcore.AsyncNetworkBackend):
             infos = await anyio.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         except OSError as exc:
             raise httpcore.ConnectError(f"could not resolve {host}") from exc
-        ips = [str(i[4][0]) for i in infos]
+        ips = list(dict.fromkeys(str(i[4][0]) for i in infos))
         if not ips or any(is_private_ip(ip) for ip in ips):
             raise httpcore.ConnectError("refusing to connect to a private or local address")
-        return await self._inner.connect_tcp(ips[0], port, timeout=timeout, local_address=local_address, socket_options=socket_options)
+        # Try every checked address, IPv4 first: many hosts (Render included) cannot reach IPv6, and stopping at the
+        # first address made every AI provider unreachable when it happened to be IPv6.
+        ips.sort(key=lambda ip: ":" in ip)
+        last: Exception | None = None
+        for ip in ips:
+            try:
+                return await self._inner.connect_tcp(ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout, OSError) as exc:
+                last = exc
+        raise httpcore.ConnectError(f"could not connect to {host}") from last
 
     async def connect_unix_socket(self, path: str, timeout: float | None = None, socket_options: Any = None):
         raise httpcore.ConnectError("unix sockets are not allowed")

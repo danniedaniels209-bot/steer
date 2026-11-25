@@ -106,6 +106,23 @@ class UpdateProviderKey(BaseModel):
 class TestProviderKey(BaseModel):
     model_config = ConfigDict(extra="forbid")
     route: Literal["smart", "fast"] = "fast"
+    model: str | None = Field(default=None, max_length=200)  # exact model id to test with (optional)
+
+
+def explain_test_failure(exc: BaseException) -> str:
+    """A plain reason for a failed key test, without the key or raw provider output."""
+    attempts = getattr(exc, "attempts", None) or []
+    codes = {a.status_code for a in attempts if getattr(a, "status_code", None)}
+    text = " ".join(f"{a.outcome} {a.detail}" for a in attempts).lower()
+    if codes & {401, 403} or "unauthorized" in text or "invalid api key" in text:
+        return "the provider says this key is not valid (check it was copied fully, or create a new one)"
+    if 404 in codes or "model" in text and ("not found" in text or "does not exist" in text or "not available" in text):
+        return "this model is not available for this key; pick another model in My AI"
+    if 429 in codes or "rate" in text or "quota" in text or "credit" in text:
+        return "the key's limit or credit is used up for now; try again later or add another key"
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        return "the provider took too long to answer; try again"
+    return "the provider did not accept the test; check the key, the model and your quota"
 
 
 class ProviderKeyInfo(BaseModel):
@@ -163,9 +180,23 @@ async def test_key(key_id: str, body: TestProviderKey | None = None, app=Depends
     test = getattr(app.gateway, "test_user_key", None)
     if test is None:
         raise HTTPException(503, "provider key testing is unavailable")
+    opts = body or TestProviderKey()
+    # test with the model the person actually uses for this provider (their My AI choice), not a built-in default
+    model = opts.model
+    if not model:
+        prefs = None
+        try:
+            prefs = await app.gateway.prefs.get(user_id)
+        except Exception:  # noqa: BLE001 - preferences are optional here
+            prefs = None
+        chosen = [m.partition(":")[2] for alias, m in ((prefs.models if prefs else {}) or {}).items()
+                  if alias != "embed" and isinstance(m, str) and m.startswith(record.provider + ":")]
+        model = chosen[0] if chosen else None
+    if model:
+        key.models = {**dict(key.models or {}), "fast": model, "smart": model}
     try:
-        result = await asyncio.wait_for(test(key, model=(body or TestProviderKey()).route, timeout_s=15.0), timeout=16.0)
-    except Exception:
-        # Includes upstream failures and malformed replies; never expose exception text, raw response, or credentials.
-        raise HTTPException(502, "provider key test failed; check the key, model access, quota, and endpoint") from None
+        result = await asyncio.wait_for(test(key, model=opts.route, timeout_s=15.0), timeout=16.0)
+    except Exception as exc:
+        # a failed test is an answer, not a server error: say why in plain words (never the key or raw provider text)
+        return {"ok": False, "provider": record.provider, "model": model or "", "reason": explain_test_failure(exc)}
     return {"ok": True, "provider": record.provider, "model": result.model, "latency_ms": result.latency_ms}

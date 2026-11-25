@@ -284,7 +284,15 @@ function ProviderModelPicker({
 }) {
   const models = useEngine((api) => api.request<{ models?: string[] }>(`/v1/ai/models?provider=${encodeURIComponent(provider)}`).catch(() => ({ models: [] })), [provider]);
   const [custom, setCustom] = useState(presetModel ?? '');
-  const list = dataOf(models)?.models ?? [];
+  const [q, setQ] = useState('');
+  const [shown, setShown] = useState(40);
+  const all = dataOf(models)?.models ?? [];
+  // every model the provider offers, searchable; embedding models listed only for the embed route
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = all
+    .filter((id) => (route === 'embed') === /embed/i.test(id))
+    .filter((id) => words.every((w) => id.toLowerCase().includes(w)))
+    .sort((x, y) => x.localeCompare(y));
   const toFull = (m: string) => {
     const clean = m.trim();
     return clean.includes(':') ? clean : `${provider}:${clean}`;
@@ -297,13 +305,21 @@ function ProviderModelPicker({
         disabled={!custom.trim()}
         onPress={() => onPick(toFull(custom))}
       />
-      {list.length > 0 ? (
-        <Card>
-          {list.slice(0, 10).map((id, i) => (
-            <Row key={id} first={i === 0} icon="spark" title={id} sub={`${provider}:${id}`} onPress={() => onPick(toFull(id))} />
-          ))}
-        </Card>
-      ) : null}
+      {models.state === 'loading' ? <Text style={type.rowSub}>Loading this provider's models…</Text> : null}
+      {all.length > 0 ? (
+        <>
+          <Field value={q} onChange={(v) => { setQ(v); setShown(40); }} placeholder={`Search ${all.length} models, e.g. llama 70b`} icon="search" auto="none" />
+          <Text style={type.rowSub}>{q.trim() ? `${list.length} match${list.length === 1 ? '' : 'es'}` : `${list.length} ${route === 'embed' ? 'embedding ' : ''}models from ${providerName(provider)}`}</Text>
+          {list.length ? (
+            <Card>
+              {list.slice(0, shown).map((id, i) => (
+                <Row key={id} first={i === 0} icon="spark" title={id} sub={custom === toFull(id) ? 'Selected' : `Tap to use as ${route} model`} onPress={() => { setCustom(toFull(id)); onPick(toFull(id)); }} />
+              ))}
+            </Card>
+          ) : <Text style={type.rowSub}>No model matches that search.</Text>}
+          {list.length > shown ? <SmallButton label={`Show ${Math.min(60, list.length - shown)} more`} onPress={() => setShown((n) => n + 60)} /> : null}
+        </>
+      ) : models.state === 'ok' ? <Text style={type.rowSub}>This provider did not send a model list. Type the model name above.</Text> : null}
     </View>
   );
 }
@@ -351,7 +367,7 @@ export function MyAIScreen() {
     setTestingId(k.id);
     try {
       const r = await call((api) => api.request<J>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
-      o.toast(r.ok === false ? `Test failed: ${dash(r.error)}` : 'Key works');
+      o.toast(r.ok === false ? `Not working: ${dash(r.reason ?? r.error)}` : `Key works${r.model ? ` with ${String(r.model)}` : ''}`);
     } catch (e) {
       o.toast((e as Error).message);
     } finally {
@@ -1260,8 +1276,8 @@ export function AIKeysScreen() {
               <SmallButton label={testingId === k.id ? 'Testing…' : 'Test'} icon="play" disabled={testingId === k.id || !k.enabled} onPress={async () => {
                 setTestingId(k.id);
                 try {
-                  await call((api) => api.request(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
-                  o.toast('Key works');
+                  const r = await call((api) => api.request<{ ok: boolean; model?: string; reason?: string }>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
+                  o.toast(r.ok ? `Key works${r.model ? ` with ${r.model}` : ''}` : `Not working: ${r.reason ?? 'unknown reason'}`);
                 } catch (e) { o.toast((e as Error).message); } finally { setTestingId(null); }
               }} />
               <SmallButton label="Remove" icon="trash" tone="danger" onPress={() => revokeKey(k)} />
