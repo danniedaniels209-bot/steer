@@ -15,6 +15,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { ago } from '@/ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 export default function TemplatesInvoicesScreen() {
   const { make } = useSteerApis();
@@ -25,7 +26,7 @@ export default function TemplatesInvoicesScreen() {
   const [bankName, setBankName] = useState('');
   const [templates, setTemplates] = useState<TemplateSpec[]>([]);
   const [docs, setDocs] = useState<TemplateDocument[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

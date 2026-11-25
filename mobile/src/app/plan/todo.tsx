@@ -15,6 +15,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { StrikeText, TaskCheck, color as C, font } from '@/ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 const TABS = ['All', "STEER's", 'Mine'] as const;
 
@@ -29,7 +30,7 @@ export default function PlanTodoSheetScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('All');
   const [hideDone, setHideDone] = useState(false);
   const [letSteerFinish, setLetSteerFinish] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

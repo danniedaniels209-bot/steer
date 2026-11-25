@@ -19,6 +19,7 @@ import { GuideOffer } from '@/features/guide/GuideOffer';
 import { GuideTourProvider } from '@/features/guide/GuideTour';
 import { AdminModeFrame } from '@/me/AdminModeFrame';
 import { GlobalBottomBar } from '@/ui/AppNav';
+import { FloatingSteer } from '@/steer/FloatingSteer';
 import { WakingNotice } from '@/features/waking/WakingNotice';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
@@ -69,6 +70,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.mist }, animation: 'slide_from_right' }} />
             </AdminModeFrame>
             <GlobalBottomBar />
+            <FloatingSteer />
             <GuideOffer />
             <WakingNotice />
             <FeatureRouteNotice />

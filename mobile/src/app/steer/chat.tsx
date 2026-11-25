@@ -2,52 +2,38 @@
    shows every tool step STEER took, and a "Waiting for your OK" card that opens Decisions when something must be approved. */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
-import { fetch as streamingFetch } from 'expo/fetch';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { AgentResult } from '@/api/types';
-import type { AgentStreamEvent } from '@/api/client';
-import { chatMemory as memory, type Turn } from '@/steer/chatMemory';
+import { chatMemory as memory } from '@/steer/chatMemory';
+import { clearFinished, runSteer, useLiveRun } from '@/steer/liveRun';
 import { Orb } from '@/ui/Orb';
 import { DrawTick, RowIn } from '@/ui/Animations';
-import { GoButton, Icon, Row, Screen, call, font, humanize, useOverlay, TypingInput } from '@/ui';
+import { GoButton, Icon, Row, Screen, font, humanize, useOverlay, TypingInput } from '@/ui';
 
 export default function SteerChat() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const ins = useSafeAreaInsets();
   const o = useOverlay();
-  const [turns, setTurns] = useState<Turn[]>(memory.turns);
+  const live = useLiveRun();
+  const turns = memory.turns;
+  const busy = live.busy;
+  const steps = live.steps.map((s) => s.label);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState<string[]>([]);  // what STEER is doing right now, step by step
   const scroll = useRef<ScrollViewInstance | null>(null);
   const sent = useRef(false);
-  const send = async (t: string) => {
+  const shown = useRef(true);
+  useEffect(() => () => { shown.current = false; }, []);
+  /* Shrink to the floating circle; STEER keeps working. */
+  const minimize = () => { if (router.canGoBack()) router.back(); else router.replace('/' as never); };
+  const send = (t: string) => {
     const goal = t.trim(); if (!goal || busy) return;
-    setBusy(true); setText('');
-    const next = [...memory.turns, { you: goal }]; memory.turns = next; setTurns(next);
-    let turn: Turn;
-    try {
-      setLive([]);
-      const steps: Record<number, string> = {};
-      const onEvent = (ev: AgentStreamEvent) => {
-        if (!ev.call || (ev.type !== 'tool_call.started' && ev.type !== 'tool_call.finished')) return;
-        const label = ev.call.live ?? ev.call.friendly ?? humanize(String(ev.call.title ?? ev.call.tool));
-        steps[ev.call.i] = ev.type === 'tool_call.started' ? `${label}…` : `${ev.call.friendly ?? label}`;
-        setLive(Object.keys(steps).map(Number).sort((a, b) => a - b).map((k) => steps[k]!));
-      };
-      // phones need expo's fetch to read the answer as it streams; browsers stream with their own fetch
-      const r = await call((api) => api.runStream(goal, memory.history.slice(-20), onEvent,
-        Platform.OS === 'web' ? undefined : (streamingFetch as unknown as typeof fetch)) as Promise<AgentResult>);
-      const out = (r.output ?? '').trim() || (r.needs_input && r.question ? r.question.question : 'Done.');
-      memory.history = [...memory.history, { role: 'user', content: goal }, { role: 'assistant', content: out }];
-      turn = { you: goal, reply: out, approvals: r.approvals.length,
-        steps: r.tool_calls.map((c) => ({ name: String(c.friendly ?? humanize(String(c.tool ?? c.name ?? 'step'))), status: String(c.status ?? 'done') })) };
-    } catch (e) { turn = { you: goal, error: (e as Error).message }; }
-    memory.turns = [...memory.turns.slice(0, -1), turn]; setTurns(memory.turns); setBusy(false);
+    setText('');
+    // when STEER starts changing something, the chat shrinks to the circle and the page opens so you watch it happen
+    void runSteer(goal, (page) => { if (shown.current) { shown.current = false; router.replace(page as never); } });
   };
-  useEffect(() => { if (q && !sent.current) { sent.current = true; void send(q); } }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [turns, busy]);
+  useEffect(() => { clearFinished(); }, []);
+  useEffect(() => { if (q && !sent.current) { sent.current = true; send(q); } }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [turns.length, busy, steps.length]);
 
   const bubbleS = (children: React.ReactNode) => (
     <View style={{ flexDirection: 'row', gap: 10, maxWidth: '92%' }}>
@@ -59,8 +45,8 @@ export default function SteerChat() {
     <Screen chat nav={false} scroll={false}>
       <KeyboardAvoidingView behavior={undefined} style={{ flex: 1 }}>
         <View style={{ alignItems: 'center', paddingTop: 10 }}>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
-            <Icon name="close" size={18} color="#fff" /><Text style={{ fontFamily: font.bodyMedium, fontSize: 15, color: '#fff' }}>Close chat</Text>
+          <Pressable onPress={minimize} accessibilityRole="button" accessibilityLabel="Minimize to the STEER circle" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
+            <Icon name="down" size={18} color="#fff" /><Text style={{ fontFamily: font.bodyMedium, fontSize: 15, color: '#fff' }}>{busy ? 'Minimize (keeps working)' : 'Minimize'}</Text>
           </Pressable>
         </View>
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
@@ -105,9 +91,9 @@ export default function SteerChat() {
               <Orb size={32} thinking />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={{ fontFamily: font.body, fontStyle: 'italic', fontSize: 15, color: 'rgba(255,255,255,0.62)' }} accessibilityLiveRegion="polite">
-                  {live.length ? live[live.length - 1] : 'STEER is working…'}
+                  {steps.length ? steps[steps.length - 1] : 'STEER is working…'}
                 </Text>
-                {live.slice(0, -1).slice(-3).map((step, k) => (
+                {steps.slice(0, -1).slice(-3).map((step, k) => (
                   <Text key={k} style={{ fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.45)' }}>{step}</Text>
                 ))}
               </View>

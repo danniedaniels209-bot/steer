@@ -16,6 +16,7 @@ import {
 } from '@/lib/ag-ui';
 import { RowIn, SmallButton, StrikeText, SwipeRow, TaskCheck, TipTarget, ago, haptic } from '@/ui';
 import { color as C, font } from '@/ui/tokens';
+import { useReloadKey } from '@/ui/dataSignal';
 
 const FILTERS = ['Today', 'Upcoming', 'No date', 'Completed'] as const;
 
@@ -27,7 +28,7 @@ export function TasksView() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Today');
   const [quickTitle, setQuickTitle] = useState('');
   const [dueAt, setDueAt] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

@@ -18,6 +18,7 @@ import {
   type AgIconName,
 } from '@/lib/ag-ui';
 import { Glass, Icon, TipTarget, color as C, font, knobGradient, radius } from '@/ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 interface PlanBlock {
   title: string;
@@ -41,7 +42,7 @@ export default function DayPlanScreen() {
   const [blocks, setBlocks] = useState<PlanBlock[]>([]);
   const [reminderCount, setReminderCount] = useState(0);
   const [planLoad, setPlanLoad] = useState<'loading' | 'ok' | 'error'>('loading');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

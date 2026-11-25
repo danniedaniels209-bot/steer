@@ -13,6 +13,7 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 const FILTERS = ['New', 'Saved', 'Applied', 'Dismissed', 'All'] as const;
 
@@ -22,7 +23,7 @@ export default function OpportunitiesScreen() {
 
   const [opps, setOpps] = useState<OpportunityItem[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('New');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

@@ -12,13 +12,14 @@ import {
   useOverlay,
   useSteerApis,
 } from '@/lib/ag-ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 export default function GradebookScreen() {
   const { learn, make } = useSteerApis();
   const o = useOverlay();
   const [className, setClassName] = useState('');
   const [entries, setEntries] = useState<GradebookEntry[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

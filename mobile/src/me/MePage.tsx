@@ -9,7 +9,7 @@ const nav = (path: string) => router.push(path as never);
 const items: Record<string, Item[]> = {
   '/me': [
     { title: 'Appearance & accessibility', sub: 'Theme, contrast and text size', route: '/me/appearance', icon: 'me' },
-    { title: 'AI', sub: 'Pick your AI and manage keys', route: '/me/ai', icon: 'spark' },
+    { title: 'AI', sub: 'Pick your AI and add AI keys', route: '/me/ai', icon: 'spark' },
     { title: 'What STEER knows', sub: 'Review and manage saved memories', route: '/me/memory', icon: 'book' },
     { title: 'Notifications', sub: 'Quiet hours and alerts', route: '/me/notifications', icon: 'bell' },
     { title: 'Connected services', sub: 'Accounts and integrations', route: '/me/services', icon: 'grid' },

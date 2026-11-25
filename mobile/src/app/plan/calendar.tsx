@@ -131,7 +131,7 @@ export default function CalendarScreen() {
         <AgRow
           icon="route"
           title="Travel"
-          sub="Leave by — · Route —"
+          sub="Your trips, itinerary and packing"
           chev
           onPress={() => router.navigate('/plan/trips' as never)}
         />

@@ -2,11 +2,12 @@
    useEngine(fn) -> { state, data, reload }; <DataView> turns that into Skeleton / content / EmptyState /
    "Not connected" / "Sign in" / the real error with Try again. */
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 import { describeDataError, type HonestDataError } from '@/api/shop';
 import type { ApiClient } from '@/api/client';
 import { getMobileRuntime } from '@/runtime';
+import { onDataChanged } from './dataSignal';
 import { EmptyState, ErrorState, OfflineState, Skeleton } from './State';
 import { Icon, type IconName } from './Icon';
 import { color, font, type } from './tokens';
@@ -31,6 +32,7 @@ export function useEngine<T>(fn: (api: ApiClient) => Promise<T>, deps: unknown[]
       .catch((e: unknown) => { if (n === seq.current) setLoad({ state: 'error', error: describeDataError(e) }); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(run);
+  useEffect(() => onDataChanged(run), [run]); // STEER changed something: show it without a pull-to-refresh
   return { ...load, reload: run };
 }
 

@@ -11,12 +11,13 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { SmallButton } from '@/ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 export default function RemindersScreen() {
   const { plan } = useSteerApis();
   const o = useOverlay();
   const [schedules, setSchedules] = useState<ScheduledReminder[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
 
   useEffect(() => {
     let cancelled = false;

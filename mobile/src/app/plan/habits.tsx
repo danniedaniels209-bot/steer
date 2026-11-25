@@ -13,6 +13,7 @@ import {
   useSteerApis,
 } from '@/lib/ag-ui';
 import { DrawTick, RowIn, SmallButton, color as C, font, haptic } from '@/ui';
+import { useReloadKey } from '@/ui/dataSignal';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -23,7 +24,7 @@ export default function HabitsScreen() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [stats, setStats] = useState<HabitStats | null>(null);
   const [month, setMonth] = useState<'this' | 'prev'>('this');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useReloadKey();
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
