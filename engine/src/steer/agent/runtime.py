@@ -170,10 +170,34 @@ class AgentRuntime:
                 parts.append(text.strip())
         return "\n\n".join(parts)
 
+    async def _local_time_line(self, user_id: str) -> str:
+        """The person's own clock, so "remind me at 9" means 9:00 where they are, not 9:00 UTC."""
+        try:
+            from zoneinfo import ZoneInfo
+
+            from steer.auth.models import User
+
+            async with self.session_factory() as s:
+                user = await s.get(User, user_id)
+            tz_name = (getattr(user, "timezone", None) or "").strip()
+            if not tz_name or tz_name.upper() == "UTC":
+                return ""
+            local = datetime.now(ZoneInfo(tz_name))
+        except Exception:  # noqa: BLE001 - unknown zone or no account row: fall back to UTC only
+            return ""
+        off = local.strftime("%z")
+        off = f"{off[:3]}:{off[3:]}"
+        return (f"The person's local time is {local.strftime('%Y-%m-%d %H:%M (%A)')} ({tz_name}, UTC{off}). "
+                f"Times they mention are in their local time: write them with their offset, "
+                f"e.g. {local.strftime('%Y-%m-%d')}T09:00:00{off}, and say times back to them in local time.")
+
     async def _system_prompt(self, user_id: str, goal: str, mode: str, voice: bool = False,
                              skill_instructions: str | None = None, skill_name: str | None = None) -> str:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC (%A)")
         prompt = f"{BASE_PROMPT}\n\nCurrent time: {now}."
+        local = await self._local_time_line(user_id)
+        if local:
+            prompt += " " + local
         if mode == "background":
             prompt += "\n\n" + BACKGROUND_PROMPT
         if voice:

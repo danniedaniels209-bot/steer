@@ -25,6 +25,7 @@ import { WakingNotice } from '@/features/waking/WakingNotice';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { setAppIdentity } from '@/api/client';
+import { syncTimeZone } from '@/features/timezone';
 
 // before any request: tell the server which app and version is asking (it refuses versions the owner retired)
 setAppIdentity(Platform.OS, Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null);
@@ -47,6 +48,8 @@ export default function RootLayout() {
       // Offline storage can be missing (the web version, or a phone short on space): carry on online-only.
       try { await instance.start(); }
       catch (e) { console.warn('STEER offline storage unavailable; working online only:', e instanceof Error ? e.message : String(e)); }
+      // the account uses the phone's time zone, so the AI's '9am' is local 9am
+      void syncTimeZone(instance.api);
       // ring when someone calls while the app is open
       if (!disposed) stopCalls = startIncomingCallListener(instance.api, (id) => router.push(`/calls/${id}` as never));
       // over-the-air updates and the version policy (does nothing in development or when updates are off)

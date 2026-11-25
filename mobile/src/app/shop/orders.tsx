@@ -62,12 +62,12 @@ export default function CatalogueOrdersScreen() {
         } else {
           await api.request('/v1/tools/message_draft/run', {
             method: 'POST',
-            body: {
-              channel: selected.customer_email ? 'email' : 'telegram',
+            body: { arguments: {  // the tool runner takes the tool's fields inside "arguments"
+              channel: selected.customer_email ? 'email' : 'sms',
               recipient,
               subject: `Order ${orderRef}`,
               body: `Hi ${selected.customer_name || 'there'}, an update regarding your catalogue order ${orderRef}.`,
-            },
+            } },
           });
         }
         return 'Reply drafted';
