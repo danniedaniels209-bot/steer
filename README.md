@@ -15,6 +15,8 @@ STEER is a proactive AI assistant for the phone. This repository holds both halv
 
 ---
 
+> **Picking up work?** Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first: what was just done, what remains, and the rules.
+
 ## Rules that must never be broken
 
 1. **Never commit secrets.** Keys live outside the repo: `engine/.env` (local only), `C:\Users\USER\steer-private\`
