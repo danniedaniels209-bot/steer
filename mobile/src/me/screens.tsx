@@ -271,55 +271,77 @@ export function AppearanceScreen() {
 type PKey = { id: string; provider: string; label: string; last4: string; enabled: boolean; priority: number; models?: Record<string, string>; created_at: string };
 type Prefs = { smart?: string | null; fast?: string | null; embed?: string | null; own_keys_only?: boolean; natural_voice?: boolean };
 
-function ProviderModelPicker({
-  provider,
-  route,
-  presetModel,
-  onPick,
-}: {
-  provider: string;
-  route: 'smart' | 'fast' | 'embed';
-  presetModel?: string;
-  onPick: (fullModel: string) => void;
-}) {
-  const models = useEngine((api) => api.request<{ models?: string[] }>(`/v1/ai/models?provider=${encodeURIComponent(provider)}`).catch(() => ({ models: [] })), [provider]);
-  const [custom, setCustom] = useState(presetModel ?? '');
+/* ---------- AI: one simple page. Pick one AI, see your keys, done. ---------- */
+const NOT_CHAT = /embed|rerank|whisper|tts|speech|transcri|guard|moderation|retriev|parse|ocr|clip\b|-reward/i;
+
+/** "meta-llama/llama-3.3-70b-instruct:free" -> { name: "Llama 3.3 70b Instruct", by: "Meta Llama", free: true } */
+export function describeModel(id: string, provider = ''): { name: string; by: string; free: boolean } {
+  const free = /:free$/i.test(id);
+  const slash = id.indexOf('/');
+  const org = slash > 0 ? id.slice(0, slash) : '';
+  const model = slash > 0 ? id.slice(slash + 1) : id;
+  const words = (t: string) => t.replace(/:free$/i, '').replace(/[-_]+/g, ' ').replace(/\b([a-z])/g, (c) => c.toUpperCase()).trim();
+  return { name: words(model), by: org ? words(org) : providerName(provider), free };
+}
+
+/** "openrouter:meta-llama/x:free" -> { provider: "openrouter", model: "meta-llama/x:free" } */
+export function splitPref(full?: string | null): { provider: string; model: string } | null {
+  if (!full) return null;
+  const i = full.indexOf(':');
+  return i > 0 ? { provider: full.slice(0, i), model: full.slice(i + 1) } : null;
+}
+
+function ModelChooser({ providers, current, onUse }: { providers: string[]; current?: string | null; onUse: (full: string) => Promise<void> }) {
+  const cur = splitPref(current);
+  const [provider, setProvider] = useState(cur && providers.includes(cur.provider) ? cur.provider : providers[0] ?? 'openrouter');
+  const [freeOnly, setFreeOnly] = useState(provider === 'openrouter');
   const [q, setQ] = useState('');
   const [shown, setShown] = useState(40);
-  const all = dataOf(models)?.models ?? [];
-  // every model the provider offers, searchable; embedding models listed only for the embed route
+  const [picked, setPicked] = useState<string | null>(cur && cur.provider === provider ? cur.model : null);
+  const [busy, setBusy] = useState(false);
+  const models = useEngine((api) => api.request<{ models?: string[] }>(`/v1/ai/models?provider=${encodeURIComponent(provider)}`).catch(() => ({ models: [] as string[] })), [provider]);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const all = (dataOf(models)?.models ?? []).filter((id) => !NOT_CHAT.test(id));
+  const hasFree = all.some((id) => /:free$/i.test(id));
   const list = all
-    .filter((id) => (route === 'embed') === /embed/i.test(id))
+    .filter((id) => !(freeOnly && hasFree) || /:free$/i.test(id))
     .filter((id) => words.every((w) => id.toLowerCase().includes(w)))
-    .sort((x, y) => x.localeCompare(y));
-  const toFull = (m: string) => {
-    const clean = m.trim();
-    return clean.includes(':') ? clean : `${provider}:${clean}`;
+    .sort((x, y) => describeModel(x, provider).name.localeCompare(describeModel(y, provider).name));
+  const choose = (p: string) => {
+    setProvider(p); setFreeOnly(p === 'openrouter'); setQ(''); setShown(40);
+    setPicked(cur && cur.provider === p ? cur.model : null);
   };
+  const pickedInfo = picked ? describeModel(picked, provider) : null;
   return (
     <View style={{ gap: 10 }}>
-      <Field value={custom} onChange={setCustom} placeholder={`${provider}:model-id`} auto="none" />
-      <GoButton
-        label={`Use ${route} model`}
-        disabled={!custom.trim()}
-        onPress={() => onPick(toFull(custom))}
-      />
-      {models.state === 'loading' ? <Text style={type.rowSub}>Loading this provider's models…</Text> : null}
-      {all.length > 0 ? (
-        <>
-          <Field value={q} onChange={(v) => { setQ(v); setShown(40); }} placeholder={`Search ${all.length} models, e.g. llama 70b`} icon="search" auto="none" />
-          <Text style={type.rowSub}>{q.trim() ? `${list.length} match${list.length === 1 ? '' : 'es'}` : `${list.length} ${route === 'embed' ? 'embedding ' : ''}models from ${providerName(provider)}`}</Text>
-          {list.length ? (
-            <Card>
-              {list.slice(0, shown).map((id, i) => (
-                <Row key={id} first={i === 0} icon="spark" title={id} sub={custom === toFull(id) ? 'Selected' : `Tap to use as ${route} model`} onPress={() => { setCustom(toFull(id)); onPick(toFull(id)); }} />
-              ))}
-            </Card>
-          ) : <Text style={type.rowSub}>No model matches that search.</Text>}
-          {list.length > shown ? <SmallButton label={`Show ${Math.min(60, list.length - shown)} more`} onPress={() => setShown((n) => n + 60)} /> : null}
-        </>
-      ) : models.state === 'ok' ? <Text style={type.rowSub}>This provider did not send a model list. Type the model name above.</Text> : null}
+      {providers.length > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {providers.map((p) => <SmallButton key={p} label={providerName(p)} tone={p === provider ? 'dark' : 'outline'} onPress={() => choose(p)} />)}
+        </View>
+      ) : null}
+      {hasFree ? <ToggleRow first icon="spark" title="Free models only" sub="Hide paid models" value={freeOnly} onChange={(x) => { setFreeOnly(x); setShown(40); }} /> : null}
+      <Field value={q} onChange={(v) => { setQ(v); setShown(40); }} placeholder="Search, e.g. llama, qwen, gemma" icon="search" auto="none" />
+      <GoButton label={busy ? 'Saving…' : pickedInfo ? `Use ${pickedInfo.name}` : 'Tap a model below'} disabled={!picked || busy} onPress={async () => {
+        if (!picked) return;
+        setBusy(true);
+        try { await onUse(`${provider}:${picked}`); } finally { setBusy(false); }
+      }} />
+      {models.state === 'loading' ? <Text style={type.rowSub}>{`Loading ${providerName(provider)} models…`}</Text> : null}
+      {models.state === 'ok' ? <Text style={type.rowSub}>{`${list.length} ${freeOnly && hasFree ? 'free ' : ''}model${list.length === 1 ? '' : 's'}${q.trim() ? ' match' : ''}`}</Text> : null}
+      {list.length ? (
+        <Card>
+          {list.slice(0, shown).map((id, i) => {
+            const d = describeModel(id, provider);
+            const isCur = !!cur && cur.provider === provider && cur.model === id;
+            return (
+              <Row key={id} first={i === 0} icon={picked === id ? 'check' : 'spark'} title={d.name}
+                sub={[d.by, d.free ? 'Free' : null, isCur ? 'In use now' : null, picked === id && !isCur ? 'Selected' : null].filter(Boolean).join(' · ')}
+                onPress={() => setPicked(id)} />
+            );
+          })}
+        </Card>
+      ) : models.state === 'ok' ? <Text style={type.rowSub}>{`No models match. Try another word${freeOnly && hasFree ? ' or turn off Free models only' : ''}.`}</Text> : null}
+      {list.length > shown ? <SmallButton label="Show more" onPress={() => setShown((n) => n + 60)} /> : null}
     </View>
   );
 }
@@ -328,78 +350,112 @@ export function MyAIScreen() {
   const o = useOverlay();
   const keys = useJ<PKey[]>('/v1/providers/keys');
   const prefs = useJ<Prefs>('/v1/ai/preferences');
-  const [route, setRoute] = useState<'smart' | 'fast' | 'embed'>('smart');
-  const [testingId, setTestingId] = useState<string | null>(null);
-  const ks = dataOf(keys) ?? [], pf = dataOf(prefs);
-  const setPref = (body: Prefs, what: string) => o.confirm({ title: 'Change AI preferences?', lines: Object.entries(body).map(([k, v]) => [humanize(k), typeof v === 'boolean' ? (v ? 'On' : 'Off') : dash(v)]), confirm: 'Save', note: what,
-    onConfirm: async () => { await call((api) => api.request('/v1/ai/preferences', { method: 'PUT', body: { ...pf, ...body } })); prefs.reload(); return 'Saved'; } });
-  const activeKeys = ks.filter((k) => k.enabled);
-  const pickModel = (provider: string, r: 'smart' | 'fast' | 'embed', preset?: string) => {
-    o.sheet(`${humanize(provider)} · ${humanize(r)}`, (close) => (
-      <ProviderModelPicker
-        provider={provider}
-        route={r}
-        presetModel={preset}
-        onPick={(full) => {
-          close();
-          setPref({ [r]: full }, `Uses ${full} for ${humanize(r)} tasks.`);
-        }}
-      />
+  const [testing, setTesting] = useState<string | null>(null);
+  const [health, setHealth] = useState<Record<string, string>>({});
+  const [advanced, setAdvanced] = useState(false);
+  const ks = dataOf(keys) ?? [];
+  const pf = dataOf(prefs);
+  const active = ks.filter((k) => k.enabled);
+  const providers = [...new Set(active.map((k) => k.provider))];
+  const curFull = typeof pf?.smart === 'string' ? pf.smart : null;
+  const cur = splitPref(curFull);
+  const curInfo = cur ? describeModel(cur.model, cur.provider) : null;
+  const save = async (body: Prefs, done: string) => {
+    await call((api) => api.request('/v1/ai/preferences', { method: 'PUT', body: { ...pf, ...body } }));
+    prefs.reload();
+    o.toast(done);
+  };
+  const openChooser = () => {
+    if (!providers.length) { o.toast('Add a key first'); return; }
+    o.sheet('Choose your AI', (close) => (
+      <ModelChooser providers={providers} current={curFull} onUse={async (full) => {
+        const sp = splitPref(full);
+        await save({ smart: full, fast: full }, `STEER now uses ${sp ? describeModel(sp.model, sp.provider).name : full}`);
+        close();
+      }} />
     ));
   };
-  const pick = (r: 'smart' | 'fast' | 'embed') => o.sheet(`${humanize(r)} provider`, (close) => (
-    <Card>
-      <Row first icon="spark" title="STEER default" sub="Let STEER choose" onPress={() => { close(); setPref({ [r]: null }, 'STEER picks the provider.'); }} />
-      {activeKeys.map((k) => (
-        <Row
-          key={k.id}
-          icon="shield"
-          title={k.label || humanize(k.provider)}
-          sub={k.models?.[r] ? `${k.provider}:${k.models[r]}` : `Choose ${humanize(k.provider)} model`}
-          onPress={() => { close(); pickModel(k.provider, r, k.models?.[r]); }}
-        />
-      ))}
-    </Card>));
-  const toggleKey = (k: PKey) => o.confirm({ title: `${k.enabled ? 'Turn off' : 'Turn on'} ${k.label || humanize(k.provider)}?`, lines: [['Key', `•••• ${k.last4}`], ['Enabled', k.enabled ? 'Off' : 'On']], confirm: k.enabled ? 'Turn off' : 'Turn on',
-    onConfirm: async () => { await call((api) => api.request(`/v1/providers/keys/${k.id}`, { method: 'PATCH', body: { enabled: !k.enabled } })); keys.reload(); return 'Saved'; } });
-  const test = async (k: PKey) => {
-    if (testingId) return;
-    setTestingId(k.id);
-    try {
-      const r = await call((api) => api.request<J>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
-      o.toast(r.ok === false ? `Not working: ${dash(r.reason ?? r.error)}` : `Key works${r.model ? ` with ${String(r.model)}` : ''}`);
-    } catch (e) {
-      o.toast((e as Error).message);
-    } finally {
-      setTestingId(null);
+  const addKeys = () => o.sheet('Add keys', (close) => (
+    <View style={{ gap: 10 }}>
+      <RowCard icon="clip" title="Paste your .env" sub="All your keys at once. Each goes to the right place." onPress={() => {
+        close();
+        o.sheet('Paste your .env', (c2) => <ImportKeysBody existing={ks} onDone={(msg) => { c2(); keys.reload(); o.toast(msg); }} />);
+      }} />
+      <RowCard icon="shield" title="Add one key" sub="Choose the provider and paste its key" onPress={() => { close(); router.push('/me/ai/keys' as never); }} />
+    </View>
+  ));
+  const testProvider = async (p: string) => {
+    if (testing) return;
+    setTesting(p);
+    const mine = active.filter((k) => k.provider === p);
+    let ok = 0;
+    let reason = '';
+    for (const k of mine) {
+      try {
+        const r = await call((api) => api.request<J>(`/v1/providers/keys/${k.id}/test`, { method: 'POST' }));
+        if (r.ok === false) reason = String(r.reason ?? r.error ?? ''); else ok++;
+      } catch (e) { reason = (e as Error).message; }
     }
+    setHealth((h) => ({ ...h, [p]: ok === mine.length ? 'All working' : ok ? `${ok} of ${mine.length} working` : 'Not working' }));
+    o.toast(ok === mine.length ? `${providerName(p)}: all ${ok} key${ok === 1 ? '' : 's'} working` : `${providerName(p)}: ${ok} of ${mine.length} working${reason ? `. ${reason}` : ''}`);
+    setTesting(null);
   };
   return (
-    <Screen bg="me-settings" mistTop nav={false} dock={<GoButton label="Add key" onPress={go('/me/ai/keys')} />}>
-      <BackTitle title="My AI" sub="Manage your AI providers and model preferences." backTo="/me" />
+    <Screen bg="me-settings" mistTop nav={false} dock={<GoButton label={providers.length ? 'Choose your AI' : 'Add keys'} onPress={providers.length ? openChooser : addKeys} />}>
+      <BackTitle title="AI" sub="Pick the AI STEER uses. Add or check your keys." backTo="/me" />
       <Page>
         <LoadNote loads={[keys, prefs]} reload={() => { keys.reload(); prefs.reload(); }} />
-        <SectionLabel>AI keys</SectionLabel>
-        {ks.length === 0 ? <RowCard icon="shield" title="No AI keys yet" sub="Add your own key, like 'Groq - Llama 3', or let STEER use its own AI." right={<SmallButton label="Add key" tone="dark" onPress={go('/me/ai/keys')} />} onPress={go('/me/ai/keys')} /> : ks.map((k) => (
-          <Glass key={k.id} strong radius={22} style={{ padding: 16, marginTop: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><Text style={{ fontFamily: font.headBold, fontSize: 19, color: C.ink }}>{k.label || humanize(k.provider)}</Text><Text style={type.rowSub}>•••• •••• {k.last4} · Priority {k.priority}</Text></View>
-              <Text style={[type.rowSub, { marginRight: 8 }]}>Enabled</Text><Switch value={k.enabled} onValueChange={() => toggleKey(k)} trackColor={{ false: 'rgba(0,0,0,0.18)', true: C.orange }} thumbColor="#fff" accessibilityLabel={`${k.label} enabled`} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><SmallButton label="Manage" icon="pen" onPress={go('/me/ai/keys')} /><SmallButton label={testingId === k.id ? 'Testing…' : 'Test'} icon="play" tone="dark" disabled={testingId === k.id} onPress={() => void test(k)} /></View>
-          </Glass>))}
-        <SectionLabel>Model preferences</SectionLabel>
-        <Segmented options={[['smart', 'Smart'], ['fast', 'Fast'], ['embed', 'Embed']]} value={route} onChange={setRoute} />
+        <Glass strong radius={24} style={{ padding: 18, marginTop: 12, gap: 6 }}>
+          <Text style={type.rowSub}>YOUR AI</Text>
+          {!providers.length ? (
+            <>
+              <Text style={{ fontFamily: font.headBold, fontSize: 21, color: C.ink }}>No AI key yet</Text>
+              <Text style={type.body}>Add a key from NVIDIA, OpenRouter or Groq. OpenRouter has many free models.</Text>
+            </>
+          ) : curInfo && cur ? (
+            <>
+              <Text style={{ fontFamily: font.headBold, fontSize: 21, color: C.ink }}>{curInfo.name}</Text>
+              <Text style={type.rowSub}>{[curInfo.by, providerName(cur.provider), curInfo.free ? 'Free' : null].filter(Boolean).join(' · ')}</Text>
+              <View style={{ flexDirection: 'row', marginTop: 6 }}><SmallButton label="Change" icon="pen" onPress={openChooser} /></View>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontFamily: font.headBold, fontSize: 21, color: C.ink }}>Automatic</Text>
+              <Text style={type.rowSub}>STEER picks a model from your keys. Choose one to always use the same AI.</Text>
+              <View style={{ flexDirection: 'row', marginTop: 6 }}><SmallButton label="Choose" icon="spark" onPress={openChooser} /></View>
+            </>
+          )}
+        </Glass>
+
+        <SectionLabel>Your keys</SectionLabel>
         <Card>
-          {(['smart', 'fast', 'embed'] as const).map((r, i) => <Row key={r} first={i === 0} icon={r === route ? 'spark' : 'grid'} title={`${humanize(r)} provider`} value={pf?.[r] ? humanize(String(pf[r])) : 'STEER default'} onPress={() => pick(r)} />)}
+          {providers.length === 0 ? <Row first icon="shield" title="No keys yet" sub="Tap to add your keys" onPress={addKeys} /> : providers.map((p, i) => {
+            const n = active.filter((k) => k.provider === p).length;
+            return (
+              <Row key={p} first={i === 0} icon="shield" title={providerName(p)}
+                sub={[`${n} key${n === 1 ? '' : 's'}`, health[p] ?? 'Tap to test'].join(' · ')}
+                value={testing === p ? 'Testing…' : undefined} onPress={() => void testProvider(p)} />
+            );
+          })}
         </Card>
-        <Card>
-          <ToggleRow first icon="shield" title="Own keys only" sub="Use only your added keys for all routes." value={!!pf?.own_keys_only} onChange={(x) => setPref({ own_keys_only: x }, x ? 'If your keys fail, STEER will not fall back to its own.' : 'STEER may use its own AI when your keys are not set.')} />
-          <ToggleRow icon="mic" title="Natural voice" sub="Use a natural voice for spoken replies." value={!!pf?.natural_voice} onChange={(x) => setPref({ natural_voice: x }, 'Spoken replies only.')} />
-        </Card>
-        <RowCard icon="search" title="Web search" sub="Manage search provider access" onPress={go('/me/ai/search')} />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <View style={{ flex: 1 }}><SmallButton label="Add keys" icon="clip" onPress={addKeys} /></View>
+          <View style={{ flex: 1 }}><SmallButton label="Manage keys" icon="pen" onPress={go('/me/ai/keys')} /></View>
+        </View>
+
+        <RowCard icon="search" title="Web search" sub="Tavily key for searching the web" onPress={go('/me/ai/search')} />
         <RowCard icon="book" title="What STEER knows" sub="Review and manage saved memories" onPress={go('/me/memory')} />
-        <RowCard icon="spark" title="Capability impact" sub="Route choice affects quality, speed and available features." />
+
+        <Pressable onPress={() => setAdvanced((x) => !x)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: C.ink, textDecorationLine: 'underline' }}>{advanced ? 'Hide advanced' : 'Advanced'}</Text>
+        </Pressable>
+        {advanced ? (
+          <Card>
+            <ToggleRow first icon="shield" title="Use only my keys" sub="Never use STEER's own AI" value={!!pf?.own_keys_only} onChange={(x) => void save({ own_keys_only: x }, 'Saved')} />
+            <ToggleRow icon="mic" title="Natural voice" sub="A more natural voice for spoken replies" value={!!pf?.natural_voice} onChange={(x) => void save({ natural_voice: x }, 'Saved')} />
+            <Row icon="spark" title="Use automatic choice" sub="Let STEER pick the model again" onPress={() => void save({ smart: null, fast: null }, 'STEER picks the model automatically')} />
+          </Card>
+        ) : null}
         <View style={{ height: 20 }} />
       </Page>
     </Screen>

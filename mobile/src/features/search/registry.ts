@@ -88,7 +88,7 @@ export const PLACES: Place[] = [
   { path: '/care/channels', title: 'Care channels', sub: 'WhatsApp and Telegram for customers', icon: 'chat', section: 'Care', words: ['whatsapp', 'telegram', 'connect channel'] },
   // Settings
   { path: '/me', title: 'Me and settings', sub: 'Profile and settings', icon: 'me', section: 'Settings', words: ['settings', 'profile', 'account', 'preferences'] },
-  { path: '/me/ai', title: 'My AI', sub: 'AI keys and model choices', icon: 'spark', section: 'Settings', words: ['api key', 'keys', 'groq', 'openrouter', 'model', 'ai settings'] },
+  { path: '/me/ai', title: 'AI', sub: 'Pick your AI and manage keys', icon: 'spark', section: 'Settings', words: ['api key', 'keys', 'groq', 'openrouter', 'model', 'ai settings'] },
   { path: '/me/notifications', title: 'Notifications', sub: 'What reaches you, and when', icon: 'bell', section: 'Settings', words: ['alerts', 'quiet hours', 'sound', 'do not disturb'] },
   { path: '/me/security', title: 'Security', sub: 'Password, lock and devices', icon: 'shield', section: 'Settings', words: ['password', 'change password', 'lock', 'pin', 'sign out', 'logout'] },
   { path: '/me/devices', title: 'Signed-in phones', sub: 'Phones using your account', icon: 'me', section: 'Settings', words: ['devices', 'phones', 'sign out phone'] },
