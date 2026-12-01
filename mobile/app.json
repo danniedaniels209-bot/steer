@@ -3,7 +3,7 @@
     "name": "STEER",
     "slug": "steer-mobile",
     "scheme": "steer",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "runtimeVersion": "1.1.0",
     "updates": {
       "enabled": false,
@@ -26,7 +26,7 @@
     },
     "android": {
       "allowBackup": false,
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",

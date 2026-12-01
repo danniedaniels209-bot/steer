@@ -1,7 +1,7 @@
 // matches screens-final/S73-Create-image.jpg
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import type { ImageModel, ImageSize } from '@/api/types';
+import type { ImageSize } from '@/api/types';
 import {
   AgCard,
   AgRow,
@@ -38,9 +38,9 @@ export default function CreateImageScreen() {
     void Promise.all([make.imageOptions().catch(() => null), make.listImages().catch(() => [])]).then(([opts, imgs]) => {
       if (cancelled) return;
       if (opts) {
-        const list = Object.keys(opts.models ?? {});
-        setModels(list);
-        setModel(opts.default_model || list[0] || '');
+        // Leave the model blank: the engine uses the choice saved in Me > My AI > Image models (with fallback),
+        // and only an explicit model typed here overrides it.
+        setModels(Object.keys(opts.models ?? {}));
       }
       if (imgs.length > 0) setGalleryText(`${imgs.length} generated asset(s) saved`);
     });
@@ -59,14 +59,14 @@ export default function CreateImageScreen() {
             name: 'model',
             label: 'Model',
             required: true,
-            placeholder: models.length > 0 ? models.join(', ') : 'Image model name',
+            placeholder: models.length > 0 ? models.join(', ') : 'Any image model ID (blank uses My AI)',
             defaultValue: model,
           },
         ]}
         onSubmit={(vals) => {
           const m = (vals.model ?? '').trim();
           setModel(m);
-          o.toast(`Model: ${m}`);
+          o.toast(m ? `Model: ${m}` : 'Using the model saved in My AI');
         }}
       />
     ));
@@ -81,14 +81,10 @@ export default function CreateImageScreen() {
     const fullPrompt = (style ? `${raw}, ${style.toLowerCase()} style` : raw).slice(0, 2000);
     setGalleryText('Generating...');
     try {
-      const chosenModel: ImageModel | undefined =
-        model === 'flux.1-dev' || model === 'flux.1-schnell' || model === 'recraft-v4.1-flash'
-          ? (model as ImageModel)
-          : undefined;
       const res = await make.generateImage({
         prompt: fullPrompt,
         size,
-        model: chosenModel,
+        model: model.trim() || undefined,
       });
       setGalleryText(res.id ? `Generated asset ${res.id}` : 'Image generated');
       o.toast('Visual asset generated');
@@ -120,7 +116,7 @@ export default function CreateImageScreen() {
       <PillTray
         title="Model and style"
         items={[
-          { label: model ? `Model: ${model}` : 'Model', onPress: chooseModel },
+          { label: model ? `Model: ${model}` : 'Model: My AI settings', onPress: chooseModel },
           ...STYLES.map((st) => ({
             label: st,
             selected: style === st,

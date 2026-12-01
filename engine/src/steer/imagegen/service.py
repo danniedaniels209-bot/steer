@@ -1,20 +1,21 @@
-"""Text-to-image, saved into the user's Documents. Two services:
+"""Text-to-image, saved into the user's Documents. The person chooses the service and the model ID:
 
-FLUX on NVIDIA (build.nvidia.com), the default
-  POST https://ai.api.nvidia.com/v1/genai/black-forest-labs/<model>   (Bearer NVIDIA key, the same key as NIM chat)
+NVIDIA (build.nvidia.com)
+  POST https://ai.api.nvidia.com/v1/genai/black-forest-labs/<model>   (Bearer NVIDIA key)
   Body:  {"prompt", "mode": "base", "width", "height", "steps"}   (cfg_scale only when given; NVIDIA rejects "seed")
   Reply: image as base64 in artifacts[0].base64
 
-Recraft V4.1 Flash on OpenRouter
+OpenRouter (openrouter.ai)
   POST https://openrouter.ai/api/v1/chat/completions   (Bearer OpenRouter key)
   Body:  {"model", "messages": [{"role": "user", "content": prompt}], "modalities": ["image"], "image_config": {"aspect_ratio"}}
   Reply: choices[0].message.images[0].image_url.url = data:image/webp;base64,...  (saved as PNG)
-  Free until STEER_RECRAFT_FREE_UNTIL (default 2026-11-28, inclusive, UTC). After that it is hidden and refused, except for
-  people who added their OWN OpenRouter key (they pay OpenRouter themselves for the paid model).
 
-Keys: the user's own keys first, then the server's keys only where the owner-only key rule allows (llm/keys_policy.py).
-When no model is chosen and FLUX can't be used (no key, provider down, credits used up), Recraft is tried if available.
-Every image stores its model and licence note. Bytes are always checked to really be an image before saving.
+Any model ID the person types is accepted: NVIDIA paths are black-forest-labs/<id> unless a slash is given,
+OpenRouter model IDs are sent exactly as typed. Images always use the person's OWN key on the service they chose
+(or the default service, NVIDIA). The server's shared keys are never used for image work, so every picture is paid
+for by the account that owns the key. If the chosen service cannot be used and fallback is on, the other service is
+tried with its own chosen model ID. Every image stores its model and licence note; bytes are always checked to really
+be an image before saving.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import io
 import os
 import re
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Any
 
 import httpx
@@ -35,34 +36,54 @@ from steer.db import Base, new_id, utcnow
 
 BASE_URL = os.environ.get("STEER_IMAGE_BASE_URL", "https://ai.api.nvidia.com/v1/genai")
 OPENROUTER_URL = os.environ.get("STEER_OPENROUTER_IMAGE_URL", "https://openrouter.ai/api/v1/chat/completions")
-RECRAFT = "recraft-v4.1-flash"
 MODELS: dict[str, dict[str, Any]] = {
     "flux.1-dev": {"service": "nvidia", "path": "black-forest-labs/flux.1-dev",
                    "licence": "FLUX.1-dev: non-commercial use only (Black Forest Labs licence; NVIDIA API trial terms)",
                    "steps": 30, "max_steps": 50},
     "flux.1-schnell": {"service": "nvidia", "path": "black-forest-labs/flux.1-schnell", "licence": "FLUX.1-schnell: Apache 2.0",
                        "steps": 4, "max_steps": 8},
-    RECRAFT: {"service": "openrouter", "free_id": "recraft/recraft-v4.1-flash-v2:free", "paid_id": "recraft/recraft-v4.1-flash-v2",
-              "licence": "Recraft V4.1 Flash via OpenRouter: Recraft and OpenRouter terms apply", "steps": 0, "max_steps": 0},
 }
 DEFAULT_MODEL = os.environ.get("STEER_IMAGE_MODEL", "flux.1-dev")
 SIZES = {"square": (1024, 1024), "portrait": (768, 1344), "landscape": (1344, 768), "wide": (1216, 832)}
 ASPECT = {"square": "1:1", "portrait": "9:16", "landscape": "16:9", "wide": "3:2"}
 MAX_PROMPT = 2000
 PER_HOUR = int(os.environ.get("STEER_IMAGES_PER_HOUR", "30"))
-FALLBACK_CODES = {"no_keys", "provider_down", "no_internet", "keys_rejected", "usage_limit"}
+FALLBACK_CODES = {"no_keys", "provider_down", "no_internet", "keys_rejected", "usage_limit", "not_available"}
+MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+~-]{0,127}$")
+
+# The two services a person can choose between, and the models worth showing as suggestions. Any other model ID
+# the person types is accepted: NVIDIA paths are black-forest-labs/<id> unless a slash is given; OpenRouter model
+# IDs are sent exactly as typed. OpenRouter has no default: the person picks or types a model themselves.
+PROVIDER_LABEL = {"nim": "NVIDIA", "openrouter": "OpenRouter"}
+PROVIDER_DEFAULT: dict[str, str | None] = {"nim": "flux.1-dev", "openrouter": None}
+CURATED: dict[str, list[str]] = {
+    "nim": ["flux.1-dev", "flux.1-schnell"],
+    "openrouter": ["google/gemini-2.5-flash-image", "openai/gpt-image-1"],
+}
 
 
-def recraft_free_until() -> date:
-    raw = os.environ.get("STEER_RECRAFT_FREE_UNTIL", "2026-11-28").strip()
-    try:
-        return date.fromisoformat(raw)
-    except ValueError:
-        return date(2026, 11, 28)
+def model_spec(provider: str, model: str) -> dict[str, Any]:
+    """The request shape for one model ID on one service. Known NVIDIA models keep their licence and step limits."""
+    known = MODELS.get(model)
+    if known and provider == "nim" and known["service"] == "nvidia":
+        return {**known, "provider": provider, "id": model}
+    if provider == "nim":
+        path = model if "/" in model else f"black-forest-labs/{model}"
+        return {"service": "nvidia", "provider": "nim", "id": model, "path": path, "steps": 30, "max_steps": 60,
+                "licence": "NVIDIA API terms and the model's own licence apply."}
+    return {"service": "openrouter", "provider": "openrouter", "id": model,
+            "licence": "OpenRouter and the model provider's terms apply.", "steps": 0, "max_steps": 0}
 
 
-def recraft_is_free(today: date | None = None) -> bool:
-    return (today or datetime.now(timezone.utc).date()) <= recraft_free_until()
+def split_model(value: str | None) -> tuple[str | None, str | None]:
+    """"nim:flux.1-dev" -> ("nim", "flux.1-dev"); "acme/art:free" stays a model ID (the colon is not a provider)."""
+    if not value:
+        return None, None
+    v = str(value).strip()
+    head, sep, rest = v.partition(":")
+    if sep and head in PROVIDER_LABEL and rest:
+        return head, rest
+    return None, v
 
 
 class ImageGenError(Exception):
@@ -109,19 +130,22 @@ def _rate(user_id: str) -> None:
     _recent[user_id] = hits
 
 
-async def _own_keys(app, user_id: str, provider: str) -> list[str]:
+async def _own_keys(app, user_id: str, provider: str, preferred_id: str | None = None) -> list[str]:
     try:
         uks = await app.gateway.user_keys.get(user_id)
     except AttributeError:
         return []
-    return [k.secret for k in sorted(uks, key=lambda k: getattr(k, "priority", 100))
-            if k.provider == provider and getattr(k, "enabled", True)]
+    keys = sorted(uks, key=lambda k: (0 if preferred_id and getattr(k, "id", "") == preferred_id else 1,
+                                       getattr(k, "priority", 100)))
+    return [k.secret for k in keys if k.provider == provider and getattr(k, "enabled", True)]
 
 
-async def _keys(app, user_id: str, provider: str = "nim", *, own_only: bool = False) -> list[str]:
-    """User's own keys for the provider (by their chosen order), then the server's keys if the rules allow it."""
+async def _keys(app, user_id: str, provider: str = "nim", *, own_only: bool = False,
+                preferred_id: str | None = None) -> list[str]:
+    """User's own keys for the provider (the person's chosen key first, then their order), then the server's keys
+    if the rules allow it."""
     gw = app.gateway
-    own = await _own_keys(app, user_id, provider)
+    own = await _own_keys(app, user_id, provider, preferred_id)
     try:
         prefs = await gw.prefs.get(user_id)
         own_only = own_only or bool(prefs and prefs.own_keys_only)
@@ -149,19 +173,20 @@ async def _keys(app, user_id: str, provider: str = "nim", *, own_only: bool = Fa
 provider_keys = _keys  # shared with voice (natural voice uses the same OpenRouter key rules)
 
 
-async def recraft_access(app, user_id: str, today: date | None = None) -> str | None:
-    """'free' while Recraft is free; 'paid' after that only for users with their own OpenRouter key; else None."""
-    if recraft_is_free(today):
-        return "free"
-    return "paid" if await _own_keys(app, user_id, "openrouter") else None
-
-
 async def available_models(app, user_id: str, today: date | None = None) -> dict[str, dict[str, Any]]:
-    out = {k: v for k, v in MODELS.items() if v["service"] == "nvidia"}
-    access = await recraft_access(app, user_id, today)
-    if access:
-        out[RECRAFT] = {**MODELS[RECRAFT], "access": access, "free_until": recraft_free_until().isoformat()}
-    return out
+    """The known NVIDIA models with their licence and step hints (OpenRouter models are typed or picked)."""
+    return {k: v for k, v in MODELS.items() if v["service"] == "nvidia"}
+
+
+async def provider_options(app, user_id: str, today: date | None = None) -> dict[str, dict[str, Any]]:
+    """The two services, their suggested model IDs, and how keys work, for the phone's picker."""
+    return {
+        "nim": {"name": PROVIDER_LABEL["nim"], "models": list(CURATED["nim"]), "default": PROVIDER_DEFAULT["nim"],
+                "key": "own", "note": "Images use your own NVIDIA key. NVIDIA API keys are free to create at build.nvidia.com."},
+        "openrouter": {"name": PROVIDER_LABEL["openrouter"], "models": list(CURATED["openrouter"]), "default": None,
+                       "key": "own", "note": "Images use your own OpenRouter key; OpenRouter charges your account. "
+                                             "Pick or type any image model ID from openrouter.ai/models."},
+    }
 
 
 def extract_image(payload: Any) -> bytes:
@@ -257,56 +282,110 @@ async def _post_with_keys(client: httpx.AsyncClient, url: str, body: dict, keys:
     raise last or ImageGenError("No working key for the image service.", "no_keys", 400)
 
 
-async def _make(app, user_id: str, model: str, prompt: str, size: str, steps: int | None, cfg_scale: float | None,
-                client: httpx.AsyncClient) -> bytes:
-    spec = MODELS[model]
+async def _make(app, user_id: str, provider: str, model: str, prompt: str, size: str, steps: int | None,
+                cfg_scale: float | None, client: httpx.AsyncClient, preferred_id: str | None = None) -> bytes:
+    spec = model_spec(provider, model)
     if spec["service"] == "nvidia":
-        keys = await _keys(app, user_id, "nim")
+        # Images always use the person's own key, never the server's shared keys: the account that owns the key pays.
+        keys = await _keys(app, user_id, "nim", own_only=True, preferred_id=preferred_id)
         if not keys:
-            raise ImageGenError("Add your own free NVIDIA API key in My AI keys to make images.", "no_keys", 400)
+            raise ImageGenError("Add your own NVIDIA API key in My AI keys to make images. "
+                                "NVIDIA keys are free to create at build.nvidia.com.", "no_keys", 400)
         width, height = SIZES[size]
         body: dict[str, Any] = {"prompt": prompt, "mode": "base", "width": width, "height": height,
                                 "steps": max(1, min(int(steps or spec["steps"]), spec["max_steps"]))}
         if cfg_scale is not None:
             body["cfg_scale"] = max(1.0, min(float(cfg_scale), 9.0))
         return await _post_with_keys(client, f"{BASE_URL.rstrip('/')}/{spec['path']}", body, keys, "nvidia")
-    access = await recraft_access(app, user_id)
-    if access is None:
-        raise ImageGenError(f"Recraft was free until {recraft_free_until():%d %B %Y}. Add your own OpenRouter key in My AI keys "
-                            "to keep using it (OpenRouter charges your account).", "not_available", 403)
-    keys = await _keys(app, user_id, "openrouter", own_only=(access == "paid"))
+    keys = await _keys(app, user_id, "openrouter", own_only=True, preferred_id=preferred_id)
     if not keys:
-        raise ImageGenError("Add your own free OpenRouter key in My AI keys to make images with Recraft.", "no_keys", 400)
-    body = {"model": spec["free_id"] if access == "free" else spec["paid_id"], "modalities": ["image"],
+        raise ImageGenError("Add your own OpenRouter key in My AI keys to use this image model. "
+                            "OpenRouter charges your account for the images you make.", "no_keys", 400)
+    body = {"model": model, "modalities": ["image"],
             "messages": [{"role": "user", "content": prompt}], "image_config": {"aspect_ratio": ASPECT[size]}}
     return await _post_with_keys(client, OPENROUTER_URL, body, keys, "openrouter")
 
 
 async def generate(app, s, user_id: str, prompt: str, *, model: str | None = None, size: str = "square", steps: int | None = None,
                    seed: int | None = None, cfg_scale: float | None = None, client: httpx.AsyncClient | None = None) -> GeneratedImage:
-    """seed is accepted for old callers and ignored (the services no longer take one)."""
+    """seed is accepted for old callers and ignored (the services no longer take one).
+
+    What is used, in order:
+    - an explicit model from the caller ("provider:model" or a model ID) is honoured exactly, no cross-provider fallback;
+    - otherwise the person's saved image choice (provider + model ID per provider), with their chosen key first;
+    - if that fails and their fallback is on, the other provider is tried with its own chosen model ID.
+    Images only ever use the person's own key on the service that makes them, never STEER's shared keys.
+    """
     prompt = (prompt or "").strip()
     if not prompt:
         raise ImageGenError("Describe the image you want.", "invalid", 422)
     if len(prompt) > MAX_PROMPT:
         raise ImageGenError(f"Keep the description under {MAX_PROMPT} characters.", "invalid", 422)
-    chosen = model
-    if chosen is not None and chosen not in MODELS:
-        raise ImageGenError(f"model must be one of: {', '.join(MODELS)}", "invalid", 422)
     if size not in SIZES:
         raise ImageGenError(f"size must be one of: {', '.join(SIZES)}", "invalid", 422)
-    candidates = [chosen] if chosen else [DEFAULT_MODEL if DEFAULT_MODEL in MODELS else "flux.1-dev"]
-    if not chosen and candidates[0] != RECRAFT:
-        candidates.append(RECRAFT)  # fallback when FLUX can't be used
+    hint_provider, explicit = split_model(model)
+    if explicit is not None and not MODEL_ID_RE.match(explicit):
+        raise ImageGenError("That model ID does not look right. Use the ID exactly as the service writes it.", "invalid", 422)
+
+    prefs = None
+    try:
+        prefs = await app.gateway.prefs.get(user_id)
+    except Exception:  # noqa: BLE001 - unreadable settings fall back to the defaults, never to someone else's
+        prefs = None
+    pref_provider = getattr(prefs, "image_provider", None) if prefs else None
+    pref_models = (getattr(prefs, "image_models", {}) if prefs else {}) or {}
+    pref_keys = (getattr(prefs, "image_keys", {}) if prefs else {}) or {}
+    fallback_on = True if prefs is None else bool(getattr(prefs, "image_fallback", True))
+
+    def chosen(provider: str) -> str | None:
+        return pref_models.get(provider) or PROVIDER_DEFAULT.get(provider)
+
+    # Images are made with the person's own keys only, so find which services they can actually pay for.
+    own = {p: bool(await _own_keys(app, user_id, p)) for p in ("nim", "openrouter")}
+
+    if hint_provider:
+        candidates = [(hint_provider, explicit)]
+    elif explicit is not None:
+        known = MODELS.get(explicit)
+        if known:
+            provider = "nim" if known["service"] == "nvidia" else "openrouter"
+        else:
+            provider = pref_provider or ("nim" if own["nim"] else "openrouter" if own["openrouter"] else "nim")
+        candidates = [(provider, explicit)]
+    else:
+        provider = pref_provider
+        if provider is None:
+            if own["nim"]:
+                provider = "nim"
+            elif own["openrouter"]:
+                provider = "openrouter"
+            else:
+                raise ImageGenError("Add your own NVIDIA or OpenRouter key in My AI keys to make images.", "no_keys", 400)
+        model_id = chosen(provider)
+        if not model_id:
+            raise ImageGenError("Choose an OpenRouter image model in My AI first, or type any image model ID you have access to.",
+                                "not_available", 400)
+        candidates = [(provider, model_id)]
+        other = "openrouter" if provider == "nim" else "nim"
+        other_model = chosen(other)
+        if fallback_on and other_model and own[other]:
+            candidates.append((other, other_model))
+    for _, model_id in candidates:
+        if not MODEL_ID_RE.match(model_id):
+            raise ImageGenError("That model ID does not look right. Use the ID exactly as the service writes it.", "invalid", 422)
+
     _rate(user_id)
     own_client = client is None
     client = client or httpx.AsyncClient(timeout=120)
     first_error: ImageGenError | None = None
+    used_model, licence = candidates[0][1], ""
     try:
-        for i, m in enumerate(candidates):
+        for i, (provider, model_id) in enumerate(candidates):
             try:
-                data = await _make(app, user_id, m, prompt, size, steps, cfg_scale, client)
-                used = m
+                data = await _make(app, user_id, provider, model_id, prompt, size, steps, cfg_scale, client,
+                                   preferred_id=pref_keys.get(provider))
+                used_model = model_id
+                licence = model_spec(provider, model_id)["licence"]
                 break
             except ImageGenError as exc:
                 if i == 0 and exc.code in FALLBACK_CODES and len(candidates) > 1:
@@ -326,8 +405,8 @@ async def generate(app, s, user_id: str, prompt: str, *, model: str | None = Non
     data, ext, mime, width, height = _as_png_or_jpeg(data)
     name = re.sub(r"[^A-Za-z0-9 _-]+", "", prompt)[:50].strip().replace(" ", "_") or "image"
     doc = await ingest_document(s, user_id, f"{name}{ext}", data, mime_type=mime)
-    row = GeneratedImage(user_id=user_id, document_id=doc.id, model=used, prompt=prompt, width=width, height=height, seed=0,
-                         licence=MODELS[used]["licence"])
+    row = GeneratedImage(user_id=user_id, document_id=doc.id, model=used_model[:64], prompt=prompt, width=width, height=height,
+                         seed=0, licence=licence)
     s.add(row)
     await s.flush()
     return row

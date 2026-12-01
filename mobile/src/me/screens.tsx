@@ -443,6 +443,7 @@ export function MyAIScreen() {
           <View style={{ flex: 1 }}><SmallButton label="Manage keys" icon="pen" onPress={go('/me/ai/keys')} /></View>
         </View>
 
+        <RowCard icon="image" title="Image models" sub="Service, model ID and the key that pays for it" onPress={go('/me/ai/images')} />
         <RowCard icon="search" title="Web search" sub="Tavily key for searching the web" onPress={go('/me/ai/search')} />
         <RowCard icon="book" title="What STEER knows" sub="Review and manage saved memories" onPress={go('/me/memory')} />
 

@@ -91,7 +91,9 @@ async def test_preferences_api(client):
     bad = await client.put("/v1/ai/preferences", json={"smart": "not a model"})
     assert bad.status_code == 422
     ok = await client.put("/v1/ai/preferences", json={"smart": "openrouter:anthropic/claude-sonnet-4", "own_keys_only": True})
-    assert ok.status_code == 200 and ok.json() == {"smart": "openrouter:anthropic/claude-sonnet-4", "fast": None, "embed": None, "own_keys_only": True, "natural_voice": False}
+    assert ok.status_code == 200 and ok.json() == {"smart": "openrouter:anthropic/claude-sonnet-4", "fast": None, "embed": None,
+                                                   "own_keys_only": True, "natural_voice": False,
+                                                   "image": {"provider": None, "models": {}, "keys": {}, "fallback": True}}
     cleared = await client.put("/v1/ai/preferences", json={"smart": None})
     assert cleared.json()["smart"] is None
 

@@ -1,8 +1,8 @@
-"""Image generation API (FLUX on NVIDIA; Recraft V4.1 Flash on OpenRouter while it is free, or with the user's own key).
+"""Image generation API (NVIDIA or OpenRouter, any image model the person chooses, always with their own key).
 
-POST /v1/images/generate   {"prompt", "size": square|portrait|landscape|wide, "model"?: flux.1-dev|flux.1-schnell|recraft-v4.1-flash, "steps"?}
+POST /v1/images/generate   {"prompt", "size": square|portrait|landscape|wide, "model"?: "provider:model-id" or a model ID, "steps"?}
 GET  /v1/images             my generated images (each is also in Documents; download via the documents API)
-GET  /v1/images/options     the models THIS user can use right now, sizes, licences
+GET  /v1/images/options     known models, sizes, the two providers (with suggested IDs), and this account's saved choice
 """
 
 from __future__ import annotations
@@ -28,11 +28,19 @@ class GenIn(BaseModel):
 
 
 @router.get("/options")
-async def options(app=Depends(get_app), user: str = Depends(current_user)):
+async def options(app=Depends(get_app), s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
     models = await svc.available_models(app, user)
+    providers = await svc.provider_options(app, user)
+    from steer.llm.prefs import get_prefs
+
+    p = await get_prefs(s, user)
     return {"default_model": svc.DEFAULT_MODEL,
-            "models": {k: {"licence": v["licence"], "default_steps": v["steps"], **({"access": v["access"], "free_until": v["free_until"]} if "access" in v else {})}
-                       for k, v in models.items()},
+            "models": {k: {"licence": v["licence"], "default_steps": v["steps"]} for k, v in models.items()},
+            "providers": providers,
+            "preferences": {"provider": p.image_provider if p else None,
+                            "models": dict(p.image_models or {}) if p else {},
+                            "keys": dict(p.image_keys or {}) if p else {},
+                            "fallback": True if p is None or p.image_fallback is None else bool(p.image_fallback)},
             "sizes": {k: {"width": w, "height": h} for k, (w, h) in svc.SIZES.items()}}
 
 

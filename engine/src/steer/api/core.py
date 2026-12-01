@@ -344,13 +344,16 @@ async def ai_prefs(s: AsyncSession = Depends(get_session), user: str = Depends(c
     from steer.llm.prefs import get_prefs
 
     p = await get_prefs(s, user)
-    return p.to_dict() if p else {"smart": None, "fast": None, "embed": None, "own_keys_only": False, "natural_voice": False}
+    return p.to_dict() if p else {"smart": None, "fast": None, "embed": None, "own_keys_only": False, "natural_voice": False,
+                                  "image": {"provider": None, "models": {}, "keys": {}, "fallback": True}}
 
 
 @router.put("/ai/preferences")
 async def ai_prefs_put(data: dict[str, Any], app: AppContext = Depends(get_app), s: AsyncSession = Depends(get_session), user: str = Depends(current_user)):
-    """Body: {"smart": "provider:model-id"|null, "fast": ..., "embed": ..., "own_keys_only": bool, "natural_voice": bool}.
-    natural_voice: read replies aloud with Fish Audio (OpenRouter) instead of the phone's own voice."""
+    """Body: {"smart": "provider:model-id"|null, "fast": ..., "embed": ..., "own_keys_only": bool, "natural_voice": bool,
+    "image": {"provider": "nim"|"openrouter"|null, "models": {"nim": id, "openrouter": id}, "keys": {"nim": key_id}, "fallback": bool}}
+    natural_voice: read replies aloud with Fish Audio (OpenRouter) instead of the phone's own voice.
+    image: which service makes images, the model ID on each service, and which of the person's keys leads."""
     from steer.llm.prefs import set_prefs
 
     try:

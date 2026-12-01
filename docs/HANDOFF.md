@@ -3,7 +3,7 @@
 **Read this first if you are a Claude (or other agent) picking up STEER work.** It is kept up to date by the
 agent working on the owner's PC so work can continue on GitHub if that PC goes off.
 
-Last updated: 2026-11-25 by Claude (Claude Code session on the owner's PC). Latest commit on `main`: see `git log -1`.
+Last updated: 2026-12-01 by OpenCode. Latest commit on `main`: see `git log -1`.
 
 ## Rules (from the owner, never break them)
 
@@ -26,6 +26,24 @@ Last updated: 2026-11-25 by Claude (Claude Code session on the owner's PC). Late
 - `mobile/`: Expo SDK 58 / React Native app. Routes in `mobile/src/app/`. See `README.md` for releases.
 - APK builds: GitHub Actions workflow `.github/workflows/android-release.yml` (run it manually; it uploads the APK
   as a build artifact). Version lock and update steps: `README.md` → "The version lock".
+
+## Done in this session (2026-12-01): image settings, app 1.1.1
+
+| Area | What |
+|---|---|
+| Engine `imagegen/service.py` | Images now run **only on the person's own key** on the service they choose (`nim` = NVIDIA, `openrouter`). STEER's shared keys are never used for image work. Any model ID is accepted (NVIDIA: `black-forest-labs/<id>` unless a slash is given; OpenRouter: exactly as typed). **Recraft is gone** (no default, no curated entry, no free-until logic, no special case). An explicit caller model is honoured exactly. Otherwise the saved service + model ID is used; if that fails and fallback is on, the other service is tried with its own saved model **and** the person's key there. |
+| Engine `llm/prefs.py` | New per-account image columns: `image_provider`, `image_models` (per service), `image_keys` (pinned key ID per service), `image_fallback`. `image_model_nim` / `image_key_nim` style flat fields are accepted too. `smart` / `fast` / `embed` routing untouched. |
+| Engine `imagegen/api.py` | `/v1/images/options` returns both services with suggested IDs, key note, and this account's saved image preferences. |
+| Mobile `src/me/aiImages.tsx` (route `src/app/me/ai/images.tsx`) | Me → My AI → **Image models**: service chips, model ID field with suggestions + validation, key picker per service, "Use for all AI work" (promotes the key, restores its old priority when switched back), fallback switch, reset. |
+| Mobile `src/app/make/image.tsx` | Leaving the model blank uses the saved settings (and their fallback); typing one overrides that request. |
+
+Tests: engine `test_imagegen.py` + `test_image_prefs.py` (20 passed), with `test_ai_prefs.py` 29 passed; files /
+documents / education / provider-key suites 68 passed. Mobile: `tsc` clean, lint 0 errors (2 pre-existing
+`_layout.tsx` import warnings), jest 326 passed / 5 skipped.
+
+**Not deployed.** Until the engine is deployed, the live server returns no `providers` / `preferences` block and
+silently ignores the new `image_*` fields, so the phone's Image models screen cannot save anything yet. Image
+generation itself still works from the phone (blank model -> the server's existing default).
 
 ## Done in this session (2026-11-25), all pushed to `main`
 
@@ -55,8 +73,8 @@ security tests) was still running when this was written; re-run it if unsure.
    Deploy latest commit. Until then the phone's Snooze, task edit, task delete and the AI's local-time fix do not
    work (the phone calls `PATCH/DELETE /v1/tasks/{id}`, which the live server does not have yet). After deploy,
    check `https://steer-engine.onrender.com/v1/health`.
-2. **APK**: a build was started after the file-upload commit (Actions run 45702592756). When it is green, download the
-   artifact and install it on the owner's phone (owner plugs the phone in; `adb install -r <apk>`).
+2. **APK**: app 1.1.1 (`versionCode` 3) is built by the manual Actions workflow. Download the artifact from the run
+   page and install it on the owner's phone (owner plugs the phone in; `adb install -r steer-1.1.1.apk`).
 3. **Waiting for the owner's decision**:
    - Live quiz, student side: students can join a live class but cannot answer from their phones yet
      (`learn/join.tsx` only joins). Building it means a student screen that polls `/v1/shares/{code}/state`,

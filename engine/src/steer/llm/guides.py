@@ -26,7 +26,7 @@ GUIDES: list[dict] = [
                "Copy the key (it starts with nvapi-).",
                _paste("NVIDIA")]},
     {"provider": "openrouter", "kind": "ai_key", "name": "OpenRouter", "recommended": True,
-     "needed_for": "AI chat with many models (some free), Recraft images, natural voice", "cost": "free models available",
+     "needed_for": "AI chat with many models (some free), image models you pay for yourself, natural voice", "cost": "free models available",
      "url": "https://openrouter.ai/keys", "key_starts_with": "sk-or-v1-", "where": f"{AI_KEYS_PAGE} › OpenRouter",
      "steps": ["Open openrouter.ai and sign in (Google or email).",
                "Go to Keys and tap 'Create Key'; give it a name such as STEER.",

@@ -392,7 +392,8 @@ export interface GeneratedImage {
 }
 
 export type ImageSize = 'square' | 'portrait' | 'landscape' | 'wide';
-export type ImageModel = 'flux.1-dev' | 'flux.1-schnell';
+/** Any image model ID: `flux.1-dev` on NVIDIA, or an OpenRouter ID such as `google/gemini-2.5-flash-image`. */
+export type ImageModel = string;
 
 export interface ImageGenerateInput {
   prompt: string;
@@ -401,9 +402,26 @@ export interface ImageGenerateInput {
   seed?: number;
 }
 
+export interface ImageProvider {
+  name: string;
+  models: string[];
+  default?: string | null;
+  key?: 'own';
+  note?: string;
+}
+
 export interface ImageOptions {
   default_model: string;
   models: Record<string, { licence: string; default_steps: number }>;
+  /** NVIDIA (`nim`) and OpenRouter, with the suggested model IDs for each. */
+  providers?: Record<string, ImageProvider>;
+  /** This account's saved image choice (also available from /v1/ai/preferences). */
+  preferences?: {
+    provider: string | null;
+    models: Record<string, string>;
+    keys: Record<string, string>;
+    fallback: boolean;
+  };
   sizes: Record<string, { width: number; height: number }>;
 }
 

@@ -43,6 +43,7 @@ class UserKey:
     label: str = ""
     enabled: bool = True
     priority: int = 100  # lower is tried first; lets the user choose which active key leads
+    id: str = ""  # the stored key row, so a chosen key can lead for one kind of work
 
     def resolved(self) -> "UserKey":
         known = KNOWN_PROVIDERS.get(self.provider, {})
@@ -58,6 +59,7 @@ class UserKey:
             label=self.label,
             enabled=self.enabled,
             priority=self.priority,
+            id=self.id,
         )
 
     def fingerprint(self) -> str:

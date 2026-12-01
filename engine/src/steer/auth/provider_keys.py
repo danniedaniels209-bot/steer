@@ -120,7 +120,7 @@ class ProviderKeyStore:
                 raise ValueError
             return UserKey(provider=record.provider, secret=payload["secret"], base_url=record.base_url,
                            rpm=record.rpm, models=dict(record.models), label=record.label, enabled=record.enabled,
-                           priority=record.priority)
+                           priority=record.priority, id=record.id)
         except (InvalidToken, ValueError, KeyError, TypeError, UnicodeError):
             raise HTTPException(503, "stored provider key cannot be decrypted; check STEER_SECRET_KEY") from None
 
