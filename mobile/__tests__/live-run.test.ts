@@ -1,8 +1,8 @@
-jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, usePathname: () => '/', useLocalSearchParams: () => ({}) }));
 import { pageForTool } from '../src/steer/liveRun';
 import { circleHiddenOn } from '../src/steer/FloatingSteer';
 import { dataChanged, onDataChanged } from '../src/ui/dataSignal';
+jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, usePathname: () => '/', useLocalSearchParams: () => ({}) }));
 
 test('actions that change something open the page where you can watch them land', () => {
   expect(pageForTool('tasks_add')).toBe('/tasks');

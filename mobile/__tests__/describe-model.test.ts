@@ -1,5 +1,5 @@
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
 import { describeModel, splitPref } from '../src/me/screens';
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
 
 test('model ids become plain names, with free models marked', () => {
   expect(describeModel('meta-llama/llama-3.3-70b-instruct:free', 'openrouter')).toEqual({ name: 'Llama 3.3 70b Instruct', by: 'Meta Llama', free: true });

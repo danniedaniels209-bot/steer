@@ -129,7 +129,7 @@ describe('UpdateController and native version checks', () => {
   });
 
   test('app.config.js disables OTA updates for local http/unset URLs and enables for public HTTPS', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     const configFn = require('../app.config.js') as (arg: { config: { updates: Record<string, unknown> } }) => {
       updates: { enabled: boolean; url?: string };
     };

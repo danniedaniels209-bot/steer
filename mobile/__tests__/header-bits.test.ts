@@ -1,5 +1,5 @@
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => '/' }));
 import { sectionForPath } from '../src/ui/HeaderBits';
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => '/' }));
 
 test('headers show the section a screen belongs to', () => {
   expect(sectionForPath('/shop/stock')).toBe('Shop');

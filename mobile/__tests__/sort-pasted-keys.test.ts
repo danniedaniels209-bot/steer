@@ -1,5 +1,5 @@
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
 import { sortPastedKeys } from '../src/me/screens';
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
 
 // fake values only
 const ENV = `# STEER engine settings

@@ -26,11 +26,11 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { setAppIdentity } from '@/api/client';
 import { syncTimeZone } from '@/features/timezone';
+import { getMobileRuntime, type MobileRuntime } from '@/runtime';
+import { GuideProvider, OverlayProvider, color } from '@/ui';
 
 // before any request: tell the server which app and version is asking (it refuses versions the owner retired)
 setAppIdentity(Platform.OS, Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null);
-import { getMobileRuntime, type MobileRuntime } from '@/runtime';
-import { GuideProvider, OverlayProvider, color } from '@/ui';
 
 void loadTodayShown();
 
